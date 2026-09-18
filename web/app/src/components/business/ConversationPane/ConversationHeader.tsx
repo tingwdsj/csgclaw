@@ -3,9 +3,10 @@ import type { ReactNode, RefObject } from "react";
 import { AgentAvatarContent } from "@/components/business/AgentAvatar";
 import { Button, Tooltip } from "@/components/ui";
 import { AddUserIcon, IconImage, TrashIcon, UsersIcon, WrenchIcon } from "@/components/ui/Icons";
+import { isManagerAgent } from "@/models/agents";
 import type { AgentLike } from "@/models/agents";
 import type { IMConversation, IMUser, TranslateFn } from "@/models/conversations";
-import { isDirectConversation } from "@/models/conversations";
+import { isDirectConversation, isOnDemandConversation } from "@/models/conversations";
 import { avatarFallbackText } from "@/shared/avatar";
 import { localizeRole } from "@/shared/i18n";
 import type { BooleanStateSetter } from "./types";
@@ -68,6 +69,17 @@ export const ConversationHeader = memo(function ConversationHeader({
   const visibleCount = selectedVisibleMessageCount ?? selectedMessageCount;
   const messageCountLabel =
     visibleCount === selectedMessageCount ? String(selectedMessageCount) : `${visibleCount}/${selectedMessageCount}`;
+  // Which hat the Manager is wearing here. The rule the agent itself follows
+  // (see the Manager instructions): in an on-demand collaboration it plans and
+  // dispatches, and anywhere else it does the work itself. Showing the current
+  // one, with the criterion, beats leaving the user to guess why it answers
+  // directly in one place and delegates in another.
+  const managerConversation = isManagerAgent(logAgent);
+  const managerMode = managerConversation
+    ? isOnDemandConversation(conversation)
+      ? ("coordinator" as const)
+      : ("general" as const)
+    : null;
 
   return (
     <header className="chat-header">
@@ -80,6 +92,15 @@ export const ConversationHeader = memo(function ConversationHeader({
                 <Tooltip content={messageCountLabel}>
                   <strong>{messageCountLabel}</strong>
                 </Tooltip>
+                {managerMode ? (
+                  <Tooltip
+                    content={t(managerMode === "coordinator" ? "managerModeCoordinatorHint" : "managerModeGeneralHint")}
+                  >
+                    <span className="chat-mode-badge" data-mode={managerMode}>
+                      {t(managerMode === "coordinator" ? "managerModeCoordinator" : "managerModeGeneral")}
+                    </span>
+                  </Tooltip>
+                ) : null}
               </div>
               <Tooltip
                 content={conversation.title}

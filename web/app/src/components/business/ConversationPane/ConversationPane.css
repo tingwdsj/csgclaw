@@ -2955,3 +2955,30 @@ button.message-file-attachment {
   color: var(--danger);
   overflow-wrap: anywhere;
 }
+
+/* Which hat the Manager is wearing in this conversation. */
+.chat-mode-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--gray-100, #f2f4f7);
+  color: var(--gray-700, #344054);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.chat-mode-badge[data-mode="coordinator"] {
+  background: rgba(53, 56, 205, 0.1);
+  color: #3538cd;
+}
+
+:root[data-theme="dark"] .chat-mode-badge {
+  background: rgb(255 255 255 / 8%);
+  color: var(--gray-300);
+}
+
+:root[data-theme="dark"] .chat-mode-badge[data-mode="coordinator"] {
+  background: rgb(128 152 249 / 16%);
+  color: #b2ccff;
+}
