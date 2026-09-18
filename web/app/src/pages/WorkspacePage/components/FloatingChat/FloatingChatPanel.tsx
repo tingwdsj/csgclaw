@@ -479,12 +479,13 @@ function FloatingChatMessageArea({
 }
 
 function isManagerBootstrapNotice(message: IMMessage): boolean {
+  if (message.event?.key === "room_bootstrapped") {
+    return true;
+  }
   if (message.event) {
     return false;
   }
   const content = message.content.trim();
-  return (
-    content === "Bootstrap room created for admin and manager." ||
-    content === "Bootstrap room created for Admin and Manager."
-  );
+  // Legacy prose stored before bootstrap notices became a localizable event.
+  return /^bootstrap room created for /i.test(content);
 }

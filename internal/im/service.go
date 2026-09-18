@@ -818,6 +818,7 @@ func normalizeBootstrap(state Bootstrap) Bootstrap {
 	state.Rooms = migrateLegacyAdminRoomRefs(cloneRooms(state.Rooms), adminAliases)
 	state.Rooms = migrateLegacyManagerRoomRefs(state.Rooms, managerAliases)
 	state.Rooms = migrateRoomRefsToUserIDs(state.Rooms)
+	state.Rooms = migrateBootstrapNotices(state.Rooms)
 	for i := range state.Rooms {
 		state.Rooms[i].Type = apitypes.NormalizeRoomType(state.Rooms[i].Type)
 		if !state.Rooms[i].IsDirect && strings.TrimSpace(state.Rooms[i].SessionID) == "" {
@@ -1189,9 +1190,6 @@ func ensureAdminManagerRoom(rooms []Room) []Room {
 			if normalized.Description == "Bootstrap room for Admin and Manager." {
 				normalized.Description = "Bootstrap room for admin and manager."
 			}
-			if len(normalized.Messages) > 0 && normalized.Messages[0].Content == "Bootstrap room created for Admin and Manager." {
-				normalized.Messages[0].Content = "Bootstrap room created for admin and manager."
-			}
 			normalized.IsDirect = true
 			updated := append([]Room(nil), rooms...)
 			for i := range updated {
@@ -1216,12 +1214,46 @@ func ensureAdminManagerRoom(rooms []Room) []Room {
 			{
 				ID:        fmt.Sprintf("msg-%d", now.UnixNano()+1),
 				SenderID:  managerParticipantUserID,
-				Content:   "Bootstrap room created for admin and manager.",
+				Kind:      MessageKindEvent,
+				Content:   bootstrapNoticeContent,
+				Event:     &EventPayload{Key: bootstrapNoticeKey, ActorID: managerParticipantUserID},
 				CreatedAt: now,
 			},
 		},
 	}
 	return append(cloneRooms(rooms), room)
+}
+
+const (
+	// bootstrapNoticeKey marks the system notice seeded into every bootstrapped
+	// direct room. The notice is rendered as a localized system line, so the
+	// stored Content is only an untranslatable fallback.
+	bootstrapNoticeKey     = "room_bootstrapped"
+	bootstrapNoticeContent = "Conversation created."
+
+	// legacyBootstrapNoticePrefix matches the English prose stored by earlier
+	// versions, which migrateBootstrapNotices converts to the event form.
+	legacyBootstrapNoticePrefix = "bootstrap room created for "
+)
+
+// migrateBootstrapNotices upgrades bootstrap notices persisted as plain English
+// messages into the localizable event form.
+func migrateBootstrapNotices(rooms []Room) []Room {
+	for i := range rooms {
+		for j := range rooms[i].Messages {
+			message := &rooms[i].Messages[j]
+			if message.Kind == MessageKindEvent && message.Event != nil {
+				continue
+			}
+			if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(message.Content)), legacyBootstrapNoticePrefix) {
+				continue
+			}
+			message.Kind = MessageKindEvent
+			message.Content = bootstrapNoticeContent
+			message.Event = &EventPayload{Key: bootstrapNoticeKey, ActorID: message.SenderID}
+		}
+	}
+	return rooms
 }
 
 func containsUserIDInRoom(room Room, userID string) bool {
@@ -2633,6 +2665,8 @@ func (s *Service) localizeSystemText(locale, key, actorID, title string, userIDs
 	switch normalizeLocale(locale) {
 	case "en":
 		switch key {
+		case bootstrapNoticeKey:
+			return fmt.Sprintf("Conversation with %s created", actor)
 		case "room_created":
 			return fmt.Sprintf("%s created the room", actor)
 		case "room_members_added":
@@ -2642,6 +2676,8 @@ func (s *Service) localizeSystemText(locale, key, actorID, title string, userIDs
 		}
 	default:
 		switch key {
+		case bootstrapNoticeKey:
+			return fmt.Sprintf("已创建与 %s 的对话", actor)
 		case "room_created":
 			return fmt.Sprintf("%s 创建了房间", actor)
 		case "room_members_added":
@@ -2837,6 +2873,18 @@ func cloneThreadSummary(summary ThreadSummary) ThreadSummary {
 }
 
 func (s *Service) presentMessagesLocked(room Room, includeThreadReplies bool, locale string) []Message {
+	// Read paths that do not carry a request locale fall back to the locale the
+	// room was created with, then to the current user's UI language. Without
+	// this every system notice renders in the messagePresentationLocale
+	// default regardless of the room's or the reader's language.
+	if strings.TrimSpace(locale) == "" {
+		locale = room.Locale
+	}
+	if strings.TrimSpace(locale) == "" {
+		if user, ok := s.userForLocalIDLocked(s.currentUserID); ok {
+			locale = user.Locale
+		}
+	}
 	messages := make([]Message, 0, len(room.Messages))
 	for _, message := range room.Messages {
 		if !includeThreadReplies && isThreadReply(message) {
@@ -3433,7 +3481,9 @@ func (s *Service) ensureAdminAgentRoomLocked(agentID, agentName string) (*Room, 
 			{
 				ID:        fmt.Sprintf("msg-%d", now.UnixNano()+1),
 				SenderID:  agentUserID,
-				Content:   fmt.Sprintf("Bootstrap room created for admin and %s.", agentName),
+				Kind:      MessageKindEvent,
+				Content:   bootstrapNoticeContent,
+				Event:     &EventPayload{Key: bootstrapNoticeKey, ActorID: agentUserID},
 				CreatedAt: now,
 			},
 		},
