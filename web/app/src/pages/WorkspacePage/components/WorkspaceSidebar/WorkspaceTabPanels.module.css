@@ -324,3 +324,23 @@ button.hubSkillRow {
   border-color: var(--gray-600);
   background: rgb(255 255 255 / 8%);
 }
+
+/* Empty state for a tab whose list is empty. It only explains — the tab
+   already carries its own create action above, so it must not offer a second,
+   duplicate button. */
+.panelEmpty {
+  margin: 8px 4px 4px;
+  padding: 12px;
+  border: 1px solid var(--gray-200, #eaecf0);
+  border-radius: 8px;
+  color: var(--gray-500);
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+:global(:root[data-theme="dark"]) .panelEmpty {
+  border-color: var(--gray-700);
+  color: var(--gray-400);
+}

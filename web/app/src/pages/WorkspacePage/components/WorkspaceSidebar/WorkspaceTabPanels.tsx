@@ -1260,6 +1260,16 @@ export function WorkspaceTabPanels({
   /** Collaboration tasks: the containers that carry a task tree. */
   function renderCollaborationRows() {
     const visibleChannels = channels.filter(conversationMatchesQuery);
+    if (!visibleChannels.length && !channels.length) {
+      // No action button here: the tab already pins "创建协作任务" directly
+      // above, and a second one is just a duplicate.
+      return (
+        <div className={styles.panelEmpty}>
+          <span>{t("noChannels")}</span>
+          <span>{t("collaborationEmptyHint")}</span>
+        </div>
+      );
+    }
     return visibleChannels.length ? (
       visibleChannels.map((conversation) => (
         <WorkspaceCollaborationRow
@@ -1280,11 +1290,7 @@ export function WorkspaceTabPanels({
         />
       ))
     ) : (
-      <WorkspaceEmptyState
-        actionLabel={channels.length ? undefined : t("createRoom")}
-        message={channels.length ? t("workspaceSearchNoResults") : t("noChannels")}
-        onAction={channels.length ? undefined : onCreateRoom}
-      />
+      <WorkspaceEmptyState message={t("workspaceSearchNoResults")} />
     );
   }
 

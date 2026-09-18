@@ -16,7 +16,10 @@ const labels: Record<string, string> = {
   resourcesConnectorKnowledge: "Knowledge and data",
   resourcesConnectorsSection: "Connectors",
   resourcesConnectorTools: "Tool services",
+  collaborationEmptyHint: "collaborationEmptyHint",
+  createRoom: "Create room",
   conversationGroupEmpty: "No conversations yet",
+  noChannels: "No collaboration tasks yet",
   conversationGroupEmptyHint: "Use + on the right to start one",
   deleteConversation: "deleteConversation",
   resourcesMCPEmpty: "No MCP servers",
@@ -491,6 +494,55 @@ describe("WorkspaceTabPanels", () => {
     // Deleting asks first.
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(onDeleteConversation).not.toHaveBeenCalled();
+  });
+
+  it("does not duplicate the create action in an empty collaboration list", () => {
+    render(
+      <WorkspaceTabPanels
+        activePane={{ type: WorkspacePaneTypes.conversation, id: "" }}
+        activeThreadRootID=""
+        agentItems={[managerAgent]}
+        agentsError=""
+        channels={[]}
+        collapsedWorkspaceGroups={{}}
+        conversationAreaTab="collaboration"
+        currentUserID="u-admin"
+        directMessages={[]}
+        hub={hub}
+        locale="en"
+        notificationAgentItems={[]}
+        onCreateAgent={() => {}}
+        onCreateNotificationParticipant={() => {}}
+        onCreateRoom={() => {}}
+        onOpenCreateTask={() => {}}
+        onOpenCreateTeam={() => {}}
+        onPreviewUser={() => {}}
+        onSelectAgent={() => {}}
+        onSelectComputer={() => {}}
+        onSelectConversation={() => {}}
+        onSelectHuman={() => {}}
+        onSelectHubSkill={() => {}}
+        onSelectHubTemplate={() => {}}
+        onSelectTask={() => {}}
+        onSelectTeam={() => {}}
+        onSelectThread={() => {}}
+        onToggleWorkspaceGroup={() => {}}
+        onViewTaskDetails={() => {}}
+        t={t}
+        taskCount={0}
+        taskItems={[]}
+        teams={[]}
+        threadGroups={[]}
+        usersById={new Map()}
+        workerAgentItems={[managerAgent]}
+        workspaceTab={WorkspaceTabs.messages}
+      />,
+    );
+
+    // The tab pins one create button; the empty state must not add a second.
+    expect(screen.getAllByRole("button", { name: "Create room" })).toHaveLength(1);
+    expect(screen.getByText("No collaboration tasks yet")).toBeInTheDocument();
+    expect(screen.getByText("collaborationEmptyHint")).toBeInTheDocument();
   });
 
   it("shows a styled empty state for an agent with no conversations", () => {

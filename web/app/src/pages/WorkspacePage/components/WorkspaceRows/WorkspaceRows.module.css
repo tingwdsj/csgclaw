@@ -894,13 +894,13 @@
 
 /* Empty state inside an agent's group. */
 .sessionEmpty {
-  margin: 0 8px 4px 40px;
-  padding: 10px 12px;
-  border: 1px dashed var(--gray-200, #eaecf0);
+  margin: 2px 8px 4px 40px;
+  padding: 12px;
+  border: 1px solid var(--gray-200, #eaecf0);
   border-radius: 8px;
   color: var(--gray-500);
   display: grid;
-  gap: 2px;
+  gap: 3px;
   font-size: 12px;
   line-height: 17px;
 }
