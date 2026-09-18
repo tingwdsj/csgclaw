@@ -58,10 +58,16 @@ function providerToCheckState(provider: ModelProvider | null | undefined): Provi
   };
 }
 
-export function ModelProviderPage() {
+/**
+ * `fallbackProviderID` lets an embedding surface pick a provider to show when
+ * the URL does not name one — the settings page embeds this pane and has no
+ * `/models/:id` segment to read from.
+ */
+export function ModelProviderPage({ fallbackProviderID = "" }: { fallbackProviderID?: string } = {}) {
   const controller = useWorkspaceControllerContext();
   const { activePane, modelProviders, refreshWorkspaceModelProviders, t } = controller;
-  const providerID = activePane.type === WorkspacePaneTypes.modelProvider ? String(activePane.id || "") : "";
+  const paneProviderID = activePane.type === WorkspacePaneTypes.modelProvider ? String(activePane.id || "") : "";
+  const providerID = paneProviderID || fallbackProviderID;
   const provider = useMemo(
     () => modelProviders?.providers.find((item) => item.id === providerID) ?? null,
     [modelProviders?.providers, providerID],

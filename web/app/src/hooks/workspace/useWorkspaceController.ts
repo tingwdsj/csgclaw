@@ -23,7 +23,8 @@ import { useUpgradeController } from "./useUpgradeController";
 import { useConfigController } from "./useConfigController";
 import { useAuthController } from "./useAuthController";
 import { useOpenCSGAuthGuard } from "./useOpenCSGAuthGuard";
-import { useConnectorController } from "./useConnectorController";
+import { useConnectorController } from "./useConnectorController";import { useAgentRuntimes } from "@/pages/ComputerPage/useAgentRuntimes";
+
 import { useSandboxStatus } from "./useSandboxStatus";
 import { useAgentController } from "./useAgentController";
 import { useConversationController } from "./useConversationController";
@@ -291,6 +292,10 @@ export function useWorkspaceController() {
     [auth.environment.aiGatewayBaseURL, openCSGAuthGuard.authenticated, rawModelProviders, t],
   );
   const connectors = useConnectorController(t);
+  // Lives here rather than in the page: the settings page embeds the same
+  // panel, and a page-level hook would put a useQuery inside a component that
+  // some tests render without a QueryClientProvider.
+  const agentRuntimes = useAgentRuntimes(t);
   const sandboxStatus = useSandboxStatus();
   const navigateAfterSkillDelete = useCallback(
     (nextSkill: SkillSummary | null) => {
@@ -1170,6 +1175,14 @@ export function useWorkspaceController() {
       channels: conversation.channels,
       directMessages: conversation.directMessages,
       onSelectAgent: selectAgent,
+      runtimeSectionProps: {
+        error: agentRuntimes.error,
+        loading: agentRuntimes.loading,
+        onRetryLoad: agentRuntimes.refresh,
+        refreshing: agentRuntimes.refreshing,
+        runtimes: agentRuntimes.runtimes,
+        t,
+      },
     },
     humanViewProps: {
       t,

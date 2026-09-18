@@ -5,6 +5,9 @@ import { Monitor, Moon, Sun } from "lucide-react";
 import { OpenCSGConnectionDialog, OpenCSGSwitchDialog } from "@/components/business/OpenCSGConnectionDialog";
 import { Button, Select, Tooltip } from "@/components/ui";
 import { useWorkspaceControllerContext } from "@/hooks/workspace";
+import { HumanDetailPane } from "@/pages/HumanPage/components";
+import { ComputerView } from "@/pages/ComputerPage/components";
+import { ModelProviderPage } from "@/pages/ModelProviderPage/ModelProviderPage";
 import { isAuthenticated } from "@/models/auth";
 import {
   authEnvironmentDisplayLabel,
@@ -106,7 +109,6 @@ export function SettingsPage() {
   }
 
   const authEnvironmentDraft = sidebar.authEnvironment ?? uncontrolledAuthEnvironmentDraft;
-  const modelProviders = sidebar.modelProviders?.providers ?? [];
   const currentMember = sidebar.usersById?.get(sidebar.currentUserID) ?? null;
   const sandboxStatus = controller.agentViewProps?.sandboxStatus ?? null;
   const signedIn = isAuthenticated(sidebar.authStatus);
@@ -398,24 +400,15 @@ export function SettingsPage() {
       {section === "members" ? (
         <>
           <SettingsRow title={sidebar.t("settingsMembers")} description={sidebar.t("settingsMembersDescription")}>
-            <div className={styles.stack}>
-              <div className={styles.settingLine}>
-                <span className={styles.controlLabel}>
-                  {sidebar.currentUserID
-                    ? sidebar.t("settingsMembersCount", { count: 1 })
-                    : sidebar.t("settingsMembersNone")}
-                </span>
-                <Button
-                  className={styles.designButton}
-                  variant="secondaryGray"
-                  size="md"
-                  disabled={!currentMember}
-                  onClick={() => sidebar.onSelectHuman(currentMember)}
-                >
-                  {sidebar.t("settingsMembersManage")}
-                </Button>
+            {/* The member pane itself, rather than a button through to it: the
+                name, description and channels are what this page is about. */}
+            {currentMember ? (
+              <div className={styles.inlinePane}>
+                <HumanDetailPane {...controller.humanViewProps} />
               </div>
-            </div>
+            ) : (
+              <span className={styles.controlLabel}>{sidebar.t("settingsMembersNone")}</span>
+            )}
           </SettingsRow>
         </>
       ) : null}
@@ -423,42 +416,11 @@ export function SettingsPage() {
       {section === "models" ? (
         <>
           <SettingsRow title={sidebar.t("settingsModels")} description={sidebar.t("settingsModelsDescription")}>
-            <div className={styles.stack}>
-              {/* The providers are listed here rather than behind a "Manage"
-                  button: which ones are configured, and how many models each
-                  has, is the whole question this page answers. */}
-              {modelProviders.length ? (
-                <ul className={styles.providerList}>
-                  {modelProviders.map((provider) => (
-                    <li key={provider.id}>
-                      <button
-                        type="button"
-                        className={styles.providerRow}
-                        onClick={() => sidebar.onSelectModelProvider?.(provider)}
-                      >
-                        <span className={styles.providerName}>{provider.display_name}</span>
-                        <span className={styles.providerMeta}>
-                          {sidebar.t("settingsModelsInProvider", { count: provider.models.length })}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <span className={styles.controlLabel}>{sidebar.t("resourcesModelProvidersEmpty")}</span>
-              )}
-              {sidebar.onSelectModelProvider ? (
-                <div className={styles.actionLine}>
-                  <Button
-                    className={styles.designButton}
-                    variant="secondaryGray"
-                    size="md"
-                    onClick={() => sidebar.onSelectModelProvider?.(sidebar.modelProviders?.providers?.[0] ?? null)}
-                  >
-                    {sidebar.t("settingsModelsManage")}
-                  </Button>
-                </div>
-              ) : null}
+            {/* The provider management itself, not a button through to it. */}
+            <div className={styles.inlinePane}>
+              <ModelProviderPage
+                fallbackProviderID={String(sidebar.modelProviders?.providers?.[0]?.id ?? "")}
+              />
             </div>
           </SettingsRow>
         </>
@@ -477,15 +439,10 @@ export function SettingsPage() {
                       : sidebar.t("setupRuntimeUnavailable", { provider: sandboxStatus.provider })
                     : sidebar.t("settingsRuntimeManage")}
                 </span>
-                <Button
-                  className={styles.designButton}
-                  variant="secondaryGray"
-                  size="md"
-                  onClick={() => sidebar.onSelectComputer()}
-                >
-                  {sidebar.t("settingsRuntimeManage")}
-                </Button>
               </div>
+            </div>
+            <div className={styles.inlinePane}>
+              <ComputerView {...controller.computerViewProps} />
             </div>
           </SettingsRow>
         </>

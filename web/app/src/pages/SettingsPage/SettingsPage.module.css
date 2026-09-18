@@ -884,3 +884,21 @@
   font-size: 12px;
   white-space: nowrap;
 }
+
+/* Panes lifted from their own pages. They bring that page's padding, background
+   and scroll container; inside a settings row none of that applies, so they are
+   flattened into the row. */
+.inlinePane {
+  min-width: 0;
+}
+
+.inlinePane :global(.model-provider-page),
+.inlinePane :global(.human-detail-pane),
+.inlinePane :global(.computer-view) {
+  padding: 0;
+  min-height: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  border: 0;
+}
