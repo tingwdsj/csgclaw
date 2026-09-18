@@ -198,11 +198,17 @@ export function WorkspaceSidebar({
             onSelect: () => {
               if (firstWorkerAgent) {
                 onSelectAgent(firstWorkerAgent);
+                return;
               }
+              // No agent exists yet (not even the Manager), so there is no
+              // detail to open — the only useful next step is creating one.
+              onCreateAgent();
             },
           },
           {
             active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.humans),
+            disabled: !currentUser,
+            disabledHint: t("humanSectionUnavailable"),
             groupId: WorkspaceContextSectionIds.humans,
             icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.humans),
             id: "humans",
@@ -345,6 +351,7 @@ export function WorkspaceSidebar({
       firstNotificationAgent,
       firstTeam,
       firstWorkerAgent,
+      onCreateAgent,
       onSelectAgent,
       onSelectComputer,
       onSelectHub,

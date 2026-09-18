@@ -16,6 +16,28 @@
   line-height: 16px;
 }
 
+.emptyAction {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--gray-200, #e4e7ec);
+  border-radius: 6px;
+  background: #fff;
+  color: #344054;
+  cursor: pointer;
+  display: block;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.emptyAction:hover,
+.emptyAction:focus-visible {
+  background: #f9fafb;
+  border-color: var(--gray-300, #d0d5dd);
+  outline: none;
+}
+
 .providerDivider {
   height: 1px;
   margin: 4px 0;

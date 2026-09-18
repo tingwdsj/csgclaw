@@ -7,6 +7,12 @@ import type { WorkspaceContextSectionId } from "./types";
 export type PrimaryNavigationItem = {
   active: boolean;
   badge?: number;
+  /**
+   * Renders the row as unavailable instead of leaving a click that silently
+   * does nothing. Use this when the row has no reachable destination yet.
+   */
+  disabled?: boolean;
+  disabledHint?: string;
   groupId: WorkspaceContextSectionId;
   icon: ReactNode;
   id: string;
@@ -65,9 +71,15 @@ function PrimaryNavigationButton({
   const button = (
     <button
       type="button"
-      className={classNames(styles.primaryNavRow, collapsed && styles.iconOnly, item.active && styles.active)}
+      className={classNames(
+        styles.primaryNavRow,
+        collapsed && styles.iconOnly,
+        item.active && styles.active,
+        item.disabled && styles.primaryNavRowDisabled,
+      )}
       aria-label={item.label}
-      onClick={onClick}
+      aria-disabled={item.disabled ? true : undefined}
+      onClick={item.disabled ? undefined : onClick}
     >
       <span className={styles.primaryNavIcon} aria-hidden="true">
         {item.icon}
@@ -79,7 +91,8 @@ function PrimaryNavigationButton({
     </button>
   );
 
-  return collapsed ? <Tooltip content={item.label}>{button}</Tooltip> : button;
+  const tooltip = item.disabled && item.disabledHint ? item.disabledHint : item.label;
+  return collapsed || item.disabled ? <Tooltip content={tooltip}>{button}</Tooltip> : button;
 }
 
 function formatBadge(value: number) {

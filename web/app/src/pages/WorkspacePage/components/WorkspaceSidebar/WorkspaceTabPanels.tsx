@@ -227,6 +227,29 @@ function matchesSearch(query: string, ...values: unknown[]) {
   );
 }
 
+type WorkspaceEmptyStateProps = {
+  actionLabel?: string;
+  message: string;
+  onAction?: () => void;
+};
+
+/**
+ * Section empty states. Pass onAction/actionLabel whenever the section has a
+ * creation entry point — a bare sentence leaves the user with no next step.
+ */
+function WorkspaceEmptyState({ actionLabel, message, onAction }: WorkspaceEmptyStateProps) {
+  return (
+    <div className={styles.empty}>
+      <span>{message}</span>
+      {actionLabel && onAction ? (
+        <button type="button" className={styles.emptyAction} onClick={onAction}>
+          {actionLabel}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function WorkspaceTabPanels({
   contextQuery = "",
   contextSectionId,
@@ -614,7 +637,11 @@ export function WorkspaceTabPanels({
         {modelProvidersLoaded && custom.length ? <div className={styles.providerDivider} /> : null}
         {modelProvidersLoaded && custom.map(renderModelProviderRow)}
         {modelProvidersLoaded && !visibleProviderCount ? (
-          <div className={styles.empty}>{t("workspaceSearchNoResults")}</div>
+          <WorkspaceEmptyState
+            actionLabel={providers.length ? undefined : t("resourcesModelProvidersAdd")}
+            message={providers.length ? t("workspaceSearchNoResults") : t("resourcesModelProvidersEmpty")}
+            onAction={providers.length ? undefined : onCreateModelProvider}
+          />
         ) : null}
       </WorkspaceGroup>
     );

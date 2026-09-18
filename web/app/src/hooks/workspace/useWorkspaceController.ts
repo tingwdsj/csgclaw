@@ -1117,6 +1117,9 @@ export function useWorkspaceController() {
       onOpenAgentDetail: openConversationAgentDetailFromAvatar,
       onOpenThread: openConversationThread,
       onPreviewUser: profilePreview.openParticipantPreview,
+      onStartManagerConversation: managerDirectConversation
+        ? () => selectConversationAndCloseSidePanels(managerDirectConversation.id)
+        : undefined,
       agentDetailPanelProps: conversationAgentDetailPanelProps,
     },
     taskViewProps: {

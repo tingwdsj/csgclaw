@@ -3188,8 +3188,8 @@ func (h *Handler) presentUsers(users []im.User) []im.User {
 }
 
 func (h *Handler) presentUser(user im.User) im.User {
-	if user.ID == im.AdminUserID && strings.TrimSpace(user.Description) == "" {
-		user.Description = im.DefaultAdminDescription
+	if user.ID == im.AdminUserID && im.IsDefaultAdminDescription(user.Description) {
+		user.Description = im.LocalizeDefaultAdminDescription(user.Locale)
 	}
 	user.Participants = h.humanParticipantsForUser(user)
 	return user

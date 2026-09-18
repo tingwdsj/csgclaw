@@ -301,6 +301,14 @@
   outline: none;
 }
 
+.primaryNavRowDisabled,
+.primaryNavRowDisabled:hover,
+.primaryNavRowDisabled:focus-visible {
+  background: transparent;
+  color: #98a2b3;
+  cursor: not-allowed;
+}
+
 .iconOnly {
   width: 48px;
   min-width: 48px;

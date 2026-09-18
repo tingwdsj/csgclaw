@@ -2689,6 +2689,23 @@ func (s *Service) localizeSystemText(locale, key, actorID, title string, userIDs
 	return ""
 }
 
+// IsDefaultAdminDescription reports whether description is the seeded admin
+// default rather than something the user wrote.
+func IsDefaultAdminDescription(description string) bool {
+	trimmed := strings.TrimSpace(description)
+	return trimmed == "" || trimmed == DefaultAdminDescription
+}
+
+// LocalizeDefaultAdminDescription resolves the admin's default description in
+// the reader's language, so the seeded English prose never reaches a UI that is
+// not English.
+func LocalizeDefaultAdminDescription(locale string) string {
+	if messagePresentationLocale(locale) == "en" {
+		return DefaultAdminDescription
+	}
+	return "工作台成员。智能体可以 @admin 向你提问、请求确认，或在继续前复核重要决定。"
+}
+
 func (s *Service) userDisplayName(userID string) string {
 	if user, ok := s.userForLocalIDLocked(userID); ok {
 		if strings.TrimSpace(user.Name) != "" {
