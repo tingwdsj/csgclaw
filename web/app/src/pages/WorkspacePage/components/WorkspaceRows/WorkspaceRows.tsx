@@ -424,13 +424,15 @@ export type WorkspaceAgentConversationsRowProps = {
   activeConversationID: string;
   agent: AgentLike | null;
   agentID: string;
+  /** Channel user id a new conversation is created for. */
+  channelUserID: string;
   conversations: IMConversation[];
   currentUserID: string;
   expanded: boolean;
   locale: LocaleCode;
   /** Resolves once the conversation exists; the button stays disabled until
    * then so a double click cannot open two conversations. */
-  onCreateConversation?: (agentUserID: string) => Promise<unknown> | void;
+  onCreateConversation?: (channelUserID: string) => Promise<unknown> | void;
   onSelectConversation: (id: string) => void;
   onToggle: () => void;
   threadCounts: ReadonlyMap<string, number>;
@@ -447,6 +449,7 @@ export function WorkspaceAgentConversationsRow({
   activeConversationID,
   agent,
   agentID,
+  channelUserID,
   conversations,
   currentUserID,
   expanded,
@@ -489,7 +492,8 @@ export function WorkspaceAgentConversationsRow({
               ></span>
             </span>
           </span>
-          {conversations.length ? (
+          {/* A count of one is noise — the single nested row already says so. */}
+          {conversations.length > 1 ? (
             <span className={styles.rowCount}>{conversations.length}</span>
           ) : null}
         </button>
@@ -501,7 +505,7 @@ export function WorkspaceAgentConversationsRow({
               aria-label={t("conversationCreateForAgent")}
               disabled={creating}
               onClick={() => {
-                const pending = onCreateConversation(agentID);
+                const pending = onCreateConversation(channelUserID);
                 if (!pending || typeof (pending as Promise<unknown>).then !== "function") {
                   return;
                 }

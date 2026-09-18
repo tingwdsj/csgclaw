@@ -18,6 +18,7 @@ import {
   buildUsersById,
   applyThreadToData,
   conversationThreadViews,
+  conversationHasMessages,
   isDirectConversation,
   RoomTypes,
   type RoomType,
@@ -1477,6 +1478,20 @@ export function useConversationController({
     if (!data?.current_user_id || !targetID) {
       return null;
     }
+    // Idempotent: an agent that already has an untouched conversation gets that
+    // one reopened, so repeatedly pressing "+" cannot pile up blank sessions.
+    const reusable = rooms.find(
+      (room) =>
+        isDirectConversation(room) &&
+        room.members.some((memberID) => localIdentitiesMatch(memberID, targetID)) &&
+        !conversationHasMessages(room),
+    );
+    if (reusable) {
+      selectConversation(reusable.id);
+      setComposerError("");
+      return reusable.id;
+    }
+
     setSubmitError("");
     try {
       const created = await createRoomRequest({

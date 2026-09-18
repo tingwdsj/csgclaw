@@ -3,7 +3,9 @@ import {
   applyIMEvent,
   appendMessageToData,
   buildUsersById,
+  conversationHasMessages,
   conversationThreadViews,
+  groupDirectConversationsByAgent,
   formatConversationPreview,
   formatEventMessage,
   formatMessageTimestampParts,
@@ -666,4 +668,67 @@ it("renders historical task feedback without raw mentions, full results or contr
   expect(output).toContain("task-12");
   expect(output).toContain("交由 Manager 处理");
   expect(output).not.toMatch(/<at|room-task|coordinate|Long detailed/);
+});
+
+describe("agent conversation grouping", () => {
+  const usersById = new Map([
+    ["user-1", { id: "user-1", name: "User One" }],
+    ["user-manager", { id: "user-manager", name: "manager" }],
+  ]);
+
+  it("resolves the other member back to its agent instead of grouping by user id", () => {
+    const conversations = [
+      room("dm-1", "2026-06-01T00:00:00Z", {
+        is_direct: true,
+        members: ["user-1", "user-manager"],
+      }),
+    ];
+    // The agent's id differs from its channel user id; grouping on the raw
+    // member id would produce a second, avatar-less row for the same entity.
+    const agents = [
+      {
+        id: "agent-manager",
+        name: "manager",
+        participants: [{ channel: "csgclaw", channel_user_ref: "user-manager" }],
+      },
+    ];
+
+    const groups = groupDirectConversationsByAgent(conversations, "user-1", usersById, agents);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].key).toBe("agent-manager");
+    expect(groups[0].agent?.name).toBe("manager");
+    expect(groups[0].channelUserID).toBe("user-manager");
+    expect(groups[0].conversations.map((item) => item.id)).toEqual(["dm-1"]);
+  });
+
+  it("falls back to the member id when no agent matches", () => {
+    const conversations = [
+      room("dm-2", "2026-06-01T00:00:00Z", {
+        is_direct: true,
+        members: ["user-1", "user-unknown"],
+      }),
+    ];
+
+    const groups = groupDirectConversationsByAgent(conversations, "user-1", usersById, []);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].key).toBe("user:user-unknown");
+    expect(groups[0].agent).toBeNull();
+  });
+});
+
+describe("conversation emptiness", () => {
+  it("treats a freshly opened conversation as empty so + stays idempotent", () => {
+    const fresh = room("dm-3", "2026-06-01T00:00:00Z", {
+      is_direct: true,
+      messages: [
+        { content: "x", created_at: "2026-06-01T00:00:00Z", id: "e1", kind: "event", sender_id: "u-2" },
+      ],
+    });
+    expect(conversationHasMessages(fresh)).toBe(false);
+
+    const used = room("dm-4", "2026-06-01T00:00:00Z", { is_direct: true });
+    expect(conversationHasMessages(used)).toBe(true);
+  });
 });

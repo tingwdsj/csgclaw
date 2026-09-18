@@ -748,38 +748,72 @@ export function normalizeComparable(value: unknown): string {
     .toLowerCase();
 }
 
+/**
+ * Whether a conversation has anything in it beyond system events. A freshly
+ * opened conversation only carries its room_created event, which is what makes
+ * "open a new conversation" safely repeatable.
+ */
+export function conversationHasMessages(conversation: IMConversation | null | undefined): boolean {
+  return (conversation?.messages ?? []).some((message) => message.kind !== "event");
+}
+
 export type AgentConversationGroup = {
-  agentID: string;
+  /** The agent this conversation belongs to, when one could be resolved. */
+  agent: { id?: string | null; name?: string | null } | null;
+  /** Channel user id of the other member — what a new conversation is created for. */
+  channelUserID: string;
   conversations: IMConversation[];
+  /** Stable row key: the agent id when resolved, otherwise the channel user id. */
+  key: string;
 };
 
 /**
  * Groups direct conversations by the agent on the other side. Conversations
  * with one agent are that agent's work threads, so the list is keyed by agent
  * and expanded per agent rather than being one flat stream.
+ *
+ * Rooms address members by channel user id (`user-manager`) while agents are
+ * identified separately (`agent-manager`). Grouping by the raw member id would
+ * put the same entity on two rows — one with an avatar and one without — so the
+ * member is resolved back to its agent first.
  */
-export function groupDirectConversationsByAgent(
+export function groupDirectConversationsByAgent<
+  T extends {
+    id?: string | null;
+    name?: string | null;
+    participants?: IMParticipantLike[] | null;
+    user_id?: string | null;
+  },
+>(
   conversations: readonly IMConversation[],
   currentUserID: string,
+  usersById: UsersById,
+  agents: readonly T[] = [],
 ): AgentConversationGroup[] {
   const order: string[] = [];
-  const byAgent = new Map<string, IMConversation[]>();
+  const byKey = new Map<string, AgentConversationGroup>();
   for (const conversation of conversations) {
     if (!isDirectConversation(conversation)) {
       continue;
     }
-    const other = conversation.members.find((memberID) => !localIdentitiesMatch(memberID, currentUserID));
-    const agentID = String(other ?? "").trim();
-    if (!agentID) {
+    const other = resolveConversationUser(conversation, currentUserID, usersById);
+    const channelUserID = String(
+      other?.id ?? conversation.members.find((memberID) => !localIdentitiesMatch(memberID, currentUserID)) ?? "",
+    ).trim();
+    if (!channelUserID) {
       continue;
     }
-    if (!byAgent.has(agentID)) {
-      byAgent.set(agentID, []);
-      order.push(agentID);
+    const agent = resolveAgentForUser(agents, other ?? { id: channelUserID });
+    const key = agent?.id ? String(agent.id) : `user:${channelUserID}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.conversations.push(conversation);
+      continue;
     }
-    byAgent.get(agentID)?.push(conversation);
+    order.push(key);
+    byKey.set(key, { agent, channelUserID, conversations: [conversation], key });
   }
-  return order.map((agentID) => ({ agentID, conversations: byAgent.get(agentID) ?? [] }));
+  return order.map((key) => byKey.get(key) as AgentConversationGroup);
 }
 
 export function isDirectConversation(conversation: { is_direct?: boolean | null } | null | undefined): boolean {

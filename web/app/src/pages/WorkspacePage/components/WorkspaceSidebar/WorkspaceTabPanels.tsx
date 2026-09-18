@@ -6,6 +6,7 @@ import { GitLabConnectorDialog } from "@/components/business/ConnectorConfig";
 import { RoomAvatar } from "@/components/business";
 import { ModelsIcon, SidebarMcpIcon } from "@/components/ui/Icons";
 import { groupDirectConversationsByAgent, isDirectConversation, resolveConversationUser } from "@/models/conversations";
+import { resolveAgentChannelUserID } from "@/models/agents";
 import { hubTemplateFullName, hubTemplateReviewState } from "@/models/hubWorkspace";
 import { modelProviderAvatarPath, providerStatusTone, type ModelProvider } from "@/models/modelProviders";
 import { WorkspacePaneTypes, WorkspaceTabs } from "@/models/routing";
@@ -334,10 +335,10 @@ export function WorkspaceTabPanels({
     if (activePane.type !== WorkspacePaneTypes.conversation || !activePane.id) {
       return "";
     }
-    const group = groupDirectConversationsByAgent(directMessages, currentUserID).find((item) =>
-      item.conversations.some((conversation) => conversation.id === activePane.id),
+    const group = groupDirectConversationsByAgent(directMessages, currentUserID, usersById, agentItems).find(
+      (item) => item.conversations.some((conversation) => conversation.id === activePane.id),
     );
-    return group?.agentID ?? "";
+    return group?.key ?? "";
   }, [activePane.id, activePane.type, currentUserID, directMessages]);
   useEffect(() => {
     if (!activeDirectAgentID) {
@@ -1144,38 +1145,63 @@ export function WorkspaceTabPanels({
    */
   function renderDialogRows() {
     const visibleDirectMessages = directMessages.filter(conversationMatchesQuery);
-    const groups = groupDirectConversationsByAgent(visibleDirectMessages, currentUserID);
-    const conversationsByAgent = new Map(groups.map((group) => [group.agentID, group.conversations]));
-    const agentByID = new Map(agentItems.map((item) => [String(item.id), item]));
-    // Agents that have no conversation yet still need a row, otherwise there is
-    // nowhere to start one.
-    const agentIDs = [
-      ...new Set([...workerAgentItems.map((item) => String(item.id)), ...groups.map((group) => group.agentID)]),
-    ];
-    if (!agentIDs.length) {
+    const groups = groupDirectConversationsByAgent(
+      visibleDirectMessages,
+      currentUserID,
+      usersById,
+      agentItems,
+    );
+    // Every agent that can be talked to gets a row, so there is always somewhere
+    // to start a conversation — including agents that have none yet.
+    const rows = new Map<
+      string,
+      { agent: (typeof agentItems)[number] | null; channelUserID: string; conversations: typeof visibleDirectMessages }
+    >();
+    for (const item of workerAgentItems) {
+      const id = String(item.id ?? "");
+      if (!id) {
+        continue;
+      }
+      rows.set(id, { agent: item, channelUserID: resolveAgentChannelUserID(item), conversations: [] });
+    }
+    for (const group of groups) {
+      const existing = rows.get(group.key);
+      if (existing) {
+        // Merge onto the agent's own row instead of adding a second, avatar-less
+        // row for the same entity.
+        existing.conversations = group.conversations;
+        if (!existing.channelUserID) {
+          existing.channelUserID = group.channelUserID;
+        }
+        continue;
+      }
+      rows.set(group.key, {
+        agent: group.agent as (typeof agentItems)[number] | null,
+        channelUserID: group.channelUserID,
+        conversations: group.conversations,
+      });
+    }
+    if (!rows.size) {
       return (
-        <WorkspaceEmptyState
-          actionLabel={t("createAgent")}
-          message={t("noAgents")}
-          onAction={onCreateAgent}
-        />
+        <WorkspaceEmptyState actionLabel={t("createAgent")} message={t("noAgents")} onAction={onCreateAgent} />
       );
     }
     const activeConversationID =
       activePane.type === WorkspacePaneTypes.conversation ? String(activePane.id ?? "") : "";
-    return agentIDs.map((agentID) => (
+    return [...rows.entries()].map(([key, row]) => (
       <WorkspaceAgentConversationsRow
-        key={agentID}
+        key={key}
         activeConversationID={activeConversationID}
-        agent={agentByID.get(agentID) ?? null}
-        agentID={agentID}
-        conversations={conversationsByAgent.get(agentID) ?? []}
+        agent={row.agent}
+        agentID={key}
+        channelUserID={row.channelUserID}
+        conversations={row.conversations}
         currentUserID={currentUserID}
-        expanded={expandedAgentIDs.has(agentID)}
+        expanded={expandedAgentIDs.has(key)}
         locale={locale}
         onCreateConversation={onCreateAgentConversation}
         onSelectConversation={onSelectConversation}
-        onToggle={() => toggleAgentExpanded(agentID)}
+        onToggle={() => toggleAgentExpanded(key)}
         threadCounts={threadCountsByConversation}
         t={t}
         usersById={usersById}
