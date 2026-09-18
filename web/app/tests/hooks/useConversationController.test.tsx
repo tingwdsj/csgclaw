@@ -313,6 +313,32 @@ describe("useConversationController", () => {
       expect(apiMocks.sendMessageRequest).not.toHaveBeenCalled();
     });
 
+    it("carries files picked on the home into the opening send", async () => {
+      apiMocks.createRoomRequest.mockResolvedValue({
+        id: "room-manager",
+        is_direct: true,
+        members: ["u-admin", "u-manager"],
+        messages: [],
+        title: "manager",
+      });
+      apiMocks.sendMessageRequest.mockResolvedValue(successfulMessage("see attached"));
+      const { result } = renderConversationController({ data: emptyData });
+      const file = new File(["hello"], "brief.txt");
+
+      act(() => {
+        result.current.conversationViewProps.onAddManagerHomeAttachments?.([file]);
+      });
+      await act(async () => {
+        await result.current.startManagerConversation("see attached");
+      });
+
+      expect(apiMocks.sendMessageRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ attachments: [file] }),
+      );
+      // The conversation owns them now; a second send must not re-attach them.
+      expect(result.current.conversationViewProps.managerHomeAttachments).toEqual([]);
+    });
+
     it("does nothing for an empty message", async () => {
       const { result } = renderConversationController({ data: emptyData });
 

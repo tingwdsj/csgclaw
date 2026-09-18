@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ManagerHome } from "@/pages/ConversationPage/components/ManagerHome";
+import { createAttachmentDrafts } from "@/models/attachments";
 import type { TranslateFn } from "@/models/conversations";
 
 const t: TranslateFn = (key) =>
@@ -9,6 +10,8 @@ const t: TranslateFn = (key) =>
     managerHomePlaceholder: "Say something to start your first conversation…",
     managerHomeSecondary: "Or pick an existing conversation",
     managerHomeStarting: "Starting the conversation…",
+    addAttachment: "Add attachment",
+    composerAddContent: "Add content",
     composerTip: "Enter to send",
     send: "Send",
   })[key] ?? key;
@@ -55,6 +58,26 @@ describe("ManagerHome", () => {
 
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  });
+
+  it("carries the composer's add control, wired to the file picker", () => {
+    renderHome({ onAddAttachments: vi.fn() });
+
+    // Same two names the conversation composer uses: the button that adds
+    // content, and the picker it opens.
+    expect(screen.getByRole("button", { name: "Add content" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Add attachment")).toHaveAttribute("type", "file");
+  });
+
+  it("can send attachments with no message text", () => {
+    const onSubmit = vi.fn();
+    renderHome({ onSubmit, attachments: createAttachmentDrafts([new File(["x"], "note.txt")]) });
+
+    const send = screen.getByRole("button", { name: "Send" });
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+
+    expect(onSubmit).toHaveBeenCalledWith("");
   });
 
   it("reports why the conversation could not start", () => {

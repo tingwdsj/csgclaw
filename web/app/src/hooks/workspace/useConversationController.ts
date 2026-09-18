@@ -495,6 +495,8 @@ export function useConversationController({
   const [memberActionError, setMemberActionError] = useState("");
   const [composerErrorsByConversationId, setComposerErrorsByConversationId] = useState<ComposerErrorsByKey>({});
   const [attachmentWarning, setAttachmentWarning] = useAttachmentWarning(activeConversationId);
+  const [managerHomeAttachments, setManagerHomeAttachments] = useState<AttachmentDraft[]>([]);
+  const [managerHomeAttachmentWarning, setManagerHomeAttachmentWarning] = useState("");
   const editorRef = useRef<HTMLDivElement | null>(null);
   const sendAbortControllersRef = useRef<Record<string, AbortController>>({});
   const sendLocksRef = useRef<Record<string, boolean>>({});
@@ -1534,7 +1536,8 @@ export function useConversationController({
    */
   async function startManagerConversation(openingMessage: string): Promise<string> {
     const text = openingMessage.trim();
-    if (!text) {
+    const attachments = managerHomeAttachments.map((draft) => draft.file);
+    if (!text && attachments.length === 0) {
       return "";
     }
     if (!data?.current_user_id) {
@@ -1575,9 +1578,13 @@ export function useConversationController({
         content: text,
         client_message_id: newClientMessageID(),
         locale,
-        attachments: [],
+        attachments,
       });
       setBootstrapData((current) => appendMessageToData(current, roomID, sent));
+      // They belong to the conversation now; a second send from the home (after
+      // navigating back) must not re-attach them.
+      setManagerHomeAttachments([]);
+      setManagerHomeAttachmentWarning("");
       messageListAutoScroll.follow("smooth");
       return "";
     } catch (err) {
@@ -1964,6 +1971,36 @@ export function useConversationController({
     }));
   }
 
+  /**
+   * Attachments for the conversations home's first message. They cannot go in
+   * `attachmentDraftsByConversationId`: that map is keyed by conversation, and
+   * the whole point of the home is that no conversation exists yet. They move
+   * onto the conversation when the send creates it — `startManagerConversation`
+   * hands them to the request and then clears them.
+   */
+  function addManagerHomeAttachments(files: File[]): void {
+    if (files.length === 0) {
+      return;
+    }
+    const selection = selectAttachmentFiles(files, managerHomeAttachments);
+    setManagerHomeAttachmentWarning(attachmentSelectionError(selection, t));
+    if (selection.files.length === 0) {
+      return;
+    }
+    setManagerHomeAttachments((current) => [
+      ...current,
+      ...createAttachmentDrafts(selection.files, current.length),
+    ]);
+  }
+
+  function removeManagerHomeAttachment(id: string): void {
+    if (!managerHomeAttachments.some((draft) => draft.id === id)) {
+      return;
+    }
+    setManagerHomeAttachmentWarning("");
+    setManagerHomeAttachments((current) => current.filter((draft) => draft.id !== id));
+  }
+
   function undoRemoveComposerAttachment(): void {
     if (!activeConversationId) {
       return;
@@ -2119,6 +2156,10 @@ export function useConversationController({
       onAddAttachments: addComposerAttachments,
       onRemoveAttachment: removeComposerAttachment,
       onUndoRemoveAttachment: undoRemoveComposerAttachment,
+      managerHomeAttachments,
+      managerHomeAttachmentWarning,
+      onAddManagerHomeAttachments: addManagerHomeAttachments,
+      onRemoveManagerHomeAttachment: removeManagerHomeAttachment,
       mentionableUsersByName,
       onSyncComposer: syncComposerFromEditor,
       onComposerKeyDown,

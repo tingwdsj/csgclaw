@@ -1,4 +1,5 @@
 import type { ConversationPaneProps } from "@/components/business/ConversationPane";
+import type { AttachmentDraft } from "@/models/attachments";
 import { ConversationPane } from "../ConversationPane";
 import { ManagerHome } from "../ManagerHome";
 
@@ -9,6 +10,10 @@ type ConversationViewProps = Partial<Omit<ConversationPaneProps, "conversation" 
   managerAvatar?: string | null;
   managerHomeBusy?: boolean;
   managerHomeError?: string;
+  managerHomeAttachments?: readonly AttachmentDraft[];
+  managerHomeAttachmentWarning?: string;
+  onAddManagerHomeAttachments?: (files: File[]) => void;
+  onRemoveManagerHomeAttachment?: (id: string) => void;
   /** Sends the opening message; only then does the session come into being. */
   onStartManagerConversation?: (message: string) => void | Promise<void>;
   t?: ConversationPaneProps["t"];
@@ -20,6 +25,10 @@ export function ConversationView({
   managerAvatar,
   managerHomeBusy,
   managerHomeError,
+  managerHomeAttachments,
+  managerHomeAttachmentWarning,
+  onAddManagerHomeAttachments,
+  onRemoveManagerHomeAttachment,
   onStartManagerConversation,
   t,
   ...props
@@ -35,7 +44,11 @@ export function ConversationView({
         managerAvatar={managerAvatar}
         busy={managerHomeBusy}
         error={managerHomeError}
+        attachments={managerHomeAttachments}
+        attachmentWarning={managerHomeAttachmentWarning}
         onSubmit={onStartManagerConversation ?? (() => {})}
+        onAddAttachments={onAddManagerHomeAttachments}
+        onRemoveAttachment={onRemoveManagerHomeAttachment}
         t={translate}
       />
     );

@@ -488,6 +488,10 @@ function ConversationPaneContent({
     />
   ) : null;
   const sidePanel = agentDetailPanel ?? documentPreviewPanel ?? activityPanel ?? threadPanel;
+  // A one-to-one conversation has no member list to manage: that button opens
+  // the "start a group with these people" flow, which is not the offer you want
+  // sitting in the header of a chat with a single agent.
+  const showMemberManagement = !isDirectConversation(conversation);
 
   return (
     <>
@@ -552,7 +556,7 @@ function ConversationPaneContent({
         selectedMessageCount={selectedMessageCount}
         selectedVisibleMessageCount={visibleMessages.length}
         showChannelTools={showChannelTools}
-        showInviteAction={true}
+        showInviteAction={showMemberManagement}
         showMemberListAction={false}
         showToolCalls={showToolCalls}
         t={t}

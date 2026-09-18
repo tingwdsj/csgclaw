@@ -599,10 +599,13 @@ export function WorkspaceAgentConversationsRow({
   const displayName = displayNameProp || agent?.name || agentID;
   const agentRunning = isAgentAvailable(agent);
   const [creating, setCreating] = useState(false);
-  const active = conversations.some((conversation) => conversation.id === activeConversationID);
+  // Which agent you are in is already said by the session row below, so this
+  // header only carries the highlight when that row is hidden: a collapsed
+  // group would otherwise show the open conversation nowhere at all.
+  const headerActive = !expanded && conversations.some((conversation) => conversation.id === activeConversationID);
   return (
     <div className={styles.agentConversationGroup}>
-      <div className={classNames(styles.row, styles.agentConversationHeader, active && styles.active)}>
+      <div className={classNames(styles.row, styles.agentConversationHeader, headerActive && styles.active)}>
         <button
           type="button"
           className={styles.agentConversationToggle}
