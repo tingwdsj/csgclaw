@@ -23,10 +23,9 @@ export type UpdateTeamPayload = {
 };
 
 export type CreateWorkspaceTaskPayload = {
-  agent_id?: string;
   assign_to?: string;
   assignment_id?: string;
-  assignment_type?: "team" | "agent";
+  assignment_type?: "team";
   body?: string;
   created_by?: string;
   execution_channel?: string;
@@ -136,26 +135,11 @@ export async function deleteTeamRequest(teamID: string): Promise<void> {
   await del<void>(`/api/v1/teams/${encodeURIComponent(normalizedTeamID)}`);
 }
 
+/**
+ * Collaboration tasks always belong to a team. Work with a single agent is a
+ * conversation, not a task, so there is no agent-assignment branch here.
+ */
 export async function createWorkspaceTask(payload: CreateWorkspaceTaskPayload): Promise<WorkspaceTask> {
-  const assignmentType = payload.assignment_type || (payload.agent_id ? "agent" : "team");
-  if (assignmentType === "agent") {
-    const agentID = String(payload.agent_id || payload.assignment_id || "").trim();
-    if (!agentID) {
-      throw new Error("Agent ID is required");
-    }
-    const task = normalizeTask(
-      await post<unknown>("/api/v1/agent-tasks", {
-        agent_id: agentID,
-        body: payload.body || undefined,
-        created_by: payload.created_by || undefined,
-        title: payload.title,
-      }),
-    );
-    if (!task) {
-      throw new Error("Invalid task response");
-    }
-    return task;
-  }
 
   const teamID = String(payload.team_id || payload.assignment_id || "").trim();
   if (!teamID) {

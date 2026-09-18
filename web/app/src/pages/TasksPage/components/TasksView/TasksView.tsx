@@ -92,17 +92,17 @@ function truncateTaskTitle(value: string): string {
 
 type TaskAssignmentTarget = {
   id: string;
-  type: "team" | "agent";
+  type: "team";
 };
 
-function taskAssignmentValue(type: TaskAssignmentTarget["type"], id: string): string {
+function taskAssignmentValue(type: "team", id: string): string {
   return `${type}:${id}`;
 }
 
 function parseTaskAssignmentValue(value: string): TaskAssignmentTarget | null {
   const [type, ...rest] = String(value || "").split(":");
   const id = rest.join(":").trim();
-  if ((type === "team" || type === "agent") && id) {
+  if (type === "team" && id) {
     return { type, id };
   }
   return null;
@@ -125,8 +125,9 @@ function displayAgent(agent: AgentLike): string {
   return String(agent.name || agent.user_name || agent.id || "").trim();
 }
 
-function taskAssignmentOptions(teams: readonly WorkspaceTeam[], agents: readonly AgentLike[], t: TranslateFn) {
-  const workerAgents = assignableAgents(agents);
+// Collaboration tasks always go to a team: work with a single agent is a
+// conversation, not a task, so agents are not assignable here.
+function taskAssignmentOptions(teams: readonly WorkspaceTeam[], t: TranslateFn) {
   return [
     ...(teams.length
       ? [
@@ -135,16 +136,6 @@ function taskAssignmentOptions(teams: readonly WorkspaceTeam[], agents: readonly
             value: taskAssignmentValue("team", team.id),
             label: displayTeam(team),
             description: team.lead_agent_id,
-          })),
-        ]
-      : []),
-    ...(workerAgents.length
-      ? [
-          { value: "__group_agents", label: t("taskAssignmentAgentGroup"), disabled: true },
-          ...workerAgents.map((agent) => ({
-            value: taskAssignmentValue("agent", String(agent.id || "")),
-            label: displayAgent(agent),
-            description: String(agent.id || ""),
           })),
         ]
       : []),
@@ -383,7 +374,7 @@ export function TasksView({
   onOpenConversation = () => {},
 }: TasksViewProps) {
   const parentTasks = useMemo(() => rootTasks(taskBoardTasks), [taskBoardTasks]);
-  const assignmentOptions = useMemo(() => taskAssignmentOptions(teams, agents, t), [agents, t, teams]);
+  const assignmentOptions = useMemo(() => taskAssignmentOptions(teams, t), [t, teams]);
   const scheduledAgentOptions = useMemo(() => scheduledTaskAgentOptions(agents), [agents]);
   const agentNames = useMemo(() => agentNameLookup(agents), [agents]);
   const selectedScheduledTask = useMemo(
@@ -549,7 +540,7 @@ export function TasksView({
     }
     setCreateFieldErrors({});
     const payload: CreateWorkspaceTaskPayload = {
-      assignment_type: assignment.type,
+      assignment_type: "team",
       assignment_id: assignment.id,
       title,
       execution_channel: "csgclaw",
@@ -557,11 +548,7 @@ export function TasksView({
     if (description) {
       payload.body = description;
     }
-    if (assignment.type === "team") {
-      payload.team_id = assignment.id;
-    } else {
-      payload.agent_id = assignment.id;
-    }
+    payload.team_id = assignment.id;
     await onCreateTask?.(payload);
   }
 

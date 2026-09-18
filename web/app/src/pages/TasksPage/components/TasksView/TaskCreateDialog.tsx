@@ -116,6 +116,11 @@ export function TaskCreateDialog({
                   {errors.assignment}
                 </span>
               ) : null}
+              {/* Collaboration tasks belong to a team, so with no teams there is
+                  nothing to assign to — say so instead of showing an empty list. */}
+              {!assignmentOptions.length ? (
+                <span className={styles.taskCreateHint}>{t("taskAssignmentNeedsTeam")}</span>
+              ) : null}
             </label>
           </div>
           {error ? <div className={classNames("form-error", styles.taskCreateError)}>{error}</div> : null}

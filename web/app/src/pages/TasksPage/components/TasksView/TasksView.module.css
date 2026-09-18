@@ -1685,3 +1685,10 @@
   cursor: grabbing;
   user-select: none;
 }
+
+/* Hint under a field that has nothing to select yet. */
+.taskCreateHint {
+  color: var(--gray-500);
+  font-size: 12px;
+  line-height: 17px;
+}

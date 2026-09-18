@@ -286,9 +286,8 @@ export function useTaskController({
   }
 
   async function createTask(draft: {
-    agent_id?: string;
     assignment_id?: string;
-    assignment_type?: "team" | "agent";
+    assignment_type?: "team";
     team_id?: string;
     title: string;
     body?: string;
