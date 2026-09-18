@@ -143,12 +143,12 @@
   background: var(--line);
 }
 
+/* Theme and language sit side by side with no label above them: the icons and
+   the language names say what they are. */
 .group {
   display: grid;
-  /* The label keeps its own width instead of being squeezed by the two control
-     clusters beside it — "Appearance & language" was wrapping onto two lines. */
-  grid-template-columns: minmax(max-content, 1fr) max-content max-content;
-  gap: var(--space-2);
+  grid-template-columns: max-content max-content;
+  gap: var(--space-3);
   align-items: center;
 }
 
