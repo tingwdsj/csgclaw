@@ -12,6 +12,7 @@ import type { MCPServer } from "@/models/mcp";
 import type { ModelProviderCatalog } from "@/models/modelProviders";
 import type { CollapsedWorkspaceGroups, WorkspacePane, WorkspaceTab } from "@/models/routing";
 import type { SkillSummary } from "@/models/skillhub";
+import type { WorkspaceTeam } from "@/models/tasks";
 import type { UpgradeChannel, UpgradePhase, UpgradeStatus } from "@/models/upgradeStatus";
 import type { ThemeMode } from "@/shared/theme/theme";
 import type { ConfigSettingsDraft } from "@/models/configSettings";
@@ -217,6 +218,8 @@ export type UseConversationControllerArgs = {
   locale: LocaleCode;
   /** Channel user id a new Manager conversation is addressed to. */
   managerAgentUserID?: string;
+  /** Teams whose members a new room can be staffed from. */
+  teams?: WorkspaceTeam[];
   managerProfile: AgentProfileLike | null;
   managerProfileIncomplete: boolean | null;
   managerRuntimeUnavailable?: boolean | null;

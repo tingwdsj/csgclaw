@@ -28,6 +28,9 @@ describe("WorkspaceModals", () => {
         roomTitle=""
         submitError=""
         t={t}
+        teams={[]}
+        selectedTeamID=""
+        onSelectedTeamChange={() => {}}
         onRoomTypeChange={() => {}}
       />,
     );

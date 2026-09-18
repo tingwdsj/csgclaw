@@ -82,6 +82,7 @@ import {
   skillOptionsFromWorkspace,
   type SlashSkillOption,
 } from "@/models/slashCommands";
+import { teamMemberIDs, type WorkspaceTeam } from "@/models/tasks";
 import { localizeAPIError } from "@/shared/i18n";
 import { MANAGER_PARTICIPANT_ID } from "@/shared/constants/agents";
 import type { IMConversation, IMMessage, IMServerEvent, IMUser, ThreadView, TranslateFn } from "@/models/conversations";
@@ -225,6 +226,17 @@ function attachmentSelectionError(selection: AttachmentSelectionResult, t: Trans
     return t("attachmentTotalTooLarge", { size: formatAttachmentSize(MAX_ATTACHMENT_MESSAGE_BYTES) });
   }
   return "";
+}
+
+/**
+ * A team's members as room members. Team identities are written the agent way
+ * (`agent-manager`); a room wants user ids, so each goes through the same alias
+ * table everything else in the workspace resolves identities with.
+ */
+function teamRoomMemberIDs(team: WorkspaceTeam, usersById: Map<string, IMUser>): string[] {
+  return teamMemberIDs(team)
+    .map((memberID) => resolveUserByLocalIdentity(memberID, usersById)?.id ?? memberID)
+    .filter((id): id is string => Boolean(id));
 }
 
 function conversationMemberParticipantIDs(conversation: IMConversation | null | undefined): Set<string> {
@@ -425,6 +437,7 @@ export function useConversationController({
   data,
   locale,
   managerAgentUserID = MANAGER_PARTICIPANT_ID,
+  teams = [],
   managerProfile,
   managerProfileIncomplete,
   managerRuntimeUnavailable = false,
@@ -496,6 +509,7 @@ export function useConversationController({
   const [roomDescription, setRoomDescription] = useState("");
   const [roomMemberIDs, setRoomMemberIDs] = useState<string[]>([]);
   const [lockedRoomMemberIDs, setLockedRoomMemberIDs] = useState<string[]>([]);
+  const [roomTeamID, setRoomTeamID] = useState("");
   const [inviteUserIDs, setInviteUserIDs] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState("");
   const [memberActionBusyID, setMemberActionBusyID] = useState("");
@@ -1619,9 +1633,32 @@ export function useConversationController({
     setRoomDescription(options.description ?? "");
     setRoomMemberIDs(Array.from(new Set([...selectedIDs, ...(roomManagerID ? [roomManagerID] : [])])));
     setLockedRoomMemberIDs(lockedIDs);
+    setRoomTeamID("");
     setSubmitError("");
     setShowInvite(false);
     setShowCreateRoom(true);
+  }
+
+  /**
+   * The initial members, taken from a team.
+   *
+   * A team and a hand-picked set of agents are two ways of saying the same
+   * thing, so this replaces the selection rather than adding to it. Whoever is
+   * locked in survives either way: the local user, and the Manager in on-demand
+   * mode — picking a team is not a reason to be dropped from your own room.
+   */
+  function changeRoomTeam(teamID: string): void {
+    const team = teams.find((item) => item.id === teamID) ?? null;
+    setRoomTeamID(team?.id ?? "");
+    setRoomMemberIDs(
+      Array.from(
+        new Set([
+          ...lockedRoomMemberIDs,
+          ...(newRoomType === RoomTypes.onDemand && roomManagerID ? [roomManagerID] : []),
+          ...(team ? teamRoomMemberIDs(team, usersById) : []),
+        ]),
+      ),
+    );
   }
 
   function handleInviteAction() {
@@ -2199,6 +2236,9 @@ export function useConversationController({
                 : lockedRoomMemberIDs,
             onRoomMemberIDsChange: setRoomMemberIDs,
             roomType: newRoomType,
+            teams,
+            selectedTeamID: roomTeamID,
+            onSelectedTeamChange: changeRoomTeam,
             managerAvailable: Boolean(roomManagerID),
             onRoomTypeChange: (type: RoomType) => {
               setNewRoomType(type);

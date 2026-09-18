@@ -18,6 +18,7 @@ import type { AgentProfileLike } from "@/models/agents";
 import type { ConversationWorkingParticipant } from "@/components/business/ConversationPane";
 import type { SendMessageRequestOptions } from "@/api/im";
 import type { OpenCSGAuthGuard } from "@/hooks/workspace/useOpenCSGAuthGuard";
+import type { WorkspaceTeam } from "@/models/tasks";
 
 const subscribeIMEventsMock = vi.fn();
 const apiMocks = vi.hoisted(() => ({
@@ -161,6 +162,7 @@ function renderConversationController(
     messageListActive?: boolean;
     openCSGAuthGuard?: OpenCSGAuthGuard;
     setBootstrapData?: (updater: unknown) => void;
+    teams?: WorkspaceTeam[];
     workingParticipantsForRoom?: (roomID: string | null | undefined) => ConversationWorkingParticipant[];
   } = {},
 ) {
@@ -206,6 +208,7 @@ function renderConversationController(
         setShowToolCalls: vi.fn(),
         showToolCalls: false,
         t,
+        teams: options.teams,
         theme: "light",
         workingParticipantsForRoom: options.workingParticipantsForRoom ?? (() => []),
       }),
@@ -227,6 +230,85 @@ describe("useConversationController", () => {
     apiMocks.deleteRoomRequest.mockReset();
     apiMocks.fetchThreadRequest.mockReset();
     apiMocks.sendMessageRequest.mockReset();
+  });
+
+  describe("staffing a new room", () => {
+    const team: WorkspaceTeam = {
+      id: "team-1",
+      title: "Release",
+      lead_agent_id: "agent-manager",
+      member_agent_ids: ["agent-qa", "user-dev"],
+      status: "active",
+      created_at: "",
+      updated_at: "",
+    };
+
+    function openModal(teams: WorkspaceTeam[]) {
+      const { result } = renderConversationController({
+        data: {
+          current_user_id: "u-admin",
+          rooms: [directConversation],
+          users: [
+            users[0],
+            { id: "u-manager", name: "manager", role: "manager" },
+            { id: "u-dev", name: "dev", role: "worker" },
+            { id: "u-qa", name: "qa", role: "worker" },
+          ],
+        },
+        teams,
+      });
+      act(() => {
+        result.current.openCreateRoomModal();
+      });
+      return result;
+    }
+
+    it("takes the initial members from the team, resolved to room members", () => {
+      const result = openModal([team]);
+      const props = result.current.createRoomModalProps;
+
+      act(() => {
+        props?.onSelectedTeamChange("team-1");
+      });
+
+      // Team identities are written the agent way and resolve to the users they
+      // stand for; the lead comes with the team.
+      expect(result.current.createRoomModalProps?.roomMemberIDs).toEqual(
+        expect.arrayContaining(["u-manager", "u-qa", "u-dev"]),
+      );
+    });
+
+    it("keeps the local user in the room, team or no team", () => {
+      const result = openModal([team]);
+      const props = () => result.current.createRoomModalProps;
+
+      act(() => {
+        props()?.onSelectedTeamChange("team-1");
+      });
+      expect(props()?.roomMemberIDs).toContain("u-admin");
+
+      act(() => {
+        props()?.onSelectedTeamChange("");
+      });
+      // Clearing the team leaves what was locked in, and nothing hand-picked.
+      expect(props()?.roomMemberIDs).toContain("u-admin");
+      expect(props()?.roomMemberIDs).not.toContain("u-qa");
+    });
+
+    it("replaces a hand-picked selection rather than adding to it", () => {
+      const result = openModal([team]);
+      const props = () => result.current.createRoomModalProps;
+
+      act(() => {
+        props()?.onRoomMemberIDsChange((current) => [...current, "u-qa"]);
+      });
+      act(() => {
+        props()?.onSelectedTeamChange("team-1");
+      });
+
+      expect(props()?.selectedTeamID).toBe("team-1");
+      expect(props()?.roomMemberIDs).toContain("u-dev");
+    });
   });
 
   describe("sending the first message from the conversations home", () => {

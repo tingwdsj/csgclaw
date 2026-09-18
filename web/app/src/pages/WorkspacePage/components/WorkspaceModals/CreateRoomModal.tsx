@@ -4,6 +4,8 @@ import { Button as CSGButton } from "@/components/ui/Button";
 import { useEffect } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { RoomTypes, type IMUser, type RoomType, type TranslateFn } from "@/models/conversations";
+import type { WorkspaceTeam } from "@/models/tasks";
+import { classNames } from "@/shared/lib/classNames";
 import { toggleSelection } from "@/shared/lib/collections";
 import { ModalCloseButton } from "./ModalCloseButton";
 
@@ -49,6 +51,13 @@ export type CreateRoomModalProps = {
   roomDescription: string;
   roomMemberIDs: string[];
   roomTitle: string;
+  /**
+   * Teams the members can be taken from. A team and a hand-picked set of agents
+   * are two ways of saying the same thing, so picking one rules out the other.
+   */
+  teams: WorkspaceTeam[];
+  selectedTeamID: string;
+  onSelectedTeamChange: (teamID: string) => void;
   submitError?: string;
   t: TranslateFn;
 };
@@ -66,12 +75,17 @@ export function CreateRoomModal({
   roomMemberIDs,
   lockedRoomMemberIDs,
   onRoomMemberIDsChange,
+  teams,
+  selectedTeamID,
+  onSelectedTeamChange,
   submitError,
   onClose,
   onCreate,
 }: CreateRoomModalProps) {
   const candidateIDs = candidates.map((user) => user.id).filter(Boolean);
   const selectableMemberIDs = candidateIDs.filter((id) => !lockedRoomMemberIDs.includes(id));
+  const selectedTeam = teams.find((team) => team.id === selectedTeamID) ?? null;
+  const teamDrivesMembers = Boolean(selectedTeam);
   const allMembersSelected = candidateIDs.length > 0 && candidateIDs.every((id) => roomMemberIDs.includes(id));
   const selectedMemberCount = candidateIDs.filter((id) => roomMemberIDs.includes(id)).length;
 
@@ -160,12 +174,56 @@ export function CreateRoomModal({
 
           <div className="create-room-section">
             <div className="create-room-section-title">{t("initialMembers")}</div>
-            <div className="selection-list create-room-member-list">
+            {teams.length > 0 ? (
+              <div className="create-room-team-field">
+                <span className="create-room-team-label">{t("initialMembersTeam")}</span>
+                <div className="create-room-team-options" role="radiogroup" aria-label={t("initialMembersTeam")}>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!selectedTeam}
+                    className={classNames(
+                      "create-room-team-option",
+                      !selectedTeam && "is-selected",
+                    )}
+                    onClick={() => onSelectedTeamChange("")}
+                  >
+                    {t("initialMembersTeamNone")}
+                  </button>
+                  {teams.map((team) => (
+                    <button
+                      key={team.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={team.id === selectedTeamID}
+                      className={classNames(
+                        "create-room-team-option",
+                        team.id === selectedTeamID && "is-selected",
+                      )}
+                      onClick={() => onSelectedTeamChange(team.id)}
+                    >
+                      {team.title || team.id}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {selectedTeam ? (
+              <div className="create-room-team-note">
+                {t("initialMembersTeamLocked", { name: selectedTeam.title || selectedTeam.id })}
+              </div>
+            ) : null}
+            <div
+              className={classNames(
+                "selection-list create-room-member-list",
+                teamDrivesMembers && "is-team-driven",
+              )}
+            >
               <label className="selection-item create-room-member-row">
                 <input
                   type="checkbox"
                   checked={allMembersSelected}
-                  disabled={selectableMemberIDs.length === 0}
+                  disabled={selectableMemberIDs.length === 0 || teamDrivesMembers}
                   onChange={() => {
                     onRoomMemberIDsChange((current) => {
                       const allSelected = candidateIDs.length > 0 && candidateIDs.every((id) => current.includes(id));
@@ -189,7 +247,7 @@ export function CreateRoomModal({
                   <input
                     type="checkbox"
                     checked={roomMemberIDs.includes(user.id)}
-                    disabled={lockedRoomMemberIDs.includes(user.id)}
+                    disabled={lockedRoomMemberIDs.includes(user.id) || teamDrivesMembers}
                     onChange={() => onRoomMemberIDsChange((current) => toggleSelection(current, user.id))}
                   />
                   <MemberAvatar user={user} index={index} />

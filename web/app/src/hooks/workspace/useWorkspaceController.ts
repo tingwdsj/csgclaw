@@ -464,6 +464,7 @@ export function useWorkspaceController() {
     showToolCalls,
     setShowToolCalls,
     t,
+    teams: agent.teams,
     theme,
   });
   // Who the conversations home introduces: the Manager's avatar. Its name is

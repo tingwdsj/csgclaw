@@ -437,8 +437,85 @@
   resize: vertical;
 }
 
+/* Taking the members from a team and picking them one by one are two ways of
+   saying the same thing, so the team row sits directly above the list it
+   replaces and the list greys out while a team is chosen. */
+/* One line: the label sits beside the choices rather than above them, because
+   the list this row controls is already tall enough to be pushed out of view. */
+.create-room-team-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.create-room-team-label {
+  flex: 0 0 auto;
+  color: var(--gray-600);
+  font: var(--text-sm-medium, var(--text-sm-size));
+}
+
+.create-room-team-options {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.create-room-team-option {
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--gray-300);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--gray-700);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-sm-size);
+  font-weight: var(--font-weight-medium);
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.create-room-team-option:hover,
+.create-room-team-option:focus-visible {
+  border-color: var(--gray-400);
+  color: var(--gray-900);
+  outline: none;
+}
+
+.create-room-team-option.is-selected {
+  border-color: var(--brand-400);
+  background: color-mix(in srgb, var(--brand-50) 55%, var(--white));
+  color: var(--brand-700, var(--gray-900));
+}
+
+.create-room-team-note {
+  color: var(--gray-600);
+  font-size: var(--text-sm-size);
+  line-height: 1.5;
+}
+
 .create-room-member-list {
   gap: var(--space-3);
+}
+
+/* While a team decides the members the list is a readout, not a control: it
+   shows who the team brings, and the checked rows stay legible so the answer is
+   still readable at a glance. */
+.create-room-member-list.is-team-driven .create-room-member-row {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.create-room-member-list.is-team-driven .create-room-member-row:has(input:checked) {
+  opacity: 0.85;
 }
 
 .create-room-modal .create-room-member-row {
@@ -671,6 +748,29 @@
 
 :root[data-theme="dark"] .create-room-type-copy strong {
   color: var(--gray-100);
+}
+
+:root[data-theme="dark"] .create-room-team-option {
+  border-color: var(--gray-700);
+  background: var(--panel);
+  color: var(--gray-300);
+}
+
+:root[data-theme="dark"] .create-room-team-option:hover,
+:root[data-theme="dark"] .create-room-team-option:focus-visible {
+  border-color: var(--gray-600);
+  color: var(--gray-100);
+}
+
+:root[data-theme="dark"] .create-room-team-option.is-selected {
+  border-color: var(--brand-500);
+  background: color-mix(in srgb, var(--brand-900) 24%, var(--panel));
+  color: var(--gray-100);
+}
+
+:root[data-theme="dark"] .create-room-team-label,
+:root[data-theme="dark"] .create-room-team-note {
+  color: var(--gray-400);
 }
 
 :root[data-theme="dark"] .create-room-type-copy small {
