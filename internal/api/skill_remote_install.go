@@ -132,7 +132,9 @@ func (h *Handler) handleSkillInstall(w http.ResponseWriter, r *http.Request) {
 		root,
 		skillremote.AgenticHubSkillArchiveName(remotePath),
 		archive,
-		skilllocal.InstallArchiveOptions{Replace: req.Replace},
+		// This path only ever installs from the AgenticHub market, so the origin
+		// is known here and nowhere else.
+		skilllocal.InstallArchiveOptions{Replace: req.Replace, Origin: skilllocal.SkillSourceMarket},
 	)
 	if err != nil {
 		writeSkillInstallError(w, err)

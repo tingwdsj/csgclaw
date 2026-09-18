@@ -92,6 +92,9 @@ enqueue:
 
 func readSkillSummary(ctx context.Context, root *os.Root, name string) (SkillSummary, bool) {
 	item := SkillSummary{Name: name}
+	if data, err := root.ReadFile(filepath.Join(name, originMarkerFileName)); err == nil {
+		item.Source = strings.TrimSpace(string(data))
+	}
 	path := filepath.Join(name, skillFileName)
 	info, err := root.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {

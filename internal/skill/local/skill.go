@@ -23,7 +23,22 @@ type SkillSummary struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	Error       string `json:"error,omitempty"`
+	// Where the skill came from, read back from the origin marker written at
+	// install time. Empty means "always been on this machine".
+	Source string `json:"source,omitempty"`
 }
+
+const (
+	// SkillSourceMarket marks a skill the user installed from the AgenticHub
+	// market. It is deliberately not "official": that value already means a
+	// cloud-synced read-only skill here, and a market install is neither —
+	// it lives in the local root and the user can delete it.
+	SkillSourceMarket = "market"
+	// originMarkerFileName records that origin inside the skill directory, so it
+	// travels with the skill and disappears with it — no separate index to keep
+	// in sync.
+	originMarkerFileName = ".csgclaw-origin"
+)
 
 func SkillsRoot() (string, error) {
 	dir, err := config.DefaultDir()
@@ -31,6 +46,16 @@ func SkillsRoot() (string, error) {
 		return "", err
 	}
 	return filepath.Join(dir, "skills"), nil
+}
+
+// readOriginMarker returns the origin recorded beside a skill, or "" when there
+// is none — which is what a skill that has always been on this machine reports.
+func readOriginMarker(root, name string) string {
+	data, err := os.ReadFile(filepath.Join(root, name, originMarkerFileName))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
 }
 
 func List(root string) ([]SkillSummary, error) {
@@ -64,6 +89,7 @@ func List(root string) ([]SkillSummary, error) {
 		}
 		items = append(items, SkillSummary{
 			Name:        entry.Name(),
+			Source:      readOriginMarker(root, entry.Name()),
 			Description: description,
 		})
 	}

@@ -65,7 +65,7 @@ import type { LocaleCode, TranslateFn } from "@/models/conversations";
 import type { HubTemplate } from "@/models/hubWorkspace";
 import type { MCPServer } from "@/models/mcp";
 import type { RemoteKnowledgeBase } from "@/models/knowledgeBases";
-import { skillSourceBadgeName } from "@/models/skillhub";
+import { skillComesFromMarket } from "@/models/skillhub";
 import type { SkillFile, SkillSummary, SkillTree } from "@/models/skillhub";
 import type { WorkspaceEntry, WorkspaceFile } from "@/models/workspace";
 import { RemoteMCPList } from "./RemoteMCPList";
@@ -256,11 +256,8 @@ function skillMatchesFilter(skill: SkillSummary, filter: SkillFilterTabID): bool
   if (filter === "all") {
     return true;
   }
-  const source = skillSourceBadgeName(skill);
-  if (filter === "local") {
-    return source === "local";
-  }
-  return source !== "local";
+  const fromMarket = skillComesFromMarket(skill);
+  return filter === "local" ? !fromMarket : fromMarket;
 }
 
 /**
@@ -2477,7 +2474,7 @@ export function HubDetailPane({
                           </span>
                           <span className={moduleClassNames("hub-template-source-badge")} aria-hidden="true">
                             <span className={moduleClassNames("hub-template-source-badge-dot")}></span>
-                            {skillSourceBadgeName(skill) === "local" ? t("resourcesSkillOnDeviceFilter") : t("resourcesSkillFromMarketFilter")}
+                            {skillComesFromMarket(skill) ? t("resourcesSkillFromMarketFilter") : t("resourcesSkillOnDeviceFilter")}
                           </span>
                         </button>
                       );

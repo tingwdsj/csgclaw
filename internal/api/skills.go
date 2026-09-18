@@ -219,10 +219,18 @@ func listSkills(root string) ([]skillsystem.SkillSummary, error) {
 		}
 	} else {
 		for _, item := range localItems {
+			// Everything under the local skills root used to be reported as
+			// "local" — including skills installed from the market, which is
+			// why those showed up as if they had always been on this machine.
+			// The installer now records the origin beside the skill.
+			source := skillsystem.SkillSourceLocal
+			if item.Source == skilllocal.SkillSourceMarket {
+				source = skilllocal.SkillSourceMarket
+			}
 			itemsByName[item.Name] = skillsystem.SkillSummary{
 				Name:        item.Name,
 				Description: item.Description,
-				Source:      skillsystem.SkillSourceLocal,
+				Source:      source,
 			}
 		}
 	}

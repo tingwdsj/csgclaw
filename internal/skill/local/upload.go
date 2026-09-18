@@ -25,6 +25,24 @@ var (
 
 type InstallArchiveOptions struct {
 	Replace bool
+	// Origin records where the archive came from. Empty leaves no marker, which
+	// is what an upload from the user's own disk should be.
+	Origin string
+}
+
+// writeOriginMarker records (or clears) where a skill came from. Clearing
+// matters: re-uploading a skill that once came from the market must not leave
+// it claiming that origin.
+func writeOriginMarker(skillDir, origin string) error {
+	path := filepath.Join(skillDir, originMarkerFileName)
+	origin = strings.TrimSpace(origin)
+	if origin == "" {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	return os.WriteFile(path, []byte(origin+"\n"), 0o644)
 }
 
 func InstallArchive(root, filename string, archive []byte) (SkillSummary, error) {
@@ -80,6 +98,9 @@ func InstallArchiveWithOptions(root, filename string, archive []byte, options In
 		if err := replaceDir(skillDir, destDir, root); err != nil {
 			return SkillSummary{}, err
 		}
+		if err := writeOriginMarker(destDir, options.Origin); err != nil {
+			return SkillSummary{}, err
+		}
 		return summary, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return SkillSummary{}, fmt.Errorf("stat skill destination %q: %w", destDir, err)
@@ -87,6 +108,9 @@ func InstallArchiveWithOptions(root, filename string, archive []byte, options In
 
 	if err := copyDir(skillDir, destDir); err != nil {
 		_ = os.RemoveAll(destDir)
+		return SkillSummary{}, err
+	}
+	if err := writeOriginMarker(destDir, options.Origin); err != nil {
 		return SkillSummary{}, err
 	}
 	return summary, nil

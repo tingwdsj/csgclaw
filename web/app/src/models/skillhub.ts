@@ -2,6 +2,8 @@ import type { WorkspaceFile, WorkspaceListing } from "@/models/workspace";
 
 export const SKILL_SOURCE_BUILTIN = "builtin";
 export const SKILL_SOURCE_LOCAL = "local";
+/** Installed from the AgenticHub market: on this machine, but not made here. */
+export const SKILL_SOURCE_MARKET = "market";
 export const SKILL_SOURCE_OFFICIAL = "official";
 export const SKILL_SOURCE_PERSONAL = "personal";
 export const SKILL_SOURCE_SYSTEM = "system";
@@ -49,6 +51,19 @@ export function skillSourceBadgeName(skill: SkillSummary | null | undefined): st
     return SKILL_SOURCE_BUILTIN;
   }
   return skill ? SKILL_SOURCE_LOCAL : "";
+}
+
+/**
+ * Whether a skill came from the market rather than already being on this
+ * machine.
+ *
+ * The badge and the filter tab both ask this question, so they ask it in one
+ * place — they had drifted into disagreeing about what "remote" meant. Skills
+ * that ship with CSGClaw (`system`/`builtin`) are on the machine already; only
+ * the two market origins count as remote.
+ */
+export function skillComesFromMarket(skill: SkillSummary | null | undefined): boolean {
+  return normalizeSkillSource(skill?.source) === SKILL_SOURCE_MARKET;
 }
 
 export function hasSkillName(
