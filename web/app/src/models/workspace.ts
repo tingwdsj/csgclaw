@@ -3,6 +3,8 @@ import type { CSSProperties } from "react";
 export type WorkspaceEntry = {
   depth?: number;
   name?: string;
+  /** Unix seconds. Absent on embedded listings, whose mtime would be meaningless. */
+  modified_at?: number | null;
   path: string;
   size?: number | null;
   type: "dir" | "file" | string;

@@ -12,6 +12,9 @@ type WorkspaceEntry struct {
 	Type  string `json:"type"`
 	Depth int    `json:"depth,omitempty"`
 	Size  int64  `json:"size,omitempty"`
+	// Unix seconds. Lets a reader ask "what changed since I last looked"
+	// without walking the tree itself — the listing is already a full walk.
+	ModifiedAt int64 `json:"modified_at,omitempty"`
 }
 
 type WorkspaceFile struct {

@@ -1,0 +1,174 @@
+.conversation-artifacts-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, calc(100vw - 88px));
+  height: min(700px, calc(100vh - 88px));
+  padding: 0;
+  overflow: hidden;
+}
+
+.conversation-artifacts-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.conversation-artifacts-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.conversation-artifacts-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.conversation-artifacts-count {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Push the scope switch and the close button to the right edge. */
+.conversation-artifacts-scope {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.conversation-artifacts-body {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Grid children default to `min-width: auto`, so one long path would widen the
+   column and push the preview out of the dialog. */
+.conversation-artifacts-body > * {
+  min-width: 0;
+}
+
+.conversation-artifacts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+}
+
+.conversation-artifacts-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.conversation-artifacts-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.conversation-artifacts-note {
+  margin: 0;
+  padding: 6px 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.conversation-artifacts-note[data-tone="error"] {
+  color: var(--danger, #d9534f);
+}
+
+.conversation-artifacts-files {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.conversation-artifacts-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name age"
+    "path path";
+  gap: 2px 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.conversation-artifacts-file:hover {
+  background: var(--surface);
+}
+
+.conversation-artifacts-file.is-selected {
+  border-color: var(--primary-strong);
+  background: var(--primary-soft);
+}
+
+/* No path line, so the name takes the full width of its row. */
+.conversation-artifacts-file[data-flat="true"] {
+  grid-template-areas: "name age";
+}
+
+.conversation-artifacts-file-name {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.conversation-artifacts-file-path {
+  grid-area: path;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.conversation-artifacts-file-age {
+  grid-area: age;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-artifacts-preview {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.conversation-artifacts-preview > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}

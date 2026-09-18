@@ -19,7 +19,8 @@ import { ConversationActivityPanel } from "../ConversationActivityPanel";
 import { RoomTaskDialog, RoomTaskReference } from "../RoomTaskDialog";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ListTodo } from "lucide-react";
+import { FolderOpen, ListTodo } from "lucide-react";
+import { conversationStartedAtUnix } from "@/models/conversationArtifacts";
 import { type IMMessage } from "@/models/conversations";
 import { roomTaskParent, roomTaskMessageAnchors } from "@/models/roomTasks";
 import { localizeAPIError } from "@/shared/i18n";
@@ -29,6 +30,7 @@ import {
   conversationActivityEntries,
   conversationWorkingParticipantsWithActivity,
 } from "../ConversationActivityPanel/conversationActivity";
+import { ConversationArtifactsDialog } from "../ConversationArtifactsDialog/ConversationArtifactsDialog";
 
 function hasBlockingAgentDetailChangesAfterMetadataCommit(
   props: Pick<AgentDetailSidePanelProps, "draft" | "hasUnsavedChanges" | "savedDraft">,
@@ -298,6 +300,7 @@ function ConversationPaneContent({
   const [logError, setLogError] = useState("");
   const [logLoading, setLogLoading] = useState(false);
   const [activityPanelOpen, setActivityPanelOpen] = useState(false);
+  const [artifactsOpen, setArtifactsOpen] = useState(false);
   const [focusedActivityEntryID, setFocusedActivityEntryID] = useState<string | null>(null);
   const [clearMessagesDialogOpen, setClearMessagesDialogOpen] = useState(false);
   const [deleteRoomDialogOpen, setDeleteRoomDialogOpen] = useState(false);
@@ -489,6 +492,14 @@ function ConversationPaneContent({
   return (
     <>
       {taskDialog}
+      <ConversationArtifactsDialog
+        agents={activityAgents}
+        conversationStartedAt={conversationStartedAtUnix(conversation)}
+        locale={locale}
+        open={artifactsOpen}
+        onOpenChange={setArtifactsOpen}
+        t={t}
+      />
       <Conversation.Header
         channelToolsRef={channelToolsRef}
         conversation={conversation}
@@ -513,6 +524,26 @@ function ConversationPaneContent({
                 <ActivityWaveIcon />
               </span>
             </Button>
+            {/* Only agents have workspaces, so a humans-only room has nothing
+                to show and gets no button. */}
+            {activityAgents.length > 0 ? (
+              <Button
+                className="icon-button artifacts-button"
+                active={artifactsOpen}
+                iconOnly
+                size="lg"
+                variant="secondaryGray"
+                aria-label={t("conversationArtifactsOpen")}
+                aria-pressed={artifactsOpen}
+                data-tooltip={t("conversationArtifactsOpen")}
+                data-tooltip-side="bottom"
+                onClick={() => setArtifactsOpen(true)}
+              >
+                <span className="icon-button-mark" aria-hidden="true">
+                  <FolderOpen size={20} />
+                </span>
+              </Button>
+            ) : null}
           </>
         }
         inviteActionLabel={inviteActionLabel}
