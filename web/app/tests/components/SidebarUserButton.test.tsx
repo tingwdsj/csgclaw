@@ -353,7 +353,7 @@ describe("SidebarUserButton", () => {
 
     expect(screen.getByText("OpenCSG")).toBeInTheDocument();
     expect(screen.queryByText("opencsg.com")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Not signed in")).toHaveLength(2);
+    expect(screen.getAllByText("Not signed in")).toHaveLength(1);
     expect(screen.getByRole("menuitem", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByText("Sign in with OpenCSG")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Environment" })).not.toBeInTheDocument();
@@ -519,7 +519,6 @@ describe("SidebarUserButton", () => {
 
     await user.click(screen.getByRole("button", { name: "Account and preferences" }));
 
-    expect(screen.getByText("Alice Zhang · Signed in")).toBeInTheDocument();
     expect(screen.getByText("opencsg.example.test")).toBeInTheDocument();
     expect(screen.getAllByText("Alice Zhang").length).toBeGreaterThan(0);
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();

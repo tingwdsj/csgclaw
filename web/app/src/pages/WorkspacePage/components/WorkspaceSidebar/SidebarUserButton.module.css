@@ -101,7 +101,7 @@
 /* Positioned by the Popover itself, in a portal: inside the rail it would be
    clipped by .primarySidebar's overflow. */
 .menu {
-  width: min(390px, calc(100vw - 76px));
+  width: min(330px, calc(100vw - 76px));
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
@@ -683,4 +683,16 @@
 
 :global(:root[data-theme="dark"]) .menuRow:hover {
   background: var(--panel-strong);
+}
+
+/* Sign-out sits on its own line at the bottom, away from the actions above it. */
+.dangerRow {
+  gap: 8px;
+  justify-content: flex-start;
+  color: var(--danger, #d9534f);
+}
+
+.dangerRow:hover:not(:disabled),
+.dangerRow:focus-visible {
+  background: color-mix(in srgb, var(--danger, #d9534f) 12%, transparent);
 }

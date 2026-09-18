@@ -140,10 +140,6 @@ export function SidebarUserButton({
   const authEnvironmentLabel = authEnvironmentDisplayLabel(activeAuthEnvironmentDraft, t("csghubEnvCustom"));
   const showAuthEnvironmentLabel =
     authEnvironmentLabel !== authEnvironmentDisplayLabel(defaultAuthEnvironmentDraft(), t("csghubEnvCustom"));
-  const accountSummaryLabel = accountAuthenticated
-    ? `${accountDisplayName} · ${t("csghubSignedIn")}`
-    : t("csghubNotSignedIn");
-
   function handleOpenUpgrade() {
     setOpen(false);
     onOpenUpgrade?.();
@@ -307,11 +303,6 @@ export function SidebarUserButton({
                 <span className={styles.kicker}>{t("csghubAccount")}</span>
                 {showAuthEnvironmentLabel ? <span className={styles.envChip}>{authEnvironmentLabel}</span> : null}
               </span>
-              <Tooltip content={accountSummaryLabel}>
-                <span className={classNames(styles.state, accountAuthenticated && styles.authenticated)}>
-                  <span className={styles.stateText}>{accountSummaryLabel}</span>
-                </span>
-              </Tooltip>
             </div>
             {!accountAuthenticated && accountPanelOpen ? (
               <div className={styles.env}>
@@ -375,21 +366,6 @@ export function SidebarUserButton({
                     )}
                   </span>
                   <strong>{accountDisplayName}</strong>
-                </span>
-                <span className={styles.accountActions}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={styles.action}
-                    disabled={authBusy}
-                    loading={authLoggingOut}
-                    loadingLabel={t("csghubSigningOut")}
-                    role="menuitem"
-                    onClick={() => onLogout?.()}
-                  >
-                    <LogOut size={14} strokeWidth={2} aria-hidden="true" />
-                    <span>{t("csghubSignOut")}</span>
-                  </Button>
                 </span>
               </div>
             ) : (
@@ -464,6 +440,22 @@ export function SidebarUserButton({
               </a>
             </Tooltip>
           </div>
+          {accountAuthenticated ? (
+            <>
+              <div className={styles.divider}></div>
+              <button
+                type="button"
+                className={classNames(styles.menuRow, styles.dangerRow)}
+                role="menuitem"
+                disabled={authBusy}
+                aria-busy={authLoggingOut ? true : undefined}
+                onClick={() => onLogout?.()}
+              >
+                <LogOut size={16} strokeWidth={2} aria-hidden="true" />
+                <span>{authLoggingOut ? t("csghubSigningOut") : t("csghubSignOut")}</span>
+              </button>
+            </>
+          ) : null}
       </PopoverContent>
       </PopoverRoot>
     </div>

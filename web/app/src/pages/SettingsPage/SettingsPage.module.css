@@ -43,11 +43,13 @@
   margin-top: 20px;
 }
 
+/* Title and description above, controls below. Side by side, the two halves
+   read as separate things and the eye has to jump a 64px gutter to connect
+   them — stacked, the description is simply the sentence before the control. */
 .row {
   display: grid;
-  grid-template-columns: minmax(200px, 280px) minmax(320px, 512px);
-  align-items: start;
-  column-gap: 64px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   width: 100%;
   padding-bottom: 20px;
   margin-bottom: 20px;
@@ -289,13 +291,15 @@
   text-align: right;
 }
 
+/* Label above its control, not beside it. Side by side the label sat far right
+   of the column and read as a caption for whatever happened to be next to it. */
 .settingLine,
 .environmentLine,
 .versionValue {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
   width: 100%;
 }
 
@@ -345,7 +349,7 @@
   font-size: 14px;
   font-weight: 400;
   line-height: 22px;
-  text-align: right;
+  text-align: left;
 }
 
 .versionLabel {
@@ -817,4 +821,62 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
+}
+
+/* Controls take the width they need rather than stretching across the column —
+   a two-option language switch does not want the full row. */
+.settingLine > *:not(.controlLabel):not(.versionLabel),
+.environmentLine > *:not(.controlLabel):not(.versionLabel) {
+  justify-self: start;
+  max-width: 100%;
+}
+
+.notificationPermissionControls {
+  justify-self: start;
+}
+
+/* One row per configured provider: name on the left, model count on the right. */
+.providerList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.providerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.providerRow:hover,
+.providerRow:focus-visible {
+  border-color: var(--primary-strong);
+  outline: none;
+}
+
+.providerName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.providerMeta {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
 }

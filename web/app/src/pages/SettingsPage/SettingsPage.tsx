@@ -109,7 +109,7 @@ export function SettingsPage() {
   }
 
   const authEnvironmentDraft = sidebar.authEnvironment ?? uncontrolledAuthEnvironmentDraft;
-  const modelProviderCount = sidebar.modelProviders?.providers?.length ?? 0;
+  const modelProviders = sidebar.modelProviders?.providers ?? [];
   const currentMember = sidebar.usersById?.get(sidebar.currentUserID) ?? null;
   const sandboxStatus = controller.agentViewProps?.sandboxStatus ?? null;
   const signedIn = isAuthenticated(sidebar.authStatus);
@@ -232,7 +232,7 @@ export function SettingsPage() {
         <>
           <SettingsRow
             title={sidebar.t("settingsNavGeneral")}
-            description={sidebar.t("languageSwitcher")}
+            description={sidebar.t("settingsNavGeneralDescription")}
           >
             <div className={styles.stack}>
               <div className={styles.settingLine}>
@@ -435,13 +435,31 @@ export function SettingsPage() {
         <>
           <SettingsRow title={sidebar.t("settingsModels")} description={sidebar.t("settingsModelsDescription")}>
             <div className={styles.stack}>
-              <div className={styles.settingLine}>
-                <span className={styles.controlLabel}>
-                  {modelProviderCount > 0
-                    ? sidebar.t("settingsModelsCount", { count: modelProviderCount })
-                    : sidebar.t("resourcesModelProvidersEmpty")}
-                </span>
-                {sidebar.onSelectModelProvider ? (
+              {/* The providers are listed here rather than behind a "Manage"
+                  button: which ones are configured, and how many models each
+                  has, is the whole question this page answers. */}
+              {modelProviders.length ? (
+                <ul className={styles.providerList}>
+                  {modelProviders.map((provider) => (
+                    <li key={provider.id}>
+                      <button
+                        type="button"
+                        className={styles.providerRow}
+                        onClick={() => sidebar.onSelectModelProvider?.(provider)}
+                      >
+                        <span className={styles.providerName}>{provider.display_name}</span>
+                        <span className={styles.providerMeta}>
+                          {sidebar.t("settingsModelsInProvider", { count: provider.models.length })}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span className={styles.controlLabel}>{sidebar.t("resourcesModelProvidersEmpty")}</span>
+              )}
+              {sidebar.onSelectModelProvider ? (
+                <div className={styles.actionLine}>
                   <Button
                     className={styles.designButton}
                     variant="secondaryGray"
@@ -450,8 +468,8 @@ export function SettingsPage() {
                   >
                     {sidebar.t("settingsModelsManage")}
                   </Button>
-                ) : null}
-              </div>
+                </div>
+              ) : null}
             </div>
           </SettingsRow>
         </>
