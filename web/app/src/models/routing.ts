@@ -279,11 +279,12 @@ export function workspaceTabForPane(pane: WorkspacePane | null | undefined): Wor
 }
 
 export function workspaceHasContextSidebar(pane: WorkspacePane | null | undefined): boolean {
-  // Only Settings takes the full width, because its area has no list to show.
-  // Everywhere else the list has to stay visible while a detail is open —
-  // otherwise opening the task board (or a resource) collapses the very list
-  // the user just picked from.
-  return pane?.type !== WorkspacePaneTypes.settings;
+  // Settings has no list to show. The tasks page is the same: its column held a
+  // single row pointing back at the page itself, so the board takes the width.
+  // Everywhere else the list stays visible while a detail is open — otherwise
+  // opening the task board (or a resource) collapses the very list the user
+  // just picked from.
+  return pane?.type !== WorkspacePaneTypes.settings && pane?.type !== WorkspacePaneTypes.task;
 }
 
 export function workspaceShowsFloatingChat(pane: WorkspacePane | null | undefined): boolean {

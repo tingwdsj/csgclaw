@@ -522,7 +522,6 @@ export function WorkspaceSidebar({
               conversationAreaTab={conversationAreaTab}
               workspaceTab={workspaceTab}
               taskCount={taskCount}
-              scheduledTaskCount={scheduledTaskCount}
               activeTaskBoardView={activeTaskBoardView}
               taskItems={taskItems}
               teams={teams}
@@ -547,7 +546,6 @@ export function WorkspaceSidebar({
               onCreateNotificationParticipant={onCreateNotificationParticipant}
               onOpenCreateTeam={onOpenCreateTeam}
               onOpenCreateTask={onOpenCreateTask}
-              onOpenCreateScheduledTask={onOpenCreateScheduledTask}
               hub={hub}
               onSelectMCPServer={onSelectMCPServer}
               onSelectKnowledgeBase={onSelectKnowledgeBase}

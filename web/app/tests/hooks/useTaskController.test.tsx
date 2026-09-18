@@ -295,9 +295,11 @@ describe("useTaskController", () => {
       vi.mocked(fetchScheduledTasks).mockResolvedValue([item]);
       vi.mocked(fetchScheduledTaskRuns).mockResolvedValue([run]);
 
+      // The taskBoard pane is what "outside the scheduled view" looks like now:
+      // the tasks pane lands on the scheduled view unconditionally.
       const { result } = renderTaskController(queryClient, {
-        type: WorkspacePaneTypes.task,
-        id: activeTask.id,
+        type: WorkspacePaneTypes.taskBoard,
+        id: "",
       });
 
       await vi.waitFor(() => {
@@ -370,7 +372,7 @@ describe("useTaskController", () => {
       const run = scheduledRun();
       vi.mocked(fetchGlobalTasks).mockResolvedValue([]);
       vi.mocked(fetchScheduledTasks).mockResolvedValueOnce([item]).mockResolvedValue([updatedItem]);
-      vi.mocked(fetchScheduledTaskRuns).mockResolvedValueOnce([]).mockResolvedValue([run]);
+      vi.mocked(fetchScheduledTaskRuns).mockResolvedValue([run]);
 
       const { result } = renderTaskController(queryClient, {
         type: WorkspacePaneTypes.task,
@@ -380,11 +382,11 @@ describe("useTaskController", () => {
       await vi.waitFor(() => {
         expect(result.current.taskViewProps.scheduledTasks).toEqual([item]);
       });
-      await act(async () => {
-        result.current.taskViewProps.onSelectTaskBoardView("scheduled");
-      });
+      // Reaching the tasks pane already lands on the scheduled view, so this
+      // query is in flight without an explicit switch. What the test pins is
+      // the refetch that follows a metadata change, not the first fetch.
       await vi.waitFor(() => {
-        expect(result.current.taskViewProps.scheduledTaskRuns).toEqual([]);
+        expect(fetchScheduledTaskRuns).toHaveBeenCalled();
       });
       vi.mocked(fetchScheduledTaskRuns).mockClear();
 

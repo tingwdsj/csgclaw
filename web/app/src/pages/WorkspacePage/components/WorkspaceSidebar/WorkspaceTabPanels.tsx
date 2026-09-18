@@ -95,7 +95,6 @@ type WorkspaceTabPanelsProps = Pick<
   | "onCreateModelProvider"
   | "onCreateNotificationParticipant"
   | "onCreateRoom"
-  | "onOpenCreateScheduledTask"
   | "onOpenCreateTask"
   | "onOpenCreateTeam"
   | "onPreviewUser"
@@ -119,7 +118,6 @@ type WorkspaceTabPanelsProps = Pick<
   | "startingTaskID"
   | "t"
   | "taskCount"
-  | "scheduledTaskCount"
   | "activeTaskBoardView"
   | "taskItems"
   | "teams"
@@ -304,7 +302,6 @@ export function WorkspaceTabPanels({
   connectors = null,
   workspaceTab,
   taskCount = 0,
-  scheduledTaskCount = 0,
   taskItems = [],
   activeTaskBoardView = "tasks",
   teams = [],
@@ -348,7 +345,6 @@ export function WorkspaceTabPanels({
   onSelectTaskBoardView = () => {},
   onSelectTaskBoard,
   onSelectTask,
-  onOpenCreateScheduledTask,
   onSkillUploadOpenChange,
 }: WorkspaceTabPanelsProps) {
   const normalizedContextQuery = normalizeSearchQuery(contextQuery);
@@ -1117,34 +1113,6 @@ export function WorkspaceTabPanels({
     );
   }
 
-  function renderScheduledBoardEntry() {
-    return (
-      <WorkspaceGroup
-        id="scheduled-tasks"
-        title={t("scheduledTasksTab")}
-        count={scheduledTaskCount}
-        collapsed={Boolean(collapsedWorkspaceGroups["scheduled-tasks"])}
-        onToggle={() => onToggleWorkspaceGroup("scheduled-tasks")}
-        onAdd={onOpenCreateScheduledTask}
-        addLabel={t("scheduledTaskCreate")}
-        addIcon={<Plus size={15} strokeWidth={2.2} aria-hidden="true" />}
-      >
-        <button
-          type="button"
-          className={classNames(rowStyles.row, styles.taskSectionRow, rowStyles.active)}
-          onClick={() => {
-            onSelectTaskBoardView("scheduled");
-            onSelectTask();
-          }}
-        >
-          <span className={rowStyles.main}>
-            <span className={classNames(rowStyles.title, "truncate")}>{t("scheduledTasksTab")}</span>
-          </span>
-          <span className={rowStyles.rowCount}>{scheduledTaskCount}</span>
-        </button>
-      </WorkspaceGroup>
-    );
-  }
 
   /**
    * Two fixed entries pinned above the collaboration list: creating a
@@ -1559,10 +1527,6 @@ export function WorkspaceTabPanels({
           {renderConnectorSection()}
           {renderHubSkillSection()}
           {renderHubTemplateSection()}
-        </div>
-      ) : workspaceTab === WorkspaceTabs.tasks ? (
-        <div className={styles.panel} role="tabpanel" aria-label={t("scheduledTasksTab")}>
-          {renderScheduledBoardEntry()}
         </div>
       ) : (
         <div

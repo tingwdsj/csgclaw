@@ -77,6 +77,17 @@ export function useTaskController({
   const [parentDetailTaskID, setParentDetailTaskID] = useState("");
   const lastTaskTabRevalidateAttemptAt = useRef(0);
   const scheduledTaskViewActive = activePane.type === WorkspacePaneTypes.task && taskBoardView === "scheduled";
+
+  // The tasks pane shows scheduled tasks and nothing else: it is what the rail's
+  // "scheduled tasks" entry opens, and its in-page view switcher lived in the
+  // column that has since been removed. Without this it inherits whatever view
+  // the collaboration board was last left on, so opening /#/tasks directly
+  // landed on the task board — a page by that name showing the other thing.
+  useEffect(() => {
+    if (activePane.type === WorkspacePaneTypes.task && taskBoardView !== "scheduled") {
+      setTaskBoardView("scheduled");
+    }
+  }, [activePane.type, taskBoardView]);
   const tasksQuery = useQuery({
     queryKey: TASKS_QUERY_KEY,
     queryFn: fetchGlobalTasks,
