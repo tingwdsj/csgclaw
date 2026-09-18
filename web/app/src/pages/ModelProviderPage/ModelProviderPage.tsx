@@ -288,7 +288,13 @@ export function ModelProviderPage({ fallbackProviderID = "" }: { fallbackProvide
   function dismissDeleteSuccess() {
     setDeleteSuccess(false);
     void refreshWorkspaceModelProviders();
-    controller.sidebarProps?.onSelectComputer?.();
+    // The pane is reached both as its own page (/models/:id) and embedded in
+    // settings. Only the former has to move on after the provider it was
+    // showing is gone; embedded, that navigation threw the reader out of
+    // settings and onto the runtime page.
+    if (paneProviderID) {
+      controller.sidebarProps?.onSelectComputer?.();
+    }
   }
 
   return (

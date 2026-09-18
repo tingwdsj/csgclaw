@@ -820,10 +820,17 @@
   font-weight: 600;
 }
 
+/* Stacked. Grid was the wrong tool here: the page is a fixed-height scroll
+   container, so a two-row grid squeezed both rows and the directory — which
+   scrolls — collapsed to nothing. Blocks stack at their natural height. */
 @media (max-width: 900px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    display: block;
+  }
+
+  .nav {
+    overflow: visible;
+    margin-bottom: 20px;
   }
 }
 
