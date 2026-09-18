@@ -1113,7 +1113,11 @@ export function WorkspaceTabPanels({
         {matchesSearch(normalizedContextQuery, t("normalTasksTab")) ? (
           <button
             type="button"
-            className={classNames(styles.pinnedRow, activeTaskBoardView === "tasks" && rowStyles.active)}
+            className={classNames(
+              rowStyles.row,
+              styles.pinnedRow,
+              activeTaskBoardView === "tasks" && rowStyles.active,
+            )}
             data-workspace-section="tasks"
             onClick={() => {
               onSelectTaskBoardView("tasks");

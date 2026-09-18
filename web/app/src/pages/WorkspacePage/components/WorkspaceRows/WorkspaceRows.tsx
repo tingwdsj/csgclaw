@@ -23,6 +23,7 @@ import {
 } from "@/models/conversations";
 import { MessagePreviewText } from "@/components/business/MessageContent";
 import { ChevronIcon, ComputerIcon, RoomPlusIcon, RoomsIcon } from "@/components/ui/Icons";
+import { useState } from "react";
 import { MessagesSquare, Plus } from "lucide-react";
 import { Button, Tooltip } from "@/components/ui";
 import { AgentAvatarContent } from "@/components/business/AgentAvatar";
@@ -340,9 +341,11 @@ export function WorkspaceConversationRow({
   const title = isDirect && displayUser ? displayUser.name : conversation.title;
   const roomAvatarMembers = resolveRoomAvatarMembers(conversation, usersById, currentUserID);
   const questionCount = conversationPendingQuestionCount(conversation);
-  const preview = isDirect
-    ? ""
-    : formatConversationPreview(lastMessage, conversation, currentUserID, usersById, locale, t);
+  // Nested rows belong to an agent whose name is already the group header, so
+  // they need the last message to be told apart from each other.
+  const preview = !isDirect || nested
+    ? formatConversationPreview(lastMessage, conversation, currentUserID, usersById, locale, t)
+    : "";
   return (
     <button
       className={classNames(
@@ -379,11 +382,11 @@ export function WorkspaceConversationRow({
             ></span>
           ) : null}
         </span>
-        {isDirect ? null : (
+        {!isDirect || nested ? (
           <span className={classNames(styles.meta, "truncate")}>
-            <MessagePreviewText content={preview} />
+            <MessagePreviewText content={preview || t("conversationEmptyPreview")} />
           </span>
-        )}
+        ) : null}
       </span>
       <span className={styles.conversationTail}>
         {threadCount > 0 ? (
@@ -425,7 +428,9 @@ export type WorkspaceAgentConversationsRowProps = {
   currentUserID: string;
   expanded: boolean;
   locale: LocaleCode;
-  onCreateConversation?: (agentUserID: string) => void;
+  /** Resolves once the conversation exists; the button stays disabled until
+   * then so a double click cannot open two conversations. */
+  onCreateConversation?: (agentUserID: string) => Promise<unknown> | void;
   onSelectConversation: (id: string) => void;
   onToggle: () => void;
   threadCounts: ReadonlyMap<string, number>;
@@ -455,6 +460,7 @@ export function WorkspaceAgentConversationsRow({
 }: WorkspaceAgentConversationsRowProps) {
   const displayName = agent?.name || agentID;
   const agentRunning = isAgentAvailable(agent);
+  const [creating, setCreating] = useState(false);
   const active = conversations.some((conversation) => conversation.id === activeConversationID);
   return (
     <div className={styles.agentConversationGroup}>
@@ -493,7 +499,15 @@ export function WorkspaceAgentConversationsRow({
               type="button"
               className={styles.agentConversationCreate}
               aria-label={t("conversationCreateForAgent")}
-              onClick={() => onCreateConversation(agentID)}
+              disabled={creating}
+              onClick={() => {
+                const pending = onCreateConversation(agentID);
+                if (!pending || typeof (pending as Promise<unknown>).then !== "function") {
+                  return;
+                }
+                setCreating(true);
+                void (pending as Promise<unknown>).finally(() => setCreating(false));
+              }}
             >
               <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
             </button>

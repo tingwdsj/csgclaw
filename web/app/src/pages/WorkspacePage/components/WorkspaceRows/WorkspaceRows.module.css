@@ -689,24 +689,55 @@
   display: block;
 }
 
+/* Fully self-contained: the shared `.row` is a 3-column grid sized for a single
+   button, and this header holds two sibling buttons. Declaring every dimension
+   here keeps the toggle from being squeezed into the grid's 32px icon column. */
 .agentConversationHeader {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 6px 0 4px;
+  border-radius: 8px;
+  color: #344054;
+  display: flex;
+  align-items: center;
   gap: 0;
-  padding-right: 6px;
+}
+
+:global(:root[data-theme="dark"]) .agentConversationHeader {
+  color: var(--gray-100);
 }
 
 .agentConversationToggle {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 8px 0 8px 12px;
+  padding: 8px 0 8px 8px;
   border: 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   font: inherit;
   text-align: left;
+}
+
+/* Explicit sizes so no inherited rule can collapse these. */
+.agentConversationToggle .chevron {
+  flex: 0 0 auto;
+}
+
+.agentConversationToggle .icon {
+  flex: 0 0 32px;
+}
+
+.agentConversationToggle .main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.agentConversationToggle .rowCount {
+  flex: 0 0 auto;
 }
 
 .agentConversationToggle:focus-visible {
@@ -735,18 +766,22 @@
   outline: none;
 }
 
+/* Same convention as the section headers: the chevron asset points down when
+   open and rotates -90° to point right when collapsed. */
 .chevron {
   width: 14px;
   height: 14px;
-  color: #667085;
+  color: var(--gray-500);
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   transition: transform 140ms ease;
+  transform: rotate(-90deg);
 }
 
 .chevronOpen {
-  transform: rotate(90deg);
+  transform: rotate(0deg);
 }
 
 /* A conversation belonging to an agent, indented under its header. */
