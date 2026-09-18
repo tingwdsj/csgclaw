@@ -24,7 +24,7 @@ import {
 import { MessagePreviewText } from "@/components/business/MessageContent";
 import { ChevronIcon, ComputerIcon, RoomPlusIcon, RoomsIcon } from "@/components/ui/Icons";
 import { useState } from "react";
-import { MessagesSquare, Plus } from "lucide-react";
+import { MessagesSquare, Plus, Trash2 } from "lucide-react";
 import { Button, Tooltip } from "@/components/ui";
 import { AgentAvatarContent } from "@/components/business/AgentAvatar";
 import { avatarFallbackText } from "@/shared/avatar";
@@ -306,7 +306,6 @@ export function WorkspaceConversationRow({
   currentUserID,
   usersById,
   locale,
-  nested = false,
   taskProgress,
   threadCount = 0,
   t,
@@ -320,8 +319,6 @@ export function WorkspaceConversationRow({
   onSelect: (id: string) => void;
   /** Completed / total subtasks of a collaboration task, when it has any. */
   taskProgress?: { done: number; total: number };
-  /** Indents the row to mark it as one of an agent's conversations. */
-  nested?: boolean;
   /** Number of discussion threads on this conversation, marked on the row so
    * threads stay a property of a conversation rather than a list of their own. */
   threadCount?: number;
@@ -341,18 +338,15 @@ export function WorkspaceConversationRow({
   const title = isDirect && displayUser ? displayUser.name : conversation.title;
   const roomAvatarMembers = resolveRoomAvatarMembers(conversation, usersById, currentUserID);
   const questionCount = conversationPendingQuestionCount(conversation);
-  // Nested rows belong to an agent whose name is already the group header, so
-  // they need the last message to be told apart from each other.
-  const preview = !isDirect || nested
-    ? formatConversationPreview(lastMessage, conversation, currentUserID, usersById, locale, t)
-    : "";
+  const preview = isDirect
+    ? ""
+    : formatConversationPreview(lastMessage, conversation, currentUserID, usersById, locale, t);
   return (
     <button
       className={classNames(
         styles.row,
         styles.conversationRow,
         isDirect && styles.directConversationRow,
-        nested && styles.nestedConversationRow,
         active && styles.active,
       )}
       onClick={() => onSelect(conversation.id)}
@@ -382,11 +376,11 @@ export function WorkspaceConversationRow({
             ></span>
           ) : null}
         </span>
-        {!isDirect || nested ? (
+        {isDirect ? null : (
           <span className={classNames(styles.meta, "truncate")}>
-            <MessagePreviewText content={preview || t("conversationEmptyPreview")} />
+            <MessagePreviewText content={preview} />
           </span>
-        ) : null}
+        )}
       </span>
       <span className={styles.conversationTail}>
         {threadCount > 0 ? (
@@ -420,10 +414,80 @@ export function WorkspaceConversationRow({
   );
 }
 
+export type WorkspaceSessionRowProps = {
+  active: boolean;
+  conversation: IMConversation;
+  currentUserID: string;
+  deleting?: boolean;
+  locale: LocaleCode;
+  onDelete?: (conversation: IMConversation) => void;
+  onSelect: (id: string) => void;
+  t: TranslateFn;
+  threadCount: number;
+  usersById: UsersById;
+};
+
+/**
+ * One conversation inside an agent's group. It is a single compact line — the
+ * agent's avatar and name are already the group header — carrying what actually
+ * tells sessions apart: the last thing said, any threads, and when.
+ *
+ * The delete action is a sibling button rather than a child, because a button
+ * cannot contain another button.
+ */
+export function WorkspaceSessionRow({
+  active,
+  conversation,
+  currentUserID,
+  deleting = false,
+  locale,
+  onDelete,
+  onSelect,
+  t,
+  threadCount,
+  usersById,
+}: WorkspaceSessionRowProps) {
+  const lastMessage = conversation.messages[conversation.messages.length - 1];
+  const preview = formatConversationPreview(lastMessage, conversation, currentUserID, usersById, locale, t);
+  const label = preview || t("conversationEmptyPreview");
+  return (
+    <div className={classNames(styles.sessionRow, active && styles.active)}>
+      <button type="button" className={styles.sessionMain} onClick={() => onSelect(conversation.id)}>
+        <span className={classNames(styles.sessionLabel, "truncate")}>{label}</span>
+      </button>
+      {threadCount > 0 ? (
+        <Tooltip content={t("conversationThreadCount", { count: threadCount })}>
+          <span className={styles.conversationThreadBadge} aria-label={t("threadsTab")}>
+            <MessagesSquare size={13} strokeWidth={2} aria-hidden="true" />
+            {threadCount}
+          </span>
+        </Tooltip>
+      ) : null}
+      <span className={styles.sessionTime}>{formatSidebarTime(lastMessage?.created_at, locale, t)}</span>
+      {onDelete ? (
+        <Tooltip content={t("deleteConversation")}>
+          <button
+            type="button"
+            className={styles.sessionDelete}
+            aria-label={t("deleteConversation")}
+            disabled={deleting}
+            onClick={() => onDelete(conversation)}
+          >
+            <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      ) : null}
+    </div>
+  );
+}
+
 export type WorkspaceAgentConversationsRowProps = {
   activeConversationID: string;
   agent: AgentLike | null;
   agentID: string;
+  /** Shown when the member could not be resolved to an agent, so the row never
+   * falls back to an internal key. */
+  displayName?: string;
   /** Channel user id a new conversation is created for. */
   channelUserID: string;
   conversations: IMConversation[];
@@ -432,7 +496,10 @@ export type WorkspaceAgentConversationsRowProps = {
   locale: LocaleCode;
   /** Resolves once the conversation exists; the button stays disabled until
    * then so a double click cannot open two conversations. */
+  /** Channel user id a new conversation is created for. */
   onCreateConversation?: (channelUserID: string) => Promise<unknown> | void;
+  deletingConversationID?: string;
+  onDeleteConversation?: (conversation: IMConversation) => void;
   onSelectConversation: (id: string) => void;
   onToggle: () => void;
   threadCounts: ReadonlyMap<string, number>;
@@ -450,18 +517,21 @@ export function WorkspaceAgentConversationsRow({
   agent,
   agentID,
   channelUserID,
+  displayName: displayNameProp,
   conversations,
   currentUserID,
   expanded,
   locale,
   onCreateConversation,
+  deletingConversationID = "",
+  onDeleteConversation,
   onSelectConversation,
   onToggle,
   threadCounts,
   t,
   usersById,
 }: WorkspaceAgentConversationsRowProps) {
-  const displayName = agent?.name || agentID;
+  const displayName = displayNameProp || agent?.name || agentID;
   const agentRunning = isAgentAvailable(agent);
   const [creating, setCreating] = useState(false);
   const active = conversations.some((conversation) => conversation.id === activeConversationID);
@@ -521,21 +591,25 @@ export function WorkspaceAgentConversationsRow({
       {expanded
         ? conversations.length
           ? conversations.map((conversation) => (
-              <WorkspaceConversationRow
+              <WorkspaceSessionRow
                 key={conversation.id}
-                conversation={conversation}
                 active={activeConversationID === conversation.id}
+                conversation={conversation}
                 currentUserID={currentUserID}
-                usersById={usersById}
+                deleting={deletingConversationID === conversation.id}
                 locale={locale}
-                nested
-                threadCount={threadCounts.get(conversation.id) ?? 0}
-                t={t}
+                onDelete={onDeleteConversation}
                 onSelect={onSelectConversation}
+                t={t}
+                threadCount={threadCounts.get(conversation.id) ?? 0}
+                usersById={usersById}
               />
             ))
           : (
-              <div className={styles.empty}>{t("conversationGroupEmpty")}</div>
+              <div className={styles.sessionEmpty}>
+                <span>{t("conversationGroupEmpty")}</span>
+                <span>{t("conversationGroupEmptyHint")}</span>
+              </div>
             )
         : null}
     </div>

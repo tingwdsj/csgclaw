@@ -3,9 +3,16 @@ import type { DragEvent } from "react";
 import { BookOpen, FileCode2, ListTodo, Plus } from "lucide-react";
 import { WorkspaceAgentConversationsRow } from "@/pages/WorkspacePage/components/WorkspaceRows";
 import { GitLabConnectorDialog } from "@/components/business/ConnectorConfig";
+import { Button, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogRoot, DialogTitle } from "@/components/ui";
+import { errorMessage } from "@/api/client";
 import { RoomAvatar } from "@/components/business";
 import { ModelsIcon, SidebarMcpIcon } from "@/components/ui/Icons";
-import { groupDirectConversationsByAgent, isDirectConversation, resolveConversationUser } from "@/models/conversations";
+import {
+  groupDirectConversationsByAgent,
+  isDirectConversation,
+  resolveConversationUser,
+  resolveUserByLocalIdentity,
+} from "@/models/conversations";
 import { resolveAgentChannelUserID } from "@/models/agents";
 import { hubTemplateFullName, hubTemplateReviewState } from "@/models/hubWorkspace";
 import { modelProviderAvatarPath, providerStatusTone, type ModelProvider } from "@/models/modelProviders";
@@ -25,6 +32,7 @@ import {
   WorkspaceHumanRow,
   WorkspaceThreadRow,
 } from "../WorkspaceRows";
+import type { IMConversation } from "@/models/conversations";
 import type { ConversationAreaTab, WorkspaceContextSectionId, WorkspaceSidebarProps } from "./types";
 
 const MessageSectionIds = {
@@ -83,6 +91,7 @@ type WorkspaceTabPanelsProps = Pick<
   | "notificationAgentItems"
   | "onCreateAgent"
   | "onCreateAgentConversation"
+  | "onDeleteConversation"
   | "onCreateModelProvider"
   | "onCreateNotificationParticipant"
   | "onCreateRoom"
@@ -285,6 +294,7 @@ export function WorkspaceTabPanels({
   onCreateRoom,
   onCreateAgent,
   onCreateAgentConversation,
+  onDeleteConversation,
   onCreateNotificationParticipant,
   onOpenCreateTeam,
   hub,
@@ -319,6 +329,9 @@ export function WorkspaceTabPanels({
   );
   const [gitLabDialogOpen, setGitLabDialogOpen] = useState(false);
   const [expandedAgentIDs, setExpandedAgentIDs] = useState<ReadonlySet<string>>(() => new Set());
+  const [pendingDelete, setPendingDelete] = useState<IMConversation | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const toggleAgentExpanded = useCallback((agentID: string) => {
     setExpandedAgentIDs((current) => {
       const next = new Set(current);
@@ -1155,14 +1168,24 @@ export function WorkspaceTabPanels({
     // to start a conversation — including agents that have none yet.
     const rows = new Map<
       string,
-      { agent: (typeof agentItems)[number] | null; channelUserID: string; conversations: typeof visibleDirectMessages }
+      {
+        agent: (typeof agentItems)[number] | null;
+        channelUserID: string;
+        conversations: typeof visibleDirectMessages;
+        displayName: string;
+      }
     >();
     for (const item of workerAgentItems) {
       const id = String(item.id ?? "");
       if (!id) {
         continue;
       }
-      rows.set(id, { agent: item, channelUserID: resolveAgentChannelUserID(item), conversations: [] });
+      rows.set(id, {
+        agent: item,
+        channelUserID: resolveAgentChannelUserID(item),
+        conversations: [],
+        displayName: String(item.name ?? id),
+      });
     }
     for (const group of groups) {
       const existing = rows.get(group.key);
@@ -1175,10 +1198,13 @@ export function WorkspaceTabPanels({
         }
         continue;
       }
+      const other = usersById.get(group.channelUserID) ?? resolveUserByLocalIdentity(group.channelUserID, usersById);
       rows.set(group.key, {
         agent: group.agent as (typeof agentItems)[number] | null,
         channelUserID: group.channelUserID,
         conversations: group.conversations,
+        // Never show the internal "user:xxx" key as a name.
+        displayName: String(other?.name ?? group.agent?.name ?? group.channelUserID),
       });
     }
     if (!rows.size) {
@@ -1195,10 +1221,16 @@ export function WorkspaceTabPanels({
         agent={row.agent}
         agentID={key}
         channelUserID={row.channelUserID}
+        displayName={row.displayName}
         conversations={row.conversations}
         currentUserID={currentUserID}
         expanded={expandedAgentIDs.has(key)}
         locale={locale}
+        deletingConversationID={deleteBusy ? String(pendingDelete?.id ?? "") : ""}
+        onDeleteConversation={(conversation) => {
+          setDeleteError("");
+          setPendingDelete(conversation);
+        }}
         onCreateConversation={onCreateAgentConversation}
         onSelectConversation={onSelectConversation}
         onToggle={() => toggleAgentExpanded(key)}
@@ -1403,6 +1435,63 @@ export function WorkspaceTabPanels({
           {sectionOrders.agents.map((sectionId) => renderAgentSection(sectionId))}
         </div>
       )}
+      <DialogRoot
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteBusy) {
+            setPendingDelete(null);
+            setDeleteError("");
+          }
+        }}
+      >
+        <DialogContent className="workspace-confirm-dialog">
+          <DialogHeader>
+            <DialogTitle>{t("deleteConversation")}</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <p>{t("deleteConversationConfirmBody", { title: pendingDelete?.title ?? "" })}</p>
+            {deleteError ? <div className="form-error" role="alert">{deleteError}</div> : null}
+          </DialogBody>
+          <DialogFooter>
+            <Button
+              variant="tertiaryGray"
+              size="sm"
+              disabled={deleteBusy}
+              onClick={() => {
+                setPendingDelete(null);
+                setDeleteError("");
+              }}
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              variant="outlineDanger"
+              size="sm"
+              loading={deleteBusy}
+              loadingLabel={t("deleteConversation")}
+              onClick={() => {
+                const target = pendingDelete;
+                if (!target || !onDeleteConversation) {
+                  return;
+                }
+                setDeleteBusy(true);
+                setDeleteError("");
+                void Promise.resolve(onDeleteConversation(target.id))
+                  .then(() => {
+                    setPendingDelete(null);
+                    setExpandedAgentIDs((current) => new Set(current));
+                  })
+                  .catch((err: unknown) => {
+                    setDeleteError(errorMessage(err, t("deleteRoomFailed")));
+                  })
+                  .finally(() => setDeleteBusy(false));
+              }}
+            >
+              {t("deleteConversation")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </DialogRoot>
       {connectors ? (
         <GitLabConnectorDialog
           error={connectors.error}

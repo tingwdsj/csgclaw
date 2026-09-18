@@ -16,6 +16,9 @@ const labels: Record<string, string> = {
   resourcesConnectorKnowledge: "Knowledge and data",
   resourcesConnectorsSection: "Connectors",
   resourcesConnectorTools: "Tool services",
+  conversationGroupEmpty: "No conversations yet",
+  conversationGroupEmptyHint: "Use + on the right to start one",
+  deleteConversation: "deleteConversation",
   resourcesMCPEmpty: "No MCP servers",
   roomTaskProgressBadge: "Subtasks completed: {done}/{total}",
   resourcesMCPLabel: "MCP",
@@ -425,6 +428,118 @@ describe("WorkspaceTabPanels", () => {
     expect(boardEntry).toHaveTextContent("Normal tasks");
     expect(boardEntry).toHaveTextContent("3");
     expect(boardEntry?.querySelector('button[aria-controls^="workspace-group-items-"]')).toBeNull();
+  });
+
+  it("renders each conversation as one compact line with a delete action", () => {
+    const onDeleteConversation = vi.fn();
+    const room = {
+      id: "room-1",
+      is_direct: true,
+      members: ["u-admin", "manager"],
+      messages: [{ content: "hello there", created_at: "2026-06-01T00:00:00Z", id: "m1", sender_id: "manager" }],
+      title: "manager",
+    };
+
+    render(
+      <WorkspaceTabPanels
+        activePane={{ type: WorkspacePaneTypes.conversation, id: "room-1" }}
+        activeThreadRootID=""
+        agentItems={[managerAgent]}
+        agentsError=""
+        channels={[]}
+        collapsedWorkspaceGroups={{}}
+        conversationAreaTab="dialogs"
+        currentUserID="u-admin"
+        directMessages={[room] as never}
+        hub={hub}
+        locale="en"
+        notificationAgentItems={[]}
+        onCreateAgent={() => {}}
+        onCreateNotificationParticipant={() => {}}
+        onCreateRoom={() => {}}
+        onDeleteConversation={onDeleteConversation}
+        onOpenCreateTask={() => {}}
+        onOpenCreateTeam={() => {}}
+        onPreviewUser={() => {}}
+        onSelectAgent={() => {}}
+        onSelectComputer={() => {}}
+        onSelectConversation={() => {}}
+        onSelectHuman={() => {}}
+        onSelectHubSkill={() => {}}
+        onSelectHubTemplate={() => {}}
+        onSelectTask={() => {}}
+        onSelectTeam={() => {}}
+        onSelectThread={() => {}}
+        onToggleWorkspaceGroup={() => {}}
+        onViewTaskDetails={() => {}}
+        t={t}
+        taskCount={0}
+        taskItems={[]}
+        teams={[]}
+        threadGroups={[]}
+        usersById={new Map([["u-admin", { id: "u-admin", name: "admin", role: "admin" }]])}
+        workerAgentItems={[managerAgent]}
+        workspaceTab={WorkspaceTabs.messages}
+      />,
+    );
+
+    // The session line carries the message itself, not a repeated avatar/name.
+    expect(screen.getByText("hello there")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "deleteConversation" }));
+
+    // Deleting asks first.
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(onDeleteConversation).not.toHaveBeenCalled();
+  });
+
+  it("shows a styled empty state for an agent with no conversations", () => {
+    render(
+      <WorkspaceTabPanels
+        activePane={{ type: WorkspacePaneTypes.conversation, id: "" }}
+        activeThreadRootID=""
+        agentItems={[managerAgent]}
+        agentsError=""
+        channels={[]}
+        collapsedWorkspaceGroups={{}}
+        conversationAreaTab="dialogs"
+        currentUserID="u-admin"
+        directMessages={[]}
+        hub={hub}
+        locale="en"
+        notificationAgentItems={[]}
+        onCreateAgent={() => {}}
+        onCreateNotificationParticipant={() => {}}
+        onCreateRoom={() => {}}
+        onOpenCreateTask={() => {}}
+        onOpenCreateTeam={() => {}}
+        onPreviewUser={() => {}}
+        onSelectAgent={() => {}}
+        onSelectComputer={() => {}}
+        onSelectConversation={() => {}}
+        onSelectHuman={() => {}}
+        onSelectHubSkill={() => {}}
+        onSelectHubTemplate={() => {}}
+        onSelectTask={() => {}}
+        onSelectTeam={() => {}}
+        onSelectThread={() => {}}
+        onToggleWorkspaceGroup={() => {}}
+        onViewTaskDetails={() => {}}
+        t={t}
+        taskCount={0}
+        taskItems={[]}
+        teams={[]}
+        threadGroups={[]}
+        usersById={new Map()}
+        workerAgentItems={[managerAgent]}
+        workspaceTab={WorkspaceTabs.messages}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /manager/ }));
+
+    expect(screen.getByText("No conversations yet")).toBeInTheDocument();
+    expect(screen.getByText("Use + on the right to start one")).toBeInTheDocument();
   });
 
   it("shows collaboration task progress on the room row", () => {

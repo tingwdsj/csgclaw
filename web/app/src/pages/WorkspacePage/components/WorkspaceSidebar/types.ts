@@ -119,6 +119,11 @@ export type WorkspaceSidebarProps = {
   onPreviewUser: (user: IMUser | null | undefined, anchor: HTMLElement | null | undefined) => void;
   onSelectAgent: (item: AgentLike | null | undefined) => void;
   onSelectComputer: () => void;
+  /**
+   * Deletes a conversation. Optional: when absent the per-session delete
+   * affordance is hidden rather than rendered as a dead control.
+   */
+  onDeleteConversation?: (id: string) => void | Promise<void>;
   onSelectConversation: (id: string) => void;
   onSelectHuman: (user: IMUser | null | undefined) => void;
   onSelectHub: () => void;

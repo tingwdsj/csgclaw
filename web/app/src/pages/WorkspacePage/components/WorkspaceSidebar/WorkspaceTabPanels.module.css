@@ -4,6 +4,14 @@
   gap: 0;
 }
 
+/* Grid items default to `min-width: auto`, so one long unbreakable child — a
+   nowrap message preview, say — widens the whole column and pushes row tails
+   (counts, actions) out of view. Letting them shrink is what makes `truncate`
+   actually truncate. */
+.panel > * {
+  min-width: 0;
+}
+
 .flatPanel {
   min-height: 0;
 }
@@ -231,6 +239,10 @@ button.hubSkillRow {
 
 /* Fixed actions pinned above a list (create + board entry in the
    collaboration tab). */
+.agentConversationGroupHost {
+  min-width: 0;
+}
+
 .pinnedActions {
   padding: 8px 12px 4px;
   border-bottom: 1px solid var(--gray-100, #f2f4f7);

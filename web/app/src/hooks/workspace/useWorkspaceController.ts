@@ -1036,6 +1036,7 @@ export function useWorkspaceController() {
       onToggleWorkspaceGroup: shell.toggleWorkspaceGroup,
       onCreateRoom: () => conversation.openCreateRoomModal(),
       onCreateAgentConversation: conversation.createAgentConversation,
+      onDeleteConversation: (id: string) => conversation.conversationViewProps.onDeleteRoom(id),
       onCreateAgent: agent.openCreateAgentModal,
       onCreateModelProvider: openCreateModelProviderModal,
       onCreateNotificationParticipant: agent.openCreateNotificationParticipantModal,

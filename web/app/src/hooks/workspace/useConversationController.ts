@@ -2000,6 +2000,7 @@ export function useConversationController({
       messageListRef,
       editorRef,
       onDeleteRoom: deleteRoom,
+      onDeleteConversation: deleteRoom,
       onClearRoomMessages: clearRoomMessages,
       inviteActionLabel,
       onInviteAction: handleInviteAction,

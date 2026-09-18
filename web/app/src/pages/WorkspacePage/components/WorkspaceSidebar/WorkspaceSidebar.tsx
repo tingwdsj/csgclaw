@@ -85,6 +85,7 @@ export function WorkspaceSidebar({
   onCreateRoom,
   onCreateAgent,
   onCreateAgentConversation,
+  onDeleteConversation,
   onCreateModelProvider,
   onCreateNotificationParticipant,
   onOpenCreateTeam,
@@ -499,6 +500,7 @@ export function WorkspaceSidebar({
               onCreateRoom={onCreateRoom}
               onCreateAgent={onCreateAgent}
               onCreateAgentConversation={onCreateAgentConversation}
+              onDeleteConversation={onDeleteConversation}
               onCreateModelProvider={onCreateModelProvider}
               onCreateNotificationParticipant={onCreateNotificationParticipant}
               onOpenCreateTeam={onOpenCreateTeam}

@@ -686,6 +686,7 @@
    it. Header and the "new conversation" action are siblings because a button
    cannot nest inside another button. */
 .agentConversationGroup {
+  min-width: 0;
   display: block;
 }
 
@@ -766,6 +767,22 @@
   outline: none;
 }
 
+/* The shared row colours are tuned for light mode; without these the "+" and
+   the count render dark-on-dark and look missing. */
+:global(:root[data-theme="dark"]) .agentConversationCreate {
+  color: var(--gray-300);
+}
+
+:global(:root[data-theme="dark"]) .agentConversationCreate:hover,
+:global(:root[data-theme="dark"]) .agentConversationCreate:focus-visible {
+  background: var(--panel-soft);
+  color: var(--white);
+}
+
+:global(:root[data-theme="dark"]) .rowCount {
+  color: var(--gray-400);
+}
+
 /* Same convention as the section headers: the chevron asset points down when
    open and rotates -90° to point right when collapsed. */
 .chevron {
@@ -784,7 +801,111 @@
   transform: rotate(0deg);
 }
 
-/* A conversation belonging to an agent, indented under its header. */
-.nestedConversationRow {
-  padding-left: 46px;
+/* One conversation under an agent: a single compact line — no avatar or name,
+   because the agent header already carries both. */
+.sessionRow {
+  min-width: 0;
+  min-height: 30px;
+  margin: 0 4px 2px 40px;
+  padding: 0 2px 0 8px;
+  border-radius: 6px;
+  color: #475467;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.sessionRow:hover,
+.sessionRow.active {
+  background: var(--gray-50, #f9fafb);
+  color: #101828;
+}
+
+:global(:root[data-theme="dark"]) .sessionRow {
+  color: var(--gray-300);
+}
+
+:global(:root[data-theme="dark"]) .sessionRow:hover,
+:global(:root[data-theme="dark"]) .sessionRow.active {
+  background: var(--panel-soft);
+  color: var(--white);
+}
+
+.sessionMain {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.sessionMain:focus-visible {
+  outline: none;
+}
+
+.sessionLabel {
+  display: block;
+}
+
+.sessionTime {
+  flex: 0 0 auto;
+  color: var(--gray-500);
+  font-size: 12px;
+}
+
+/* Revealed on hover so the row stays quiet until you want to act on it. */
+.sessionDelete {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--gray-500);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.sessionRow:hover .sessionDelete,
+.sessionDelete:focus-visible {
+  opacity: 1;
+}
+
+.sessionDelete:hover {
+  background: rgba(217, 45, 32, 0.1);
+  color: var(--error-600, #d92d20);
+}
+
+.sessionDelete:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Empty state inside an agent's group. */
+.sessionEmpty {
+  margin: 0 8px 4px 40px;
+  padding: 10px 12px;
+  border: 1px dashed var(--gray-200, #eaecf0);
+  border-radius: 8px;
+  color: var(--gray-500);
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+:global(:root[data-theme="dark"]) .sessionEmpty {
+  border-color: var(--gray-700);
+  color: var(--gray-400);
 }
