@@ -329,7 +329,10 @@ const (
 	DefaultOfficialHubRegistryName  = "official"
 	DefaultOfficialHubRegistryURL   = "https://hub.opencsg.com"
 	DefaultBootstrapManagerTemplate = "builtin.manager-codex"
-	DefaultBootstrapWorkerTemplate  = "builtin.openclaw-worker"
+	// The worker a new install gets. Codex runs on the host, so a first task
+	// needs no container runtime; the sandboxed OpenClaw worker stays available
+	// as an explicit choice.
+	DefaultBootstrapWorkerTemplate = "builtin.codex-worker"
 	HubRegistryKindBuiltin          = "builtin"
 	HubRegistryKindLocal            = "local"
 	HubRegistryKindRemote           = "remote"

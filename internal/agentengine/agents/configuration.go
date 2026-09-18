@@ -866,7 +866,10 @@ func (s *Controller) validateMCPServers(ctx context.Context, runtimeKind string,
 	if s == nil {
 		return fmt.Errorf("agent service is required")
 	}
-	if current.Servers == nil {
+	// A template that ships an empty map still yields a non-nil map here, and
+	// there is nothing to validate or apply in that case — so a runtime without
+	// MCP support is only rejected once a server is actually configured.
+	if len(current.Servers) == 0 {
 		return nil
 	}
 	runtimeKind = strings.TrimSpace(runtimeKind)
@@ -892,7 +895,9 @@ func (s *Controller) mcpServersRestartRequired(runtimeKind string, change agentr
 	if s == nil {
 		return false, fmt.Errorf("agent service is required")
 	}
-	if change.Previous.Servers == nil && change.Current.Servers == nil {
+	// Nothing configured before or now: no restart is needed, and a runtime
+	// without MCP support is not rejected for an empty set.
+	if len(change.Previous.Servers) == 0 && len(change.Current.Servers) == 0 {
 		return false, nil
 	}
 	runtimeKind = strings.TrimSpace(runtimeKind)
@@ -934,6 +939,11 @@ func (s *Controller) reconcileRuntimeConfig(ctx context.Context, previous, curre
 func (s *Controller) reconcileMCPServers(ctx context.Context, previous, current Agent) error {
 	if s == nil {
 		return fmt.Errorf("agent service is required")
+	}
+	// Nothing configured before or now: there is no reconciliation to perform,
+	// so a runtime without MCP support is not rejected for an empty set.
+	if len(previous.MCPServers) == 0 && len(current.MCPServers) == 0 {
+		return nil
 	}
 	runtimeKind := strings.TrimSpace(current.RuntimeKind)
 	if runtimeKind == "" {

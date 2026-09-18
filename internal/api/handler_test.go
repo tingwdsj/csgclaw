@@ -3672,8 +3672,9 @@ func TestHandleAgentsCreateReplaceUsesUnifiedServiceEntry(t *testing.T) {
 	if got.ID != "agent-alice" || got.Name != "alice-v2" || got.Role != agent.RoleWorker {
 		t.Fatalf("agent = %+v, want replaced worker", got)
 	}
-	if got.RuntimeKind != agent.RuntimeKindOpenClawSandbox {
-		t.Fatalf("agent runtime kind = %q, want %q", got.RuntimeKind, agent.RuntimeKindOpenClawSandbox)
+	// The replacement inherits the configured default worker template.
+	if got.RuntimeKind != agent.RuntimeKindCodex {
+		t.Fatalf("agent runtime kind = %q, want %q", got.RuntimeKind, agent.RuntimeKindCodex)
 	}
 }
 
@@ -3707,8 +3708,14 @@ func TestHandleAgentsCreateReplaceFieldMaskMergesInService(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if got.ID != "agent-alice" || got.Name != "alice-v2" || got.Description != "worker" || got.Image != "agent-image:v1" {
+	if got.ID != "agent-alice" || got.Name != "alice-v2" || got.Description != "worker" {
 		t.Fatalf("agent = %+v, want masked replace preserving unmasked fields", got)
+	}
+	// The masked replace keeps out-of-mask fields, but the agent moved to the
+	// default template's runtime — a host runtime, which has no container image
+	// — so the seeded image is dropped rather than carried over.
+	if got.Image != "" {
+		t.Fatalf("agent image = %q, want empty for a host runtime", got.Image)
 	}
 
 	descriptionOnly := httptest.NewRequest(http.MethodPost, "/api/v1/agents", strings.NewReader(`{"id":"u-alice","description":"updated by CLI replace","replace":true,"field_mask":["id","description"]}`))

@@ -2149,3 +2149,15 @@ func TestImageOnlyProviderCatalogRoundTrip(t *testing.T) {
 		t.Fatal("image capability was lost or promoted to chat models")
 	}
 }
+
+// A new install must be able to run a first task without a container runtime,
+// so the default worker runs on the host. The sandboxed worker stays available
+// as an explicit choice.
+func TestDefaultBootstrapWorkerRunsOnHost(t *testing.T) {
+	if DefaultBootstrapWorkerTemplate != "builtin.codex-worker" {
+		t.Fatalf("DefaultBootstrapWorkerTemplate = %q, want the host runtime template", DefaultBootstrapWorkerTemplate)
+	}
+	if got := (BootstrapConfig{}).ResolvedDefaultWorkerTemplate(); got != "builtin.codex-worker" {
+		t.Fatalf("ResolvedDefaultWorkerTemplate() = %q, want builtin.codex-worker", got)
+	}
+}
