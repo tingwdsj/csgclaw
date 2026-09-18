@@ -14,7 +14,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from "@/components/ui";
-import { TaskStatusPill, TaskSubtaskIndicator } from "@/components/business";
+import { PinnedCreateAction, TaskStatusPill, TaskSubtaskIndicator } from "@/components/business";
 import type { CreateWorkspaceTaskPayload } from "@/api/tasks";
 import type { CreateScheduledTaskPayload, UpdateScheduledTaskPayload } from "@/api/scheduledTasks";
 import type { AgentLike } from "@/models/agents";
@@ -289,6 +289,8 @@ export type TasksViewProps = {
   onOpenEditScheduledTaskModal?: (taskID: string) => void;
   onPlanTask?: (taskID: string) => VoidOrPromise;
   onRefresh?: () => VoidOrPromise;
+  /** Drives the refresh button's spinner so a click visibly lands. */
+  refreshBusy?: boolean;
   onRunScheduledTask?: (taskID: string) => VoidOrPromise;
   onSelectScheduledTask?: (taskID: string) => void;
   onSelectTaskBoardView?: (view: TaskBoardView) => void;
@@ -366,6 +368,7 @@ export function TasksView({
   onOpenCreateTaskModal,
   onOpenCreateScheduledTaskModal,
   onRefresh = () => {},
+  refreshBusy = false,
   onRunScheduledTask = () => {},
   onSelectScheduledTask = () => {},
   onSelectTaskBoardView = () => {},
@@ -720,7 +723,9 @@ export function TasksView({
           <div className={styles.tasksBoardPanel}>
             <div className={classNames(styles.headerRow, styles.justifyEnd, styles.tasksBoardHead)}>
               <div className={styles.tasksBoardHeading}>
-                <h1>{t("mainTaskBoardTitle")}</h1>
+                {/* This page shows one view at a time, so the heading names the
+                    view rather than the thing that contains both. */}
+                <h1>{activeView === "scheduled" ? t("scheduledTasksTab") : t("mainTaskBoardTitle")}</h1>
               </div>
               <TaskActionStrip
                 t={t}
@@ -731,8 +736,9 @@ export function TasksView({
                 planTaskBusy={planTaskBusy}
                 startTaskBusy={startTaskBusy}
                 onCreateTask={activeView === "tasks" ? onOpenCreateTaskModal : undefined}
-                onCreateScheduledTask={activeView === "scheduled" ? onOpenCreateScheduledTaskModal : undefined}
                 onRefresh={onRefresh}
+                refreshBusy={refreshBusy}
+                refreshTitle={activeView === "scheduled" ? t("scheduledTasksRefresh") : t("tasksRefresh")}
               />
             </div>
             <div className={styles.taskContentLayout}>
@@ -797,9 +803,14 @@ export function TasksView({
                 ) : (
                   <div className={styles.scheduledTaskLayout}>
                     <section className={styles.scheduledTaskList} aria-label={t("scheduledTasksTab")}>
-                      <div className={styles.scheduledTaskListHead}>
-                        <strong>{t("scheduledTasksTab")}</strong>
-                      </div>
+                      {/* The heading above already says 定时任务, so repeating it here
+                          only pushed the list down. What belongs at the top of a list
+                          is the action that adds to it. */}
+                      <PinnedCreateAction
+                        hint={t("scheduledTaskCreateHint")}
+                        label={t("scheduledTaskCreate")}
+                        onClick={() => onOpenCreateScheduledTaskModal?.()}
+                      />
                       {scheduledTasks.length ? (
                         scheduledTasks.map((item) => (
                           <button
@@ -1091,6 +1102,8 @@ type TaskActionStripProps = {
   onOpenConversation?: () => VoidOrPromise;
   onPlanTask?: () => VoidOrPromise;
   onRefresh: () => VoidOrPromise;
+  refreshBusy?: boolean;
+  refreshTitle?: string;
   onStartTask?: () => VoidOrPromise;
   onViewParentDetail?: () => VoidOrPromise;
   planTaskBusy: boolean;
@@ -1116,13 +1129,21 @@ function TaskActionStrip({
   onPlanTask = undefined,
   onStartTask = undefined,
   onRefresh,
+  refreshBusy = false,
+  refreshTitle = undefined,
 }: TaskActionStripProps) {
   return (
     <div
       className={classNames(styles.headerRow, styles.justifyEnd, styles.tasksToolbar)}
       aria-label={t("tasksActionsLabel")}
     >
-      <TaskToolbarButton label={t("tasksRefreshShort")} title={t("tasksRefresh")} onClick={onRefresh} />
+      <TaskToolbarButton
+        label={t("tasksRefreshShort")}
+        title={refreshTitle || t("tasksRefresh")}
+        onClick={onRefresh}
+        loading={refreshBusy}
+        loadingLabel={t("tasksRefreshLoading")}
+      />
       {/* Creating a task lives with the collaboration task it belongs to, so the
           board keeps only the actions that act on what it is showing. */}
       {onCreateScheduledTask ? (

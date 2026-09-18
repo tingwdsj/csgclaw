@@ -3,6 +3,7 @@ export * from "./ConversationPane";
 export * from "./DocumentPreviewPanel";
 export * from "./MessageContent";
 export * from "./OpenCSGConnectionDialog";
+export * from "./PinnedCreateAction";
 export * from "./ProfilePreview";
 export * from "./RoomAvatar";
 export * from "./ProfileControls";

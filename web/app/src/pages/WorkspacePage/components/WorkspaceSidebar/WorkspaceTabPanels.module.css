@@ -245,58 +245,10 @@ button.hubSkillRow {
   gap: 6px;
 }
 
-.pinnedPrimaryAction {
-  width: 100%;
-  min-height: 38px;
-  /* Same inset and leading slot as the board row below, so the two icons and
-     the two labels share a vertical line. */
-  padding: 8px 10px;
-  border: 1px solid var(--gray-300, #d0d5dd);
-  border-radius: 8px;
-  background: transparent;
-  color: #344054;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-  text-align: left;
-}
-
-.pinnedActionIcon {
-  flex: 0 0 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Label plus one line of explanation; the button grows to fit both. */
-.pinnedActionText {
-  min-width: 0;
-  display: grid;
-  gap: 1px;
-  text-align: left;
-}
-
-.pinnedActionText small {
-  color: var(--gray-500);
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 15px;
-}
-
-.pinnedPrimaryAction:hover,
-.pinnedPrimaryAction:focus-visible {
-  background: #f9fafb;
-  border-color: var(--gray-400, #98a2b3);
-  outline: none;
-}
-
-/* The board entry reads as a destination rather than another list row: a bounded
-   card with its own surface, so it is not mistaken for a collaboration task. */
+/* The create button itself now lives in
+   @/components/business/PinnedCreateAction — the scheduled-task list uses the
+   same one, so its styles moved there. This container stays: it is what puts a
+   separator under the action and above the list, which only this sidebar needs. */
 .pinnedRow {
   min-height: 38px;
   margin-bottom: 0;

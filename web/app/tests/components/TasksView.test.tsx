@@ -63,6 +63,7 @@ const labels: Record<string, string> = {
   tasksDetailLabel: "Task detail",
   tasksRefresh: "Refresh tasks",
   tasksRefreshShort: "Refresh",
+  tasksRefreshLoading: "Refreshing…",
   taskTitleLabel: "Title",
   taskTitlePlaceholder: "Required: add a task title",
   taskTitleRequired: "Title is required.",
@@ -76,6 +77,8 @@ const labels: Record<string, string> = {
   scheduledTasksTab: "Scheduled",
   scheduledTasksEmpty: "No scheduled tasks yet.",
   scheduledTaskCreate: "New scheduled task",
+  scheduledTaskCreateHint: "Runs on a schedule and creates tasks",
+  scheduledTasksRefresh: "Refresh scheduled tasks",
   scheduledTaskCreateSubmit: "Save",
   scheduledTaskCreateTitle: "New scheduled task",
   scheduledTaskCreateSubtitle: "Create scheduled task",
@@ -488,7 +491,9 @@ describe("TasksView", () => {
     expect(screen.queryByRole("button", { name: "New task" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Refresh tasks" })).toBeInTheDocument();
 
-    // The scheduled board keeps its own create action.
+    // The scheduled view keeps a create action of its own, at the top of its
+    // list — the heading above the list already names the view, so the action
+    // is what belongs there.
     rerender(
       <TasksView
         activeView="scheduled"
@@ -498,10 +503,32 @@ describe("TasksView", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "New scheduled task" }));
+    // Matched loosely: the accessible name carries the hint line too, which is
+    // what a screen reader should hear ("… Runs on a schedule and creates tasks").
+    fireEvent.click(screen.getByRole("button", { name: /New scheduled task/ }));
 
     expect(onOpenCreateScheduledTaskModal).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "New task" })).not.toBeInTheDocument();
+  });
+
+  it("shows the refresh button as working while a refresh is in flight", () => {
+    // A refresh that looks identical before and after the click is the whole
+    // reason the button read as broken.
+    const { rerender } = render(<TasksView t={t} />);
+    const refresh = () => screen.getByRole("button", { name: "Refresh tasks" });
+
+    expect(refresh()).not.toHaveAttribute("aria-busy");
+
+    rerender(<TasksView refreshBusy t={t} />);
+
+    expect(refresh()).toHaveAttribute("aria-busy", "true");
+    expect(refresh()).toBeDisabled();
+  });
+
+  it("names the scheduled view's refresh after what it refreshes", () => {
+    render(<TasksView activeView="scheduled" t={t} />);
+
+    expect(screen.getByRole("button", { name: "Refresh scheduled tasks" })).toBeInTheDocument();
   });
 
   it("shows only the task form in the task create dialog", () => {

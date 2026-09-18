@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DragEvent } from "react";
 import { BookOpen, FileCode2, ListTodo, Plus } from "lucide-react";
+import { PinnedCreateAction } from "@/components/business/PinnedCreateAction";
 import { WorkspaceAgentConversationsRow } from "@/pages/WorkspacePage/components/WorkspaceRows";
 import { GitLabConnectorDialog } from "@/components/business/ConnectorConfig";
 import { Button, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogRoot, DialogTitle } from "@/components/ui";
@@ -243,31 +244,6 @@ function matchesSearch(query: string, ...values: unknown[]) {
     String(value ?? "")
       .toLocaleLowerCase()
       .includes(query),
-  );
-}
-
-type PinnedCreateActionProps = {
-  hint: string;
-  label: string;
-  onClick: () => void;
-};
-
-/**
- * The create action pinned above a list. Every area uses the same shape — a
- * labelled button with one line saying what it makes — so switching areas
- * changes the list, not the layout.
- */
-function PinnedCreateAction({ hint, label, onClick }: PinnedCreateActionProps) {
-  return (
-    <button type="button" className={styles.pinnedPrimaryAction} onClick={onClick}>
-      <span className={styles.pinnedActionIcon} aria-hidden="true">
-        <Plus size={16} strokeWidth={2.2} />
-      </span>
-      <span className={styles.pinnedActionText}>
-        <span className="truncate">{label}</span>
-        <small className="truncate">{hint}</small>
-      </span>
-    </button>
   );
 }
 

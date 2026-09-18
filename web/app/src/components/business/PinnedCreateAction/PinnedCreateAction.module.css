@@ -1,0 +1,68 @@
+/* A create action pinned above a list: a bordered button with a leading "+"
+   and one line of explanation. Shared by the collaboration-task list, the
+   agent/team tabs and the scheduled-task list, so the three read as the same
+   gesture rather than three lookalikes. */
+.pinnedPrimaryAction {
+  width: 100%;
+  min-height: 38px;
+  /* Same inset and leading slot as the rows below, so the icon and the label
+     share a vertical line with the list underneath. */
+  padding: 8px 10px;
+  border: 1px solid var(--gray-300, #d0d5dd);
+  border-radius: 8px;
+  background: transparent;
+  color: #344054;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: inherit;
+}
+
+.pinnedPrimaryAction:hover,
+.pinnedPrimaryAction:focus-visible {
+  background: #f9fafb;
+  border-color: var(--gray-400, #98a2b3);
+  outline: none;
+}
+
+/* The 20px slot matches the rows below, so icons line up column-wise. */
+.pinnedActionIcon {
+  flex: 0 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Label plus one line of explanation; the button grows to fit both. */
+.pinnedActionText {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  text-align: left;
+}
+
+.pinnedActionText small {
+  color: var(--gray-500);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 15px;
+}
+
+/* The light-theme values above are fixed: `#344054` on a dark surface leaves the
+   label darker than the button it sits in, and the pale border glares. Both are
+   re-pointed at theme tokens here rather than at more fixed grays. */
+:global(:root[data-theme="dark"]) .pinnedPrimaryAction {
+  border-color: var(--gray-700);
+  color: var(--text);
+}
+
+:global(:root[data-theme="dark"]) .pinnedPrimaryAction:hover,
+:global(:root[data-theme="dark"]) .pinnedPrimaryAction:focus-visible {
+  border-color: var(--gray-600);
+  background: rgb(255 255 255 / 8%);
+}
+
+:global(:root[data-theme="dark"]) .pinnedActionText small {
+  color: var(--muted);
+}

@@ -1297,7 +1297,6 @@
   border-right: 1px solid var(--line);
 }
 
-.scheduledTaskListHead,
 .scheduledTaskDetailHead,
 .scheduledTaskActions {
   display: flex;

@@ -97,7 +97,7 @@ export function useTaskController({
     queryFn: fetchScheduledTasks,
     refetchInterval: scheduledTaskViewActive ? TASK_BOARD_POLL_DELAY_MS : false,
   });
-  const { refetch: refetchScheduledTasks } = scheduledTasksQuery;
+  const { isFetching: scheduledTasksFetching, refetch: refetchScheduledTasks } = scheduledTasksQuery;
   const { dataUpdatedAt: tasksDataUpdatedAt, isFetching: tasksFetching, refetch: refetchTasks } = tasksQuery;
   const teamsQuery = useQuery({
     queryKey: workspaceQueryKeys.teams(),
@@ -636,6 +636,9 @@ export function useTaskController({
       onRunScheduledTask: runScheduledTask,
       onToggleScheduledTask: toggleScheduledTask,
       onSelectScheduledTask: setSelectedScheduledTaskID,
+      // Both lists back this page — the board's columns and the scheduled
+      // list — so the spinner reflects either one still being in flight.
+      refreshBusy: tasksFetching || scheduledTasksFetching,
       onRefresh: () => {
         void tasksQuery.refetch();
         void refreshScheduledTaskState();
