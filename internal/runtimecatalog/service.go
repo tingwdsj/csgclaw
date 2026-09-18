@@ -10,8 +10,9 @@ import (
 )
 
 const (
-	RuntimeCodex      = "codex"
-	RuntimeClaudeCode = "claude_code"
+	RuntimeCodex           = "codex"
+	RuntimeClaudeCode      = "claude_code"
+	RuntimeDeepSeekHarness = "deepseek_harness"
 
 	StatusComingSoon = "coming_soon"
 )
@@ -76,7 +77,7 @@ func WithPlatform(goos, goarch string) Option {
 }
 
 func (s *Service) List() []Runtime {
-	return []Runtime{s.codexRuntime(), s.claudeCodeRuntime()}
+	return []Runtime{s.codexRuntime(), s.claudeCodeRuntime(), s.deepseekHarnessRuntime()}
 }
 
 func (s *Service) codexRuntime() Runtime {
@@ -118,6 +119,21 @@ func (s *Service) claudeCodeRuntime() Runtime {
 		Arch:        s.resolvedGOARCH(),
 		DocsURL:     "https://docs.anthropic.com/en/docs/claude-code/overview",
 		Message:     "Claude Code runtime support is coming soon",
+	}
+}
+
+func (s *Service) deepseekHarnessRuntime() Runtime {
+	return Runtime{
+		Name:        RuntimeDeepSeekHarness,
+		Label:       "DeepSeek Harness",
+		Supported:   false,
+		Installed:   false,
+		Installable: false,
+		Status:      StatusComingSoon,
+		OS:          s.resolvedGOOS(),
+		Arch:        s.resolvedGOARCH(),
+		DocsURL:     "https://www.deepseek.com/",
+		Message:     "DeepSeek Harness runtime support is coming soon",
 	}
 }
 

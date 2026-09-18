@@ -22,14 +22,17 @@ func TestServiceListReportsBundledCodex(t *testing.T) {
 	)
 
 	runtimes := service.List()
-	if len(runtimes) != 2 {
-		t.Fatalf("List() length = %d, want 2: %+v", len(runtimes), runtimes)
+	if len(runtimes) != 3 {
+		t.Fatalf("List() length = %d, want 3: %+v", len(runtimes), runtimes)
 	}
 	if got := runtimes[0]; got.Name != RuntimeCodex || !got.Supported || !got.Installed || got.Installable || got.Status != "installed" || got.Path != "/opt/csgclaw/bin/codex" {
 		t.Fatalf("Codex runtime = %+v, want installed bundled Codex", got)
 	}
 	if got := runtimes[1]; got.Name != RuntimeClaudeCode || got.Supported || got.Installed || got.Installable || got.Status != StatusComingSoon {
 		t.Fatalf("Claude Code runtime = %+v, want coming soon", got)
+	}
+	if got := runtimes[2]; got.Name != RuntimeDeepSeekHarness || got.Supported || got.Installed || got.Installable || got.Status != StatusComingSoon {
+		t.Fatalf("DeepSeek Harness runtime = %+v, want coming soon", got)
 	}
 	for _, got := range runtimes {
 		if got.OS != "darwin" || got.Arch != "arm64" {

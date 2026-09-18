@@ -270,8 +270,13 @@ export function CreateModelProviderModal({
             <div className="create-model-provider-section-form">
               <div className="create-model-provider-grid">
                 {/* Prefilled from the preset, so it stays out of the way until
-                    someone actually needs a different endpoint. */}
-                <details className="create-model-provider-advanced create-model-provider-span-2">
+                    someone actually needs a different endpoint. "Custom" has no
+                    endpoint to prefill — leaving it shut would hide an empty
+                    required field, so that preset opens it. */}
+                <details
+                  className="create-model-provider-advanced create-model-provider-span-2"
+                  open={presetMeta.defaultBaseURL ? undefined : true}
+                >
                   <summary>{t("modelProviderAdvancedConnection")}</summary>
                   <label className="field">
                     {requiredLabel(t("profileBaseURL"))}

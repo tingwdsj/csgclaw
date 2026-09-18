@@ -21,6 +21,7 @@ export type AgentRuntimeSectionProps = {
 const runtimeLogos: Record<string, string> = {
   codex: "model-providers/codex.svg",
   claude_code: "model-providers/claude-code.svg",
+  deepseek_harness: "model-providers/deepseek.svg",
 };
 
 export function AgentRuntimeSection({
@@ -197,6 +198,8 @@ function runtimeDescription(runtimeName: string, t: TranslateFn): string {
       return t("computerRuntimeCodexDescription");
     case "claude_code":
       return t("computerRuntimeClaudeDescription");
+    case "deepseek_harness":
+      return t("computerRuntimeDeepSeekDescription");
     default:
       return t("computerRuntimeDescription");
   }
