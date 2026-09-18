@@ -2904,3 +2904,17 @@
   outline: none;
   box-shadow: var(--error-focus-ring);
 }
+
+/* Explains the two publish targets and the review step before the user commits,
+   so "publish template only" vs "publish and deploy" is not a guess. */
+.agent-publish-options-hint {
+  display: grid;
+  gap: 4px;
+}
+
+.agent-publish-options-hint p {
+  margin: 0;
+  color: #475467;
+  font-size: 12px;
+  line-height: 18px;
+}

@@ -176,20 +176,24 @@ export function WorkspaceSidebar({
   const activeContextSectionIdForArea = contextAreaForSection(activeContextSectionId);
 
   // The conversations area carries two tabs. Opening a conversation picks the
-  // matching tab so the list and the detail pane never disagree.
+  // matching tab so the list and the detail pane never disagree — but only when
+  // a *different* conversation is opened, otherwise a re-render would keep
+  // resetting the tab the user just chose.
   const [conversationAreaTab, setConversationAreaTab] = useState<ConversationAreaTab>("dialogs");
-  const activeConversation = useMemo(
-    () => (activePane.type === WorkspacePaneTypes.conversation
-      ? [...channels, ...directMessages].find((item) => item.id === activePane.id)
-      : undefined),
-    [activePane.id, activePane.type, channels, directMessages],
-  );
+  const activeConversationID =
+    activePane.type === WorkspacePaneTypes.conversation ? String(activePane.id ?? "") : "";
+  const syncedConversationRef = useRef("");
   useEffect(() => {
-    if (!activeConversation) {
+    if (!activeConversationID || syncedConversationRef.current === activeConversationID) {
       return;
     }
-    setConversationAreaTab(isDirectConversation(activeConversation) ? "dialogs" : "collaboration");
-  }, [activeConversation]);
+    const opened = [...channels, ...directMessages].find((item) => item.id === activeConversationID);
+    if (!opened) {
+      return;
+    }
+    syncedConversationRef.current = activeConversationID;
+    setConversationAreaTab(isDirectConversation(opened) ? "dialogs" : "collaboration");
+  }, [activeConversationID, channels, directMessages]);
 
   const primaryNavigationSections = useMemo<PrimaryNavigationSection[]>(
     () => [
@@ -290,7 +294,9 @@ export function WorkspaceSidebar({
   });
   const contextCreateAction = contextCreateActionForSection({
     activeContextSectionId,
+    conversationAreaTab,
     onCreateAgent,
+    onCreateRoom,
     onCreateNotificationParticipant,
     onCreateModelProvider,
     onOpenCreateTeam,
@@ -402,10 +408,47 @@ export function WorkspaceSidebar({
         <aside className={styles.mainColumn}>
           <div className={styles.contextHeader}>
             <div className={styles.contextTitleRow}>
-              <div className={styles.contextTitleWrap}>
-                <strong className={classNames(styles.contextTitle, "truncate")}>{contextTitle}</strong>
-                {contextBadgeCount !== null ? <span className={styles.contextBadge}>{contextBadgeCount}</span> : null}
-              </div>
+              {/* The tabs name the area, so they take the title's place rather
+                  than stacking a second heading above the list. */}
+              {workspaceTab === WorkspaceTabs.messages ? (
+                <div
+                  className={styles.contextTabs}
+                  role="tablist"
+                  aria-label={t("conversationAreaTabsLabel")}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={conversationAreaTab === "dialogs"}
+                    className={classNames(
+                      styles.contextTab,
+                      conversationAreaTab === "dialogs" && styles.contextTabActive,
+                    )}
+                    onClick={() => setConversationAreaTab("dialogs")}
+                  >
+                    {t("conversationAreaDialogs")}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={conversationAreaTab === "collaboration"}
+                    className={classNames(
+                      styles.contextTab,
+                      conversationAreaTab === "collaboration" && styles.contextTabActive,
+                    )}
+                    onClick={() => setConversationAreaTab("collaboration")}
+                  >
+                    {t("conversationAreaCollaboration")}
+                  </button>
+                </div>
+              ) : (
+                <div className={styles.contextTitleWrap}>
+                  <strong className={classNames(styles.contextTitle, "truncate")}>{contextTitle}</strong>
+                  {contextBadgeCount !== null ? (
+                    <span className={styles.contextBadge}>{contextBadgeCount}</span>
+                  ) : null}
+                </div>
+              )}
               {contextCreateAction ? (
                 <button
                   type="button"
@@ -418,38 +461,6 @@ export function WorkspaceSidebar({
                 </button>
               ) : null}
             </div>
-            {workspaceTab === WorkspaceTabs.messages ? (
-              <div
-                className={styles.contextTabs}
-                role="tablist"
-                aria-label={t("conversationAreaTabsLabel")}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={conversationAreaTab === "dialogs"}
-                  className={classNames(
-                    styles.contextTab,
-                    conversationAreaTab === "dialogs" && styles.contextTabActive,
-                  )}
-                  onClick={() => setConversationAreaTab("dialogs")}
-                >
-                  {t("conversationAreaDialogs")}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={conversationAreaTab === "collaboration"}
-                  className={classNames(
-                    styles.contextTab,
-                    conversationAreaTab === "collaboration" && styles.contextTabActive,
-                  )}
-                  onClick={() => setConversationAreaTab("collaboration")}
-                >
-                  {t("conversationAreaCollaboration")}
-                </button>
-              </div>
-            ) : null}
             <label className={styles.contextSearch}>
               <Search size={20} strokeWidth={1.8} aria-hidden="true" />
               <input
@@ -795,8 +806,10 @@ function contextBadgeCountForSection({
 function contextCreateActionForSection({
   activeTaskBoardView,
   activeContextSectionId,
+  conversationAreaTab,
   hub,
   onCreateAgent,
+  onCreateRoom,
   onCreateNotificationParticipant,
   onCreateModelProvider,
   onOpenCreateTeam,
@@ -810,6 +823,7 @@ function contextCreateActionForSection({
   | "onCreateAgent"
   | "onCreateModelProvider"
   | "onCreateNotificationParticipant"
+  | "onCreateRoom"
   | "onOpenCreateScheduledTask"
   | "onOpenCreateTask"
   | "onOpenCreateTeam"
@@ -817,10 +831,18 @@ function contextCreateActionForSection({
 > & {
   activeTaskBoardView?: "tasks" | "scheduled";
   activeContextSectionId: WorkspaceContextSectionId;
+  conversationAreaTab: ConversationAreaTab;
   hub: WorkspaceSidebarProps["hub"];
   openKnowledgeBaseDiscovery: () => void;
   setSkillUploadOpen: (open: boolean) => void;
 }) {
+  // The conversations area lost its per-group create buttons when the lists
+  // were flattened, so the header carries the only create entry it has.
+  if (activeContextSectionId === WorkspaceContextSectionIds.messages) {
+    return conversationAreaTab === "collaboration"
+      ? { label: t("createRoom"), onClick: onCreateRoom }
+      : { label: t("conversationAreaNewDialog"), onClick: onCreateRoom };
+  }
   if (activeContextSectionId === WorkspaceContextSectionIds.agents) {
     return {
       label: t("createAgent"),

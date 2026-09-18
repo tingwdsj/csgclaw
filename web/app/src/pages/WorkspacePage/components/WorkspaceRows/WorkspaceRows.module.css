@@ -664,3 +664,20 @@
   line-height: 16px;
   white-space: nowrap;
 }
+
+/* Thread marker on a conversation row: threads are a property of a
+   conversation, so they are badged rather than listed as their own tree. */
+.conversationThreadBadge {
+  min-height: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-700);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 16px;
+  white-space: nowrap;
+}

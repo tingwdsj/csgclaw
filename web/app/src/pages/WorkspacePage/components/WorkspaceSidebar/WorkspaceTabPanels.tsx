@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DragEvent } from "react";
-import { BookOpen, FileCode2, Plus } from "lucide-react";
+import { BookOpen, FileCode2, ListTodo, Plus } from "lucide-react";
 import { RoomAvatar } from "@/components/business";
 import { ModelsIcon, SidebarMcpIcon } from "@/components/ui/Icons";
 import { isDirectConversation, resolveConversationUser } from "@/models/conversations";
@@ -151,25 +151,6 @@ const DEFAULT_SECTION_ORDERS = {
   [SectionPanels.agents]: [AgentSectionIds.agents, AgentSectionIds.teams],
 } as const;
 
-/**
- * Splits the conversations area into its two tabs: conversations with a single
- * agent, and collaboration tasks (the containers that hold a task tree). Tasks
- * live inside a collaboration task, so the board entry sits in the same tab
- * instead of sending users to a separate page to find it.
- */
-const MESSAGE_SECTIONS_BY_TAB: Record<ConversationAreaTab, readonly string[]> = {
-  dialogs: [MessageSectionIds.directMessages, MessageSectionIds.threads],
-  collaboration: [MessageSectionIds.rooms],
-};
-
-export function messagesSectionsForTab<T extends string>(
-  order: readonly T[],
-  tab: ConversationAreaTab = "dialogs",
-): T[] {
-  const allowed = MESSAGE_SECTIONS_BY_TAB[tab];
-  return order.filter((section) => allowed.includes(section));
-}
-
 function orderEquals(left: readonly SectionId[], right: readonly SectionId[]): boolean {
   return left.length === right.length && left.every((item, index) => item === right[index]);
 }
@@ -299,7 +280,6 @@ export function WorkspaceTabPanels({
   onCreateAgent,
   onCreateNotificationParticipant,
   onOpenCreateTeam,
-  onOpenCreateTask,
   hub,
   onSelectHubTemplate,
   onSelectTeam,
@@ -330,6 +310,15 @@ export function WorkspaceTabPanels({
     () => new Set(notificationAgentItems.map((item) => item.id).filter((id): id is string => Boolean(id))),
     [notificationAgentItems],
   );
+  const threadCountsByConversation = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const group of threadGroups) {
+      if (group.threads.length) {
+        counts.set(group.conversation.id, group.threads.length);
+      }
+    }
+    return counts;
+  }, [threadGroups]);
   // Per-room subtask progress, so a collaboration task's row can show how far
   // it has got without the user opening the task board.
   const taskProgressByRoom = useMemo(() => {
@@ -362,10 +351,6 @@ export function WorkspaceTabPanels({
   const selectedHubSkillName = hub?.selectedHubSkillName ?? "";
   const selectedHubTemplateId = hub?.selectedHubTemplateId ?? "";
   const resourcesPaneActive = activePane.type === WorkspacePaneTypes.hub;
-  const threadCount = useMemo(
-    () => threadGroups.reduce((count, group) => count + group.threads.length, 0),
-    [threadGroups],
-  );
   const [sectionOrders, setSectionOrders] = useState<SectionOrders>(readSectionOrders);
   const [dragState, setDragState] = useState<SectionDragState>({ id: "", overId: "", panel: "" });
 
@@ -510,120 +495,6 @@ export function WorkspaceTabPanels({
       provider.kind,
       provider.message,
       provider.models.join(" "),
-    );
-  }
-
-  function renderThreadRows() {
-    const matchingThreadGroups = threadGroups
-      .map((group) => ({
-        ...group,
-        threads: group.threads.filter((thread) => threadMatchesQuery(group, thread)),
-      }))
-      .filter((group) => group.threads.length || conversationMatchesQuery(group.conversation));
-    if (!matchingThreadGroups.length) {
-      return <div className={styles.empty}>{t("noThreads")}</div>;
-    }
-    return matchingThreadGroups.map((group) =>
-      group.threads.map((thread) => {
-        const rootID = thread.summary?.root_id || thread.root?.id;
-        return (
-          <WorkspaceThreadRow
-            key={`${group.conversation.id}:${rootID}`}
-            conversation={group.conversation}
-            thread={thread}
-            active={
-              activePane.type === WorkspacePaneTypes.conversation &&
-              activePane.id === group.conversation.id &&
-              activeThreadRootID === rootID
-            }
-            locale={locale}
-            t={t}
-            onSelect={onSelectThread}
-          />
-        );
-      }),
-    );
-  }
-
-  function renderMessageSection(id: SectionId) {
-    if (id === MessageSectionIds.rooms) {
-      const visibleChannels = channels.filter(conversationMatchesQuery);
-      return (
-        <WorkspaceGroup
-          key={id}
-          id="rooms"
-          title={t("channelsSection")}
-          count={channels.length}
-          collapsed={Boolean(collapsedWorkspaceGroups.rooms)}
-          onToggle={() => onToggleWorkspaceGroup("rooms")}
-          onAdd={() => onCreateRoom()}
-          addLabel={t("createRoom")}
-          {...sectionDragProps(SectionPanels.messages, id)}
-        >
-          {visibleChannels.length ? (
-            visibleChannels.map((conversation) => (
-              <WorkspaceConversationRow
-                key={conversation.id}
-                conversation={conversation}
-                active={activePane.type === WorkspacePaneTypes.conversation && activePane.id === conversation.id}
-                currentUserID={currentUserID}
-                usersById={usersById}
-                locale={locale}
-                taskProgress={taskProgressByRoom.get(conversation.id)}
-                t={t}
-                onSelect={onSelectConversation}
-              />
-            ))
-          ) : (
-            <div className={styles.empty}>{t("noChannels")}</div>
-          )}
-        </WorkspaceGroup>
-      );
-    }
-    if (id === MessageSectionIds.directMessages) {
-      const visibleDirectMessages = directMessages.filter(conversationMatchesQuery);
-      return (
-        <WorkspaceGroup
-          key={id}
-          id="direct-messages"
-          title={t("directMessagesSection")}
-          count={directMessages.length}
-          collapsed={Boolean(collapsedWorkspaceGroups["direct-messages"])}
-          onToggle={() => onToggleWorkspaceGroup("direct-messages")}
-          {...sectionDragProps(SectionPanels.messages, id)}
-        >
-          {visibleDirectMessages.length ? (
-            visibleDirectMessages.map((conversation) => (
-              <WorkspaceConversationRow
-                key={conversation.id}
-                agents={agentItems}
-                conversation={conversation}
-                active={activePane.type === WorkspacePaneTypes.conversation && activePane.id === conversation.id}
-                currentUserID={currentUserID}
-                usersById={usersById}
-                locale={locale}
-                t={t}
-                onSelect={onSelectConversation}
-              />
-            ))
-          ) : (
-            <div className={styles.empty}>{t("noDirectMessages")}</div>
-          )}
-        </WorkspaceGroup>
-      );
-    }
-    return (
-      <WorkspaceGroup
-        key={id}
-        id="threads"
-        title={t("threadsSection")}
-        count={threadCount}
-        collapsed={Boolean(collapsedWorkspaceGroups.threads)}
-        onToggle={() => onToggleWorkspaceGroup("threads")}
-        {...sectionDragProps(SectionPanels.messages, id)}
-      >
-        {renderThreadRows()}
-      </WorkspaceGroup>
     );
   }
 
@@ -1136,39 +1007,91 @@ export function WorkspaceTabPanels({
     );
   }
 
+  /**
+   * The task board is a fixed entry, not a collapsible node: it is one of the
+   * two things this tab is about, so it stays pinned above the list rather than
+   * pretending to be a sibling tree of the collaboration tasks.
+   */
   function renderTaskBoardEntry() {
     if (!matchesSearch(normalizedContextQuery, t("normalTasksTab"))) {
       return null;
     }
     return (
-      <WorkspaceGroup
-        id="tasks"
-        title={t("tasksTab")}
-        count={taskCount}
-        collapsed={Boolean(collapsedWorkspaceGroups.tasks)}
-        onToggle={() => onToggleWorkspaceGroup("tasks")}
-        onAdd={onOpenCreateTask}
-        addLabel={t("taskCreate")}
-        addIcon={<Plus size={15} strokeWidth={2.2} aria-hidden="true" />}
+      <button
+        type="button"
+        className={classNames(
+          rowStyles.row,
+          styles.pinnedRow,
+          activeTaskBoardView === "tasks" && rowStyles.active,
+        )}
+        data-workspace-section="tasks"
+        onClick={() => {
+          onSelectTaskBoardView("tasks");
+          onSelectTask();
+        }}
       >
-        <button
-          type="button"
-          className={classNames(
-            rowStyles.row,
-            styles.taskSectionRow,
-            activeTaskBoardView === "tasks" && rowStyles.active,
-          )}
-          onClick={() => {
-            onSelectTaskBoardView("tasks");
-            onSelectTask();
-          }}
-        >
-          <span className={rowStyles.main}>
-            <span className={classNames(rowStyles.title, "truncate")}>{t("normalTasksTab")}</span>
-          </span>
-          <span className={rowStyles.rowCount}>{taskCount}</span>
-        </button>
-      </WorkspaceGroup>
+        <span className={rowStyles.icon}>
+          <ListTodo size={16} strokeWidth={2} aria-hidden="true" />
+        </span>
+        <span className={rowStyles.main}>
+          <span className={classNames(rowStyles.title, "truncate")}>{t("normalTasksTab")}</span>
+        </span>
+        <span className={rowStyles.rowCount}>{taskCount}</span>
+      </button>
+    );
+  }
+
+  /** Conversations with a single agent. Threads are marked on the row instead
+   * of being a second tree the user has to read. */
+  function renderDialogRows() {
+    const visibleDirectMessages = directMessages.filter(conversationMatchesQuery);
+    return visibleDirectMessages.length ? (
+      visibleDirectMessages.map((conversation) => (
+        <WorkspaceConversationRow
+          key={conversation.id}
+          agents={agentItems}
+          conversation={conversation}
+          active={activePane.type === WorkspacePaneTypes.conversation && activePane.id === conversation.id}
+          currentUserID={currentUserID}
+          usersById={usersById}
+          locale={locale}
+          threadCount={threadCountsByConversation.get(conversation.id) ?? 0}
+          t={t}
+          onSelect={onSelectConversation}
+        />
+      ))
+    ) : (
+      <WorkspaceEmptyState
+        actionLabel={directMessages.length ? undefined : t("conversationAreaNewDialog")}
+        message={directMessages.length ? t("workspaceSearchNoResults") : t("noDirectMessages")}
+        onAction={directMessages.length ? undefined : onCreateRoom}
+      />
+    );
+  }
+
+  /** Collaboration tasks: the containers that carry a task tree. */
+  function renderCollaborationRows() {
+    const visibleChannels = channels.filter(conversationMatchesQuery);
+    return visibleChannels.length ? (
+      visibleChannels.map((conversation) => (
+        <WorkspaceConversationRow
+          key={conversation.id}
+          conversation={conversation}
+          active={activePane.type === WorkspacePaneTypes.conversation && activePane.id === conversation.id}
+          currentUserID={currentUserID}
+          usersById={usersById}
+          locale={locale}
+          taskProgress={taskProgressByRoom.get(conversation.id)}
+          t={t}
+          onSelect={onSelectConversation}
+        />
+      ))
+    ) : (
+      <WorkspaceEmptyState
+        actionLabel={channels.length ? undefined : t("createRoom")}
+        message={channels.length ? t("workspaceSearchNoResults") : t("noChannels")}
+        onAction={channels.length ? undefined : onCreateRoom}
+      />
     );
   }
 
@@ -1272,11 +1195,9 @@ export function WorkspaceTabPanels({
       {contextPanel ? (
         contextPanel
       ) : workspaceTab === WorkspaceTabs.messages ? (
-        <div className={styles.panel} role="tabpanel" aria-label={t("messagesTab")}>
-          {messagesSectionsForTab(sectionOrders.messages, conversationAreaTab).map(renderMessageSection)}
-          {/* Tasks belong to collaboration tasks, so the board entry lives in
-              this tab rather than in a page of its own. */}
+        <div className={styles.panel} role="tabpanel" aria-label={t(conversationAreaTab === "collaboration" ? "conversationAreaCollaboration" : "conversationAreaDialogs")}>
           {conversationAreaTab === "collaboration" ? renderTaskBoardEntry() : null}
+          {conversationAreaTab === "collaboration" ? renderCollaborationRows() : renderDialogRows()}
         </div>
       ) : workspaceTab === WorkspaceTabs.threads ? (
         <div className={styles.panel} role="tabpanel" aria-label={t("threadsTab")}>

@@ -1377,6 +1377,12 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
                 onChange={(event) => setPublishTemplateDescription(event.target.value)}
               />
             </label>
+            {publishTarget !== "local" ? (
+              <div className="agent-publish-options-hint">
+                <p>{t("agentPublishOptionsHint")}</p>
+                <p>{t("agentPublishReviewHint")}</p>
+              </div>
+            ) : null}
             {supportsTemplateMemory ? (
               <label className="agent-publish-memory-option">
                 <Checkbox

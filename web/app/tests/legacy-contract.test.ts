@@ -82,8 +82,10 @@ describe("legacy UI contract", () => {
   });
 
   it("keeps the agent publish action contract", () => {
-    expect(source).toContain('agentSaveLocalTemplate: "Save as local template"');
-    expect(source).toContain('agentPublishCommunity: "发布到社区"');
+    // Renamed by the UI/UX spec §P1-8: the two actions no longer share the
+    // word "template", and publishing names its destination explicitly.
+    expect(source).toContain('agentSaveLocalTemplate: "Save as my agent"');
+    expect(source).toContain('agentPublishCommunity: "发布到 AgenticHub"');
     expect(source).toContain("async function publishAgentPage(");
     expect(source).toContain("function publishAgentTemplateRequest");
     expect(source).toContain('const HUB_TEMPLATES_PATH = "/api/v1/hub/templates";');

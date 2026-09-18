@@ -213,3 +213,11 @@ button.hubSkillRow {
   line-height: 16px;
   text-transform: uppercase;
 }
+
+/* A fixed entry pinned above a list (the task board in the collaboration tab).
+   It is deliberately not a collapsible group: it is one of the two things the
+   tab is about, not a sibling of the rows below it. */
+.pinnedRow {
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--gray-100, #f2f4f7);
+}

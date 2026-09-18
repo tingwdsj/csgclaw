@@ -23,6 +23,7 @@ import {
 } from "@/models/conversations";
 import { MessagePreviewText } from "@/components/business/MessageContent";
 import { ChevronIcon, ComputerIcon, RoomPlusIcon, RoomsIcon } from "@/components/ui/Icons";
+import { MessagesSquare } from "lucide-react";
 import { Button, Tooltip } from "@/components/ui";
 import { AgentAvatarContent } from "@/components/business/AgentAvatar";
 import { avatarFallbackText } from "@/shared/avatar";
@@ -305,6 +306,7 @@ export function WorkspaceConversationRow({
   usersById,
   locale,
   taskProgress,
+  threadCount = 0,
   t,
   onSelect,
 }: {
@@ -316,6 +318,9 @@ export function WorkspaceConversationRow({
   onSelect: (id: string) => void;
   /** Completed / total subtasks of a collaboration task, when it has any. */
   taskProgress?: { done: number; total: number };
+  /** Number of discussion threads on this conversation, marked on the row so
+   * threads stay a property of a conversation rather than a list of their own. */
+  threadCount?: number;
   t: TranslateFn;
   usersById: UsersById;
 }) {
@@ -377,6 +382,14 @@ export function WorkspaceConversationRow({
         )}
       </span>
       <span className={styles.conversationTail}>
+        {threadCount > 0 ? (
+          <Tooltip content={t("conversationThreadCount", { count: threadCount })}>
+            <span className={styles.conversationThreadBadge} aria-label={t("threadsTab")}>
+              <MessagesSquare size={13} strokeWidth={2} aria-hidden="true" />
+              {threadCount}
+            </span>
+          </Tooltip>
+        ) : null}
         {taskProgress && taskProgress.total > 0 ? (
           <Tooltip
             content={t("roomTaskProgressBadge", {

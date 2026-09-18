@@ -207,7 +207,7 @@ describe("WorkspaceSidebar", () => {
 
     const createRoomButtons = screen.getAllByRole("button", { name: "Create room" });
     expect(createRoomButtons).toHaveLength(1);
-    expect(createRoomButtons[0].parentElement).toHaveAttribute("data-tooltip", "Create room");
+    expect(createRoomButtons[0]).toHaveAttribute("data-tooltip", "Create room");
 
     fireEvent.click(createRoomButtons[0]);
     expect(onCreateRoom).toHaveBeenCalledTimes(1);
@@ -216,7 +216,14 @@ describe("WorkspaceSidebar", () => {
   it("splits the conversations area into conversations and collaboration tasks", () => {
     renderSidebar({
       activePane: { type: WorkspacePaneTypes.conversation, id: "dm-1" },
-      directMessages: [{ id: "dm-1", is_direct: true, members: [], messages: [], title: "manager" }] as never,
+      channels: [{ id: "room-1", is_direct: false, members: [], messages: [], title: "Room one" }] as never,
+      directMessages: [
+        { id: "dm-1", is_direct: true, members: ["user-1", "manager"], messages: [], title: "manager" },
+      ] as never,
+      usersById: new Map([
+        ["user-1", { id: "user-1", name: "User One" }],
+        ["manager", { id: "manager", name: "Manager" }],
+      ]),
       workspaceTab: WorkspaceTabs.messages,
     });
 
@@ -225,14 +232,14 @@ describe("WorkspaceSidebar", () => {
 
     // A direct conversation opens the conversations tab...
     expect(screen.getByRole("tab", { name: "Conversations" })).toHaveAttribute("aria-selected", "true");
-    expect(document.querySelector('[data-workspace-section="direct-messages"]')).toBeInTheDocument();
-    expect(document.querySelector('[data-workspace-section="rooms"]')).not.toBeInTheDocument();
+    expect(screen.getByText("Manager")).toBeInTheDocument();
+    expect(screen.queryByText("Room one")).not.toBeInTheDocument();
 
     // ...and switching tabs swaps the list rather than navigating away.
     fireEvent.click(screen.getByRole("tab", { name: "Collaboration tasks" }));
-    expect(document.querySelector('[data-workspace-section="rooms"]')).toBeInTheDocument();
-    expect(document.querySelector('[data-workspace-section="direct-messages"]')).not.toBeInTheDocument();
-    // The task board entry sits in the same tab, so no separate page is needed.
+    expect(screen.getByText("Room one")).toBeInTheDocument();
+    expect(screen.queryByText("Manager")).not.toBeInTheDocument();
+    // The task board is pinned in the same tab, so no separate page is needed.
     expect(document.querySelector('[data-workspace-section="tasks"]')).toBeInTheDocument();
   });
 

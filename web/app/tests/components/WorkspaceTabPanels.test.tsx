@@ -419,9 +419,12 @@ describe("WorkspaceTabPanels", () => {
       />,
     );
 
-    const tasksGroup = document.querySelector('[data-workspace-section="tasks"]');
-    expect(tasksGroup).toBeInTheDocument();
-    expect(within(tasksGroup as HTMLElement).getByRole("button", { name: /Normal tasks3/ })).toBeInTheDocument();
+    // The board is a pinned row, not a collapsible group.
+    const boardEntry = document.querySelector('[data-workspace-section="tasks"]');
+    expect(boardEntry).toBeInTheDocument();
+    expect(boardEntry).toHaveTextContent("Normal tasks");
+    expect(boardEntry).toHaveTextContent("3");
+    expect(boardEntry?.querySelector('button[aria-controls^="workspace-group-items-"]')).toBeNull();
   });
 
   it("shows collaboration task progress on the room row", () => {
