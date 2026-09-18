@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown, ChevronRight, ExternalLink, LogIn, LogOut, Monitor, SlidersHorizontal } from "lucide-react";
 import { Button, Tooltip } from "@/components/ui";
+import { PopoverContent, PopoverRoot, PopoverTrigger } from "@/components/ui";
 import { MoonIcon, SidebarGearIcon, SunIcon } from "@/components/ui/Icons";
 import { isAuthenticated } from "@/models/auth";
 import type { AuthStatus } from "@/models/auth";
@@ -153,12 +154,8 @@ export function SidebarUserButton({
     onOpenConfigSettings?.();
   }
 
-  function handlePrimaryClick() {
-    // Always the menu. It carries the quick settings — theme, language, sign
-    // out — and the way into the full settings page; opening that page directly
-    // would hide everything else behind it.
-    setOpen((value) => !value);
-  }
+  // The trigger's open/close is the Popover's job now: handling it here as well
+  // toggled twice per click and cancelled itself out.
 
   function updateAuthEnvironment(next: AuthEnvironmentDraft) {
     if (authEnvironment === undefined) {
@@ -203,34 +200,11 @@ export function SidebarUserButton({
     onLogin?.(next);
   }
 
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
-
   return (
     <div ref={rootRef} className={classNames(styles.root, presentation === "row" ? styles.rootRow : styles.rootIcon)}>
+      <PopoverRoot open={open} onOpenChange={setOpen}>
       <Tooltip content={presentation === "icon" ? t("sidebarAccountMenu") : null}>
+        <PopoverTrigger asChild>
         <button
           type="button"
           className={classNames(
@@ -241,7 +215,6 @@ export function SidebarUserButton({
           aria-label={t("sidebarAccountMenu")}
           aria-current={active ? "page" : undefined}
           aria-expanded={onOpenSettings ? undefined : open}
-          onClick={handlePrimaryClick}
         >
           <span className={styles.settingsMark} aria-hidden="true">
             <SidebarGearIcon size={24} />
@@ -249,9 +222,9 @@ export function SidebarUserButton({
           {presentation === "row" ? <span className={styles.buttonLabel}>{t("sidebarAccountMenu")}</span> : null}
           {upgradeAttention ? <span className={styles.alertDot} aria-hidden="true"></span> : null}
         </button>
+        </PopoverTrigger>
       </Tooltip>
-      {open ? (
-        <div className={styles.menu} role="menu" aria-label={t("sidebarAccountMenu")}>
+      <PopoverContent align="start" className={styles.menu} role="menu" side="right" sideOffset={10} aria-label={t("sidebarAccountMenu")}>
           <div className={styles.group}>
             <span className={styles.menuLabel}>{t("appearanceSettings")}</span>
             <div className={styles.segmented} role="group" aria-label={t("themeSwitcher")}>
@@ -492,8 +465,8 @@ export function SidebarUserButton({
               </a>
             </Tooltip>
           </div>
-        </div>
-      ) : null}
+      </PopoverContent>
+      </PopoverRoot>
     </div>
   );
 }

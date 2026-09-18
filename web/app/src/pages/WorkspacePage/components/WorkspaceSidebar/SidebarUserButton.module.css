@@ -98,11 +98,9 @@
   box-shadow: 0 0 0 3px var(--white);
 }
 
+/* Positioned by the Popover itself, in a portal: inside the rail it would be
+   clipped by .primarySidebar's overflow. */
 .menu {
-  position: absolute;
-  left: 58px;
-  bottom: 0;
-  z-index: var(--z-portal-popover);
   width: min(340px, calc(100vw - 76px));
   padding: 14px;
   border: 1px solid var(--line);
