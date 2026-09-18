@@ -17,6 +17,7 @@ const labels: Record<string, string> = {
   resourcesConnectorsSection: "Connectors",
   resourcesConnectorTools: "Tool services",
   collaborationEmptyHint: "collaborationEmptyHint",
+  createCollaborationTaskHint: "Have several agents split the work",
   createRoom: "Create room",
   conversationGroupEmpty: "No conversations yet",
   noChannels: "No collaboration tasks yet",
@@ -540,7 +541,7 @@ describe("WorkspaceTabPanels", () => {
     );
 
     // The tab pins one create button; the empty state must not add a second.
-    expect(screen.getAllByRole("button", { name: "Create room" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Create room/ })).toHaveLength(1);
     expect(screen.getByText("No collaboration tasks yet")).toBeInTheDocument();
     expect(screen.getByText("collaborationEmptyHint")).toBeInTheDocument();
   });

@@ -20,6 +20,7 @@ const labels: Record<string, string> = {
   computerOverview: "Computer overview",
   computersSection: "Computers",
   configSettingsMenu: "Configuration",
+  createCollaborationTaskHint: "Have several agents split the work",
   createRoom: "Create room",
   directMessagesSection: "Direct messages",
   expandSidebar: "Expand sidebar",
@@ -206,7 +207,7 @@ describe("WorkspaceSidebar", () => {
     });
 
     // The create action is the tab's own fixed button, not a header "+".
-    const createRoomButtons = screen.getAllByRole("button", { name: "Create room" });
+    const createRoomButtons = screen.getAllByRole("button", { name: /^Create room/ });
     expect(createRoomButtons).toHaveLength(1);
 
     fireEvent.click(createRoomButtons[0]);

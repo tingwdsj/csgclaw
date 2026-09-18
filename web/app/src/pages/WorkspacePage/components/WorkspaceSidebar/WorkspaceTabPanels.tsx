@@ -1132,8 +1132,15 @@ export function WorkspaceTabPanels({
           className={styles.pinnedPrimaryAction}
           onClick={() => onCreateRoom()}
         >
-          <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
-          <span className="truncate">{t("createRoom")}</span>
+          <span className={styles.pinnedActionIcon} aria-hidden="true">
+            <Plus size={16} strokeWidth={2.2} />
+          </span>
+          <span className={styles.pinnedActionText}>
+            <span className="truncate">{t("createRoom")}</span>
+            {/* One line saying what this makes, so the choice between a
+                conversation and a collaboration task needs no explaining. */}
+            <small className="truncate">{t("createCollaborationTaskHint")}</small>
+          </span>
         </button>
         {matchesSearch(normalizedContextQuery, t("normalTasksTab")) ? (
           <button
