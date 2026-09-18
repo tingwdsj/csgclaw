@@ -1,13 +1,12 @@
+import { FileCode2, ListTodo, Plus } from "lucide-react";
+import { ModelsIcon } from "@/components/ui/Icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DragEvent } from "react";
-import { BookOpen, FileCode2, ListTodo, Plus } from "lucide-react";
 import { PinnedCreateAction } from "@/components/business/PinnedCreateAction";
 import { WorkspaceAgentConversationsRow } from "@/pages/WorkspacePage/components/WorkspaceRows";
-import { GitLabConnectorDialog } from "@/components/business/ConnectorConfig";
 import { Button, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogRoot, DialogTitle } from "@/components/ui";
 import { errorMessage } from "@/api/client";
 import { RoomAvatar } from "@/components/business";
-import { ModelsIcon, SidebarMcpIcon } from "@/components/ui/Icons";
 import {
   groupDirectConversationsByAgent,
   isDirectConversation,
@@ -275,7 +274,6 @@ export function WorkspaceTabPanels({
   contextSectionId,
   agentAreaTab = "agents",
   conversationAreaTab = "dialogs",
-  connectors = null,
   workspaceTab,
   taskCount = 0,
   taskItems = [],
@@ -306,8 +304,6 @@ export function WorkspaceTabPanels({
   onSelectThread,
   onPreviewUser,
   onSelectHuman,
-  onSelectMCPServer = () => {},
-  onSelectKnowledgeBase = () => {},
   onSelectHubSkill,
   agentItems,
   modelProviders = null,
@@ -328,7 +324,6 @@ export function WorkspaceTabPanels({
     () => new Set(notificationAgentItems.map((item) => item.id).filter((id): id is string => Boolean(id))),
     [notificationAgentItems],
   );
-  const [gitLabDialogOpen, setGitLabDialogOpen] = useState(false);
   const [expandedAgentIDs, setExpandedAgentIDs] = useState<ReadonlySet<string>>(() => new Set());
   const [pendingDelete, setPendingDelete] = useState<IMConversation | null>(null);
   // One source of truth for the dialog's wording: a conversation and a
@@ -369,7 +364,6 @@ export function WorkspaceTabPanels({
     }
     setExpandedAgentIDs((current) => (current.has(activeDirectAgentID) ? current : new Set(current).add(activeDirectAgentID)));
   }, [activeDirectAgentID]);
-  const firstAgentForConnectors = workerAgentItems[0] ?? null;
   const threadCountsByConversation = useMemo(() => {
     const counts = new Map<string, number>();
     for (const group of threadGroups) {
@@ -400,14 +394,10 @@ export function WorkspaceTabPanels({
   const resourcesTemplates = hub?.templates ?? [];
   const resourcesSkills = hub?.skills ?? [];
   const resourcesMCPServers = hub?.mcpServers ?? [];
-  const resourcesKnowledgeBases = hub?.knowledgeBases?.items ?? [];
   const resourcesError = hub?.listError ?? "";
   const resourcesSkillsError = hub?.skillsError ?? "";
-  const resourcesMCPError = hub?.mcpStateError ?? "";
   const resourcesLoaded = hub?.loaded ?? false;
   const selectedHubResourceType = hub?.selectedHubResourceType ?? "template";
-  const selectedMCPServerName = hub?.selectedMCPServerName ?? "";
-  const selectedKnowledgeBaseID = hub?.selectedKnowledgeBaseID ?? "";
   const selectedHubSkillName = hub?.selectedHubSkillName ?? "";
   const selectedHubTemplateId = hub?.selectedHubTemplateId ?? "";
   const resourcesPaneActive = activePane.type === WorkspacePaneTypes.hub;
@@ -540,10 +530,6 @@ export function WorkspaceTabPanels({
   }
 
   function skillMatchesQuery(item: (typeof resourcesSkills)[number]) {
-    return matchesSearch(normalizedContextQuery, item.name, item.description);
-  }
-
-  function mcpServerMatchesQuery(item: (typeof resourcesMCPServers)[number]) {
     return matchesSearch(normalizedContextQuery, item.name, item.description);
   }
 
@@ -879,166 +865,6 @@ export function WorkspaceTabPanels({
     );
   }
 
-  /**
-   * Connectors are one user-facing concept (apps, tool services, knowledge)
-   * rather than three separate navigation entries, so MCP servers and knowledge
-   * bases render as labelled blocks inside a single group.
-   */
-  function renderConnectorSection(presentation: "group" | "flat" = "group") {
-    const flat = presentation === "flat";
-    return (
-      <WorkspaceGroup
-        id="connectors"
-        title={t("resourcesConnectorsSection")}
-        count={resourcesMCPServers.length + resourcesKnowledgeBases.length}
-        collapsed={flat ? false : Boolean(collapsedWorkspaceGroups.connectors)}
-        onToggle={() => onToggleWorkspaceGroup("connectors")}
-        onAdd={() => {
-          onSelectMCPServer(null);
-          hub?.openCreateMCPDialog?.();
-        }}
-        addLabel={t("resourcesMCPAdd")}
-        addIcon={<Plus size={15} strokeWidth={2.2} aria-hidden="true" />}
-        presentation={presentation}
-      >
-        <div className={styles.subGroupLabel}>{t("resourcesConnectorApps")}</div>
-        {renderAppConnectionRows()}
-        <div className={styles.subGroupLabel}>{t("resourcesConnectorTools")}</div>
-        {renderMCPRows(flat)}
-        <div className={styles.subGroupLabel}>{t("resourcesConnectorKnowledge")}</div>
-        {renderKnowledgeBaseRows(flat)}
-      </WorkspaceGroup>
-    );
-  }
-
-  /**
-   * GitHub and GitLab are configured here now instead of only from a
-   * conversation's add-menu, next to the other connectors. Lark is bound per
-   * agent rather than per workspace, so its row says so and links to the agent
-   * that owns the binding.
-   */
-  function renderAppConnectionRows() {
-    const github = connectors?.github;
-    const gitlab = connectors?.gitlab;
-    const rows: { key: string; label: string; status: string; onSelect: () => void }[] = [
-      {
-        key: "github",
-        label: t("connectorGitHub"),
-        status:
-          github?.account?.login ||
-          github?.account?.name ||
-          t(github?.connected ? "connectorConnected" : "connectorNotConnected"),
-        onSelect: () =>
-          void (github?.connected ? connectors?.onManageGitHub() : connectors?.onConnectGitHub()),
-      },
-      {
-        key: "gitlab",
-        label: t("connectorGitLab"),
-        status:
-          gitlab?.account?.login ||
-          t(gitlab?.connected ? "connectorConnected" : "connectorNotConnected"),
-        onSelect: () => setGitLabDialogOpen(true),
-      },
-      {
-        key: "feishu",
-        label: t("connectorFeishu"),
-        status: t("connectorFeishuPerAgent"),
-        onSelect: () => {
-          if (firstAgentForConnectors) {
-            onSelectAgent(firstAgentForConnectors);
-          }
-        },
-      },
-    ];
-    return rows.map((row) => (
-      <button key={row.key} type="button" className={classNames(rowStyles.row, styles.appConnectorRow)} onClick={row.onSelect}>
-        <span className={rowStyles.main}>
-          <span className={classNames(rowStyles.title, "truncate")}>{row.label}</span>
-          <span className={classNames(rowStyles.meta, "truncate")}>{row.status}</span>
-        </span>
-      </button>
-    ));
-  }
-
-  function renderMCPRows(flat: boolean) {
-    const visibleMCPServers = resourcesMCPServers.filter(mcpServerMatchesQuery);
-    if (visibleMCPServers.length) {
-      return visibleMCPServers.map((item) => (
-        <button
-          key={item.name}
-          className={classNames(
-            rowStyles.row,
-            styles.hubTemplateRow,
-            resourcesPaneActive &&
-              selectedMCPServerName === item.name &&
-              selectedHubResourceType === "mcp" &&
-              rowStyles.active,
-          )}
-          onClick={() => onSelectMCPServer(item)}
-        >
-          <span className={rowStyles.icon}>
-            <SidebarMcpIcon size={16} aria-hidden="true" />
-          </span>
-          <span className={rowStyles.main}>
-            <span className={classNames(rowStyles.title, "truncate")}>{item.name}</span>
-            <span className={classNames(rowStyles.meta, "truncate")}>{item.description || item.name}</span>
-          </span>
-        </button>
-      ));
-    }
-    if (resourcesMCPError) {
-      return <div className={styles.empty}>{resourcesMCPError}</div>;
-    }
-    if (resourcesMCPServers.length) {
-      return <div className={styles.empty}>{t("workspaceSearchNoResults")}</div>;
-    }
-    if (flat || (resourcesLoaded && resourcesMCPServers.length === 0)) {
-      return <div className={styles.empty}>{t("resourcesMCPEmpty")}</div>;
-    }
-    return null;
-  }
-
-  function renderKnowledgeBaseRows(flat: boolean) {
-    void flat;
-    const visibleKnowledgeBases = resourcesKnowledgeBases.filter((item) =>
-      matchesSearch(normalizedContextQuery, item.name, item.description || ""),
-    );
-    if (visibleKnowledgeBases.length) {
-      return visibleKnowledgeBases.map((item) => (
-        <button
-          key={item.id}
-          className={classNames(
-            rowStyles.row,
-            styles.hubTemplateRow,
-            resourcesPaneActive &&
-              selectedKnowledgeBaseID === item.id &&
-              selectedHubResourceType === "knowledge" &&
-              rowStyles.active,
-          )}
-          onClick={() => onSelectKnowledgeBase(item)}
-        >
-          <span className={rowStyles.icon}>
-            <BookOpen size={16} strokeWidth={2} aria-hidden="true" />
-          </span>
-          <span className={rowStyles.main}>
-            <span className={classNames(rowStyles.title, "truncate")}>{item.name}</span>
-            <span className={classNames(rowStyles.meta, "truncate")}>{item.description}</span>
-          </span>
-        </button>
-      ));
-    }
-    if (hub?.knowledgeBases?.loading) {
-      return <div className={styles.empty}>{t("resourcesKnowledgeBasesLoading")}</div>;
-    }
-    if (hub?.knowledgeBases?.loadError) {
-      return <div className={styles.empty}>{hub.knowledgeBases.loadError}</div>;
-    }
-    if (resourcesKnowledgeBases.length) {
-      return <div className={styles.empty}>{t("workspaceSearchNoResults")}</div>;
-    }
-    return <div className={styles.empty}>{t("resourcesKnowledgeBasesEmpty")}</div>;
-  }
-
   function renderHubSkillSection(presentation: "group" | "flat" = "group") {
     const flat = presentation === "flat";
     const visibleSkills = resourcesSkills.filter(skillMatchesQuery);
@@ -1371,11 +1197,6 @@ export function WorkspaceTabPanels({
           role="tabpanel"
           aria-label={contextSectionLabel(sectionId)}
         >
-          {/* MCP servers and knowledge bases are both connectors, so deep links
-              to either one land on the same combined group. */}
-          {sectionId === HubSectionIds.knowledgeBases || sectionId === HubSectionIds.mcpServers
-            ? renderConnectorSection("flat")
-            : null}
           {sectionId === HubSectionIds.skills ? renderHubSkillSection("flat") : null}
           {sectionId === HubSectionIds.models ? renderModelProviderSection("flat") : null}
         </div>
@@ -1500,7 +1321,6 @@ export function WorkspaceTabPanels({
       ) : workspaceTab === WorkspaceTabs.hub ? (
         <div className={styles.panel} role="tabpanel" aria-label={t("resourcesTab")}>
           {resourcesError ? <div className={styles.resourcesError}>{resourcesError}</div> : null}
-          {renderConnectorSection()}
           {renderHubSkillSection()}
           {renderHubTemplateSection()}
         </div>
@@ -1570,17 +1390,6 @@ export function WorkspaceTabPanels({
           </DialogFooter>
         </DialogContent>
       </DialogRoot>
-      {connectors ? (
-        <GitLabConnectorDialog
-          error={connectors.error}
-          onOpenChange={setGitLabDialogOpen}
-          onSave={connectors.onSaveGitLab}
-          open={gitLabDialogOpen}
-          saving={connectors.busy && connectors.busyAction === "save"}
-          status={connectors.gitlab}
-          t={t}
-        />
-      ) : null}
       {agentsError ? <div className="form-error agent-error">{agentsError}</div> : null}
     </>
   );

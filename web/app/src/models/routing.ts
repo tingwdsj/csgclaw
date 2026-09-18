@@ -284,6 +284,12 @@ export function workspaceHasContextSidebar(pane: WorkspacePane | null | undefine
   // Everywhere else the list stays visible while a detail is open — otherwise
   // opening the task board (or a resource) collapses the very list the user
   // just picked from.
+  // The resources area is the same shape as tasks: its three views (templates,
+  // skills, connectors) are tabs across the top, so a list column beside them
+  // would only repeat what the tabs already say.
+  if (pane?.type === WorkspacePaneTypes.hub) {
+    return false;
+  }
   return pane?.type !== WorkspacePaneTypes.settings && pane?.type !== WorkspacePaneTypes.task;
 }
 

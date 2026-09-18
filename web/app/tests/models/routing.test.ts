@@ -102,17 +102,19 @@ describe("task routing", () => {
     );
   });
 
-  it("keeps the list visible while a detail is open, except in Settings and Tasks", () => {
+  it("keeps the list visible while a detail is open, except where tabs replaced it", () => {
     expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.conversation, id: "" })).toBe(true);
     // Opening the task board must not collapse the list it was opened from.
     // Note this is the board pane, not the tasks pane below — they differ.
     expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.taskBoard, id: "" })).toBe(true);
-    expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.hub, id: "hub" })).toBe(true);
     // Settings has no list of its own, so it takes the full width.
     expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.settings, id: "" })).toBe(false);
     // The tasks page is the same: its column held a single row pointing back at
     // the page itself, so the board takes the width instead.
     expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.task, id: "" })).toBe(false);
+    // The resources area moved its three views (templates / skills / connectors)
+    // into a row of tabs, so a list column beside them only repeated the tabs.
+    expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.hub, id: "hub" })).toBe(false);
   });
 
   it("hides floating chat while a conversation is open", () => {

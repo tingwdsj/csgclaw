@@ -125,6 +125,50 @@
   padding: 28px 24px 14px;
 }
 
+/* The area's three views are peers, so they get a segmented control rather than
+   a row of underlined tabs — the second-level tabs inside each view (all /
+   remote / local / builtin) already look like that, and the two levels must not
+   read as the same thing.
+
+   Coloured from theme tokens instead of the fixed grays the other segmented
+   control uses: those leave the selected pill white-on-dark. */
+.hub-resource-tabs {
+  display: flex;
+  align-self: flex-start;
+  gap: 2px;
+  /* Left edge lines up with the content below, which is padded 24px. */
+  margin: 16px 0 0 24px;
+  padding: 3px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.hub-resource-tab {
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.hub-resource-tab:hover,
+.hub-resource-tab:focus-visible {
+  color: var(--text);
+  outline: none;
+}
+
+.hub-resource-tab[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 8%);
+}
+
 .hub-resource-section {
   min-height: 0;
   display: grid;
@@ -3009,4 +3053,103 @@
   margin-top: 14px;
   padding-top: 0;
   border-top: 0;
+}
+
+/* Second level: which kind of connector. Deliberately smaller and flatter than
+   the area tabs above, so the two levels do not read as the same control. */
+.hub-connector-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.hub-connector-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.hub-connector-tab:hover,
+.hub-connector-tab:focus-visible {
+  color: var(--text);
+  outline: none;
+}
+
+.hub-connector-tab[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 8%);
+}
+
+.hub-connector-tab-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* App connections: a short fixed list above the tool services. Rows, not a
+   table — three items do not need columns, and the status is the only second
+   piece of information each one carries. */
+.hub-connector-apps {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hub-connector-apps-head {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hub-connector-apps-rows {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hub-connector-app-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.hub-connector-app-row:hover,
+.hub-connector-app-row:focus-visible {
+  border-color: var(--primary-strong);
+  outline: none;
+}
+
+.hub-connector-app-name {
+  font-size: 13px;
+}
+
+.hub-connector-app-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
 }

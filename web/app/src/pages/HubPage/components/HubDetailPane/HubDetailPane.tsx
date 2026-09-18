@@ -22,6 +22,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { SidebarMcpIcon, SidebarPuzzlePiece02Icon } from "@/components/ui/Icons";
+import { GitLabConnectorDialog } from "@/components/business/ConnectorConfig";
+import type { AgentLike } from "@/models/agents";
+import type { ConnectorStatus, GitLabConnectorConfigDraft } from "@/models/connectors";
 import { KnowledgeBaseDiscoveryDialog } from "@/pages/WorkspacePage/components/WorkspaceSidebar/KnowledgeBaseDiscoveryDialog";
 import { formatRuntimeKindLabel, isBuiltinOpenClawWorkerTemplate } from "@/models/agents";
 import {
@@ -982,7 +985,33 @@ export type HubDetailPaneProps = {
   hub?: HubDetailPaneHub;
   locale?: LocaleCode;
   onCreateFromTemplate?: (item: HubTemplate) => void | Promise<void>;
+  /**
+   * Switches the area's top-level view. Kept separate from the per-resource
+   * selectors because selecting nothing is a meaningful action there (it clears
+   * a list row's selection) and must not be reused to mean "show the list".
+   */
+  onSelectResourceType?: (type: "template" | "skill" | "mcp" | "knowledge") => void;
+  /**
+   * The app connections that sit under Connectors → Apps. They used to live in
+   * the sidebar's connector group; with that column gone this is their only
+   * entry point, so leaving it out would strand them.
+   */
+  appConnectors?: HubConnectorApps | null;
   t?: TranslateFn;
+};
+
+export type HubConnectorApps = {
+  /** Lark binds per agent, so its row links to one instead of configuring here. */
+  firstAgent: AgentLike | null;
+  github: ConnectorStatus;
+  gitlab: ConnectorStatus;
+  /** Mirrors the sidebar's spinner condition for the dialog's save button. */
+  gitlabSaving: boolean;
+  gitlabError: string;
+  onConnectGitHub: () => void | Promise<void>;
+  onManageGitHub: () => void | Promise<void>;
+  onSaveGitLab: (draft: GitLabConnectorConfigDraft) => void | Promise<void>;
+  onSelectAgent: (agent: AgentLike) => void;
 };
 
 export function HubDetailPane({
@@ -990,6 +1019,8 @@ export function HubDetailPane({
   locale = "en",
   hub,
   onCreateFromTemplate = () => {},
+  onSelectResourceType = () => {},
+  appConnectors = null,
 }: HubDetailPaneProps) {
   const {
     templates,
@@ -1098,6 +1129,15 @@ export function HubDetailPane({
     }
     return "template";
   }, [mcpServers.length, selectedResourceType, skills.length, templates.length]);
+  const resourceArea =
+    activeResourceType === "skill"
+      ? "skill"
+      : activeResourceType === "mcp" || activeResourceType === "knowledge"
+        ? "connector"
+        : "template";
+  // Connectors remembers which half you were last in, so switching away and
+  // back does not silently move you from knowledge bases to apps.
+  const connectorArea = activeResourceType === "knowledge" ? "knowledge" : "mcp";
   const [deleteSkillDialogOpen, setDeleteSkillDialogOpen] = useState(false);
   const [publishSuccessDialogOpen, setPublishSuccessDialogOpen] = useState(false);
   const [publishPartialMessage, setPublishPartialMessage] = useState("");
@@ -1127,6 +1167,7 @@ export function HubDetailPane({
   const [mcpDetailDialogOpen, setMCPDetailDialogOpen] = useState(false);
   const [mcpFilter, setMCPFilter] = useState<SkillFilterTabID>("all");
   const [mcpSearch, setMCPSearch] = useState("");
+  const [gitLabDialogOpen, setGitLabDialogOpen] = useState(false);
   const [knowledgeBaseDetailDialogOpen, setKnowledgeBaseDetailDialogOpen] = useState(false);
   const [knowledgeBaseFilter, setKnowledgeBaseFilter] = useState<KnowledgeFilterTabID>("all");
   const [knowledgeBaseSearch, setKnowledgeBaseSearch] = useState("");
@@ -1480,8 +1521,80 @@ export function HubDetailPane({
     setKnowledgeBaseDetailDialogOpen(true);
   }
 
+  /**
+   * Connectors hold two kinds of thing that behave nothing alike — an app you
+   * sign in to, and a knowledge base you query — so they are split here rather
+   * than flattened into one list. Counts ride on the tabs because they are the
+   * only place the totals are still visible once the list is filtered.
+   */
+  function renderConnectorTabs() {
+    const tabs = [
+      { id: "mcp" as const, label: t("resourcesConnectorAppsTab"), count: mcpServers.length },
+      {
+        id: "knowledge" as const,
+        label: t("resourcesKnowledgeBasesLabel"),
+        count: knowledgeBases?.items.length ?? 0,
+      },
+    ];
+    return (
+      <div
+        className={moduleClassNames("hub-connector-tabs")}
+        role="tablist"
+        aria-label={t("resourcesConnectorsSection")}
+      >
+        {tabs.map((tab) => {
+          const active = tab.id === "knowledge" ? activeResourceType === "knowledge" : activeResourceType !== "knowledge";
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={moduleClassNames("hub-connector-tab")}
+              onClick={() => onSelectResourceType(tab.id)}
+            >
+              {tab.label}
+              <span className={moduleClassNames("hub-connector-tab-count")}>{tab.count}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <section className={moduleClassNames("entity-pane hub-detail-pane")}>
+      {/* The area's three views are peers, so they are chosen here rather than
+          from a list column beside them. Connectors is one view even though it
+          holds two resource types — that split lives inside it. */}
+      <div className={moduleClassNames("hub-resource-tabs")} role="tablist" aria-label={t("resourcesAreaTabsLabel")}>
+        {([
+          { area: "template", label: t("resourcesTemplatesSection") },
+          { area: "skill", label: t("resourcesSkillsLabel") },
+          { area: "connector", label: t("resourcesConnectorsSection") },
+        ] as const).map((tab) => (
+          <button
+            key={tab.area}
+            type="button"
+            role="tab"
+            aria-selected={resourceArea === tab.area}
+            className={moduleClassNames("hub-resource-tab")}
+            onClick={() => {
+              if (tab.area === "template") {
+                onSelectResourceType("template");
+                return;
+              }
+              if (tab.area === "skill") {
+                onSelectResourceType("skill");
+                return;
+              }
+              onSelectResourceType(connectorArea);
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
       {!loaded && !error ? (
         <div className={moduleClassNames("hub-loading-state")} role="status" aria-live="polite">
           <LoaderCircle className={moduleClassNames("hub-loading-spinner")} size={24} aria-hidden="true" />
@@ -1511,9 +1624,7 @@ export function HubDetailPane({
             <div className={moduleClassNames("hub-skill-list-page")}>
               <header className={moduleClassNames("hub-skill-list-header")}>
                 <div className={moduleClassNames("hub-skill-list-heading")}>
-                  <ResourceListTitle count={knowledgeBases?.items.length ?? 0}>
-                    {t("resourcesKnowledgeBasesLabel")}
-                  </ResourceListTitle>
+                  {renderConnectorTabs()}
                   <p>{t("resourcesKnowledgeBasesDescription")}</p>
                 </div>
                 <Button variant="primary" size="md" onClick={openKnowledgeBaseDiscovery}>
@@ -2362,7 +2473,7 @@ export function HubDetailPane({
             <div className={moduleClassNames("hub-skill-list-page")}>
               <header className={moduleClassNames("hub-skill-list-header")}>
                 <div className={moduleClassNames("hub-skill-list-heading")}>
-                  <ResourceListTitle count={mcpServers.length}>{t("resourcesMCPLabel")}</ResourceListTitle>
+                  {renderConnectorTabs()}
                   <p>{t("resourcesMCPListSubtitle")}</p>
                 </div>
                 <Button
@@ -2377,6 +2488,56 @@ export function HubDetailPane({
                   {t("resourcesMCPAdd")}
                 </Button>
               </header>
+
+              {/* The apps are a short fixed list that is not searched or
+                  filtered, so they sit above the tool services rather than
+                  inside their list. */}
+              {appConnectors ? (
+                <section className={moduleClassNames("hub-connector-apps")}>
+                  <div className={moduleClassNames("hub-connector-apps-head")}>{t("resourcesConnectorApps")}</div>
+                  <div className={moduleClassNames("hub-connector-apps-rows")}>
+                    <button
+                      type="button"
+                      className={moduleClassNames("hub-connector-app-row")}
+                      onClick={() =>
+                        void (appConnectors.github.connected
+                          ? appConnectors.onManageGitHub()
+                          : appConnectors.onConnectGitHub())
+                      }
+                    >
+                      <span className={moduleClassNames("hub-connector-app-name")}>{t("connectorGitHub")}</span>
+                      <span className={moduleClassNames("hub-connector-app-status")}>
+                        {appConnectors.github.account?.login ||
+                          appConnectors.github.account?.name ||
+                          t(appConnectors.github.connected ? "connectorConnected" : "connectorNotConnected")}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className={moduleClassNames("hub-connector-app-row")}
+                      onClick={() => setGitLabDialogOpen(true)}
+                    >
+                      <span className={moduleClassNames("hub-connector-app-name")}>{t("connectorGitLab")}</span>
+                      <span className={moduleClassNames("hub-connector-app-status")}>
+                        {appConnectors.gitlab.account?.login ||
+                          t(appConnectors.gitlab.connected ? "connectorConnected" : "connectorNotConnected")}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className={moduleClassNames("hub-connector-app-row")}
+                      onClick={() => {
+                        if (appConnectors.firstAgent) {
+                          appConnectors.onSelectAgent(appConnectors.firstAgent);
+                        }
+                      }}
+                    >
+                      <span className={moduleClassNames("hub-connector-app-name")}>{t("connectorFeishu")}</span>
+                      <span className={moduleClassNames("hub-connector-app-status")}>{t("connectorFeishuPerAgent")}</span>
+                    </button>
+                  </div>
+                </section>
+              ) : null}
 
               <ResourceSearchField
                 value={mcpSearch}
@@ -3554,6 +3715,17 @@ export function HubDetailPane({
           </DialogFooter>
         </DialogContent>
       </DialogRoot>
+      {appConnectors ? (
+        <GitLabConnectorDialog
+          error={appConnectors.gitlabError}
+          open={gitLabDialogOpen}
+          saving={appConnectors.gitlabSaving}
+          status={appConnectors.gitlab}
+          t={t}
+          onOpenChange={setGitLabDialogOpen}
+          onSave={appConnectors.onSaveGitLab}
+        />
+      ) : null}
     </section>
   );
 }

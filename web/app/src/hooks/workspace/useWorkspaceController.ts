@@ -798,6 +798,32 @@ export function useWorkspaceController() {
     [navigatePane, rooms, setSelectedHubResourceType, setSelectedKnowledgeBaseID],
   );
 
+  /**
+   * Switches the resources area to one of its three top-level views without
+   * picking anything inside it. The per-resource selectors below no-op when
+   * handed nothing — that is what "clear the selection" means for a list row —
+   * so the area tabs need their own entry point rather than passing null.
+   */
+  const selectResourceArea = useCallback(
+    (type: "template" | "skill" | "mcp" | "knowledge") => {
+      if (type === "template") {
+        selectHubTemplate(null);
+        return;
+      }
+      if (type === "skill") {
+        selectHubSkill(null);
+        return;
+      }
+      if (type === "mcp") {
+        selectMCPServer(null);
+        return;
+      }
+      selectKnowledgeBase(null);
+    },
+    [selectHubTemplate, selectHubSkill, selectMCPServer, selectKnowledgeBase],
+  );
+
+
   const openCreateAgentModal = agent.openCreateAgentModal;
   const requireOpenCSGAuthentication = openCSGAuthGuard.requireAuthentication;
   const openCreateAgentFromTemplate = useCallback(
@@ -1120,6 +1146,19 @@ export function useWorkspaceController() {
       locale,
       hub: hubViewHub,
       onCreateFromTemplate: openCreateAgentFromTemplate,
+      onSelectResourceType: selectResourceArea,
+      appConnectors: {
+        // Lark binds per agent, so its row needs somewhere to send the user.
+        firstAgent: agent.workerAgentItems[0] ?? agent.agentItems[0] ?? null,
+        github: connectors.github,
+        gitlab: connectors.gitlab,
+        gitlabError: connectors.error,
+        gitlabSaving: connectors.busy && connectors.busyAction === "save",
+        onConnectGitHub: connectors.connectGitHub,
+        onManageGitHub: connectors.manageGitHub,
+        onSaveGitLab: connectors.saveGitLabConfig,
+        onSelectAgent: selectAgent,
+      },
     },
     agentViewProps: {
       ...agent.agentViewProps,

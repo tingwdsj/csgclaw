@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { emptyAuthStatus } from "@/models/auth";
 import { defaultAuthEnvironmentDraft } from "@/models/authEnvironment";
 import { WorkspacePaneTypes, WorkspaceTabs } from "@/models/routing";
@@ -252,38 +252,6 @@ describe("WorkspaceSidebar", () => {
     expect(document.querySelector('[data-workspace-section="tasks"]')).toBeInTheDocument();
   });
 
-  it("keeps MCP servers inside the connectors group rather than the rail", () => {
-    const onSelectMCPServer = vi.fn();
-
-    renderSidebar({
-      activePane: { type: WorkspacePaneTypes.conversation, id: "" },
-      hub: {
-        loaded: true,
-        listError: "",
-        mcpServers: [],
-        selectedHubResourceType: "skill",
-        selectedHubSkillName: "shell",
-        selectedHubTemplateId: "",
-        skills: [{ name: "shell", description: "Shell helpers" }],
-        skillsError: "",
-        templates: [],
-        uploadBusy: false,
-        uploadError: "",
-      } as unknown as WorkspaceSidebarProps["hub"],
-      onSelectMCPServer,
-      workspaceTab: WorkspaceTabs.hub,
-    });
-
-    // MCP is no longer a standalone navigation entry...
-    expect(screen.queryByRole("button", { name: "MCP" })).not.toBeInTheDocument();
-
-    // ...it lives under connectors, which keeps its create action reachable.
-    const connectorSection = document.querySelector('[data-workspace-section="connectors"]');
-    expect(connectorSection).toBeInTheDocument();
-    fireEvent.click(within(connectorSection as HTMLElement).getByRole("button", { name: "Add MCP" }));
-
-    expect(onSelectMCPServer).toHaveBeenCalledWith(null);
-  });
 
   it("uses primary resource navigation to show the selected resource list", () => {
     const onToggleWorkspaceGroup = vi.fn();
