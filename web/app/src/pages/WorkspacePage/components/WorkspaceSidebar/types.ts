@@ -14,6 +14,7 @@ import type { AuthEnvironmentDraft } from "@/models/authEnvironment";
 import type { HubTemplate } from "@/models/hubWorkspace";
 import type { MCPServer } from "@/models/mcp";
 import type { RemoteKnowledgeBase } from "@/models/knowledgeBases";
+import type { ConnectorStatus, GitLabConnectorConfigDraft } from "@/models/connectors";
 import type { ModelProvider, ModelProviderCatalog } from "@/models/modelProviders";
 import type { SkillSummary } from "@/models/skillhub";
 import type { CollapsedWorkspaceGroups, WorkspacePane, WorkspaceTab } from "@/models/routing";
@@ -48,6 +49,22 @@ export type WorkspaceContextSectionId = ValueOf<typeof WorkspaceContextSectionId
 /** The two tabs inside the conversations area of the rail. */
 export type ConversationAreaTab = "dialogs" | "collaboration";
 
+/** App connections (GitHub / GitLab) surfaced in the resources area. */
+export type WorkspaceConnectorSettings = {
+  busy: boolean;
+  busyAction: string;
+  busyProvider: string;
+  error: string;
+  github: ConnectorStatus;
+  gitlab: ConnectorStatus;
+  onConnectGitHub: () => void | Promise<void>;
+  onDisconnectGitHub: () => void | Promise<void>;
+  onDisconnectGitLab: () => void | Promise<void>;
+  onManageGitHub: () => void | Promise<void>;
+  onSaveGitLab: (draft: GitLabConnectorConfigDraft) => void | Promise<void>;
+  pending: boolean;
+};
+
 export type WorkspaceSidebarProps = {
   activePane: WorkspacePane;
   activeThreadRootID: string;
@@ -56,6 +73,7 @@ export type WorkspaceSidebarProps = {
   appVersion: string;
   channels: IMConversation[];
   collapsedWorkspaceGroups: CollapsedWorkspaceGroups;
+  connectors?: WorkspaceConnectorSettings | null;
   currentUserID: string;
   currentWorkspaceLabel: string;
   authBusy: boolean;

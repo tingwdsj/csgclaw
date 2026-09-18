@@ -221,3 +221,10 @@ button.hubSkillRow {
   margin-bottom: 4px;
   border-bottom: 1px solid var(--gray-100, #f2f4f7);
 }
+
+/* App connection rows sit inside the connectors group; they carry a status
+   line, so they get a little more vertical room than the icon rows. */
+.appConnectorRow {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DragEvent } from "react";
 import { BookOpen, FileCode2, ListTodo, Plus } from "lucide-react";
+import { GitLabConnectorDialog } from "@/components/business/ConnectorConfig";
 import { RoomAvatar } from "@/components/business";
 import { ModelsIcon, SidebarMcpIcon } from "@/components/ui/Icons";
 import { isDirectConversation, resolveConversationUser } from "@/models/conversations";
@@ -117,6 +118,7 @@ type WorkspaceTabPanelsProps = Pick<
   contextQuery?: string;
   contextSectionId?: WorkspaceContextSectionId;
   conversationAreaTab?: ConversationAreaTab;
+  connectors?: WorkspaceSidebarProps["connectors"];
   onSkillUploadOpenChange?: (open: boolean) => void;
   skillUploadOpen?: boolean;
 };
@@ -259,6 +261,7 @@ export function WorkspaceTabPanels({
   contextQuery = "",
   contextSectionId,
   conversationAreaTab = "dialogs",
+  connectors = null,
   workspaceTab,
   taskCount = 0,
   scheduledTaskCount = 0,
@@ -310,6 +313,8 @@ export function WorkspaceTabPanels({
     () => new Set(notificationAgentItems.map((item) => item.id).filter((id): id is string => Boolean(id))),
     [notificationAgentItems],
   );
+  const [gitLabDialogOpen, setGitLabDialogOpen] = useState(false);
+  const firstAgentForConnectors = workerAgentItems[0] ?? null;
   const threadCountsByConversation = useMemo(() => {
     const counts = new Map<string, number>();
     for (const group of threadGroups) {
@@ -841,12 +846,63 @@ export function WorkspaceTabPanels({
         addIcon={<Plus size={15} strokeWidth={2.2} aria-hidden="true" />}
         presentation={presentation}
       >
+        <div className={styles.subGroupLabel}>{t("resourcesConnectorApps")}</div>
+        {renderAppConnectionRows()}
         <div className={styles.subGroupLabel}>{t("resourcesConnectorTools")}</div>
         {renderMCPRows(flat)}
         <div className={styles.subGroupLabel}>{t("resourcesConnectorKnowledge")}</div>
         {renderKnowledgeBaseRows(flat)}
       </WorkspaceGroup>
     );
+  }
+
+  /**
+   * GitHub and GitLab are configured here now instead of only from a
+   * conversation's add-menu, next to the other connectors. Lark is bound per
+   * agent rather than per workspace, so its row says so and links to the agent
+   * that owns the binding.
+   */
+  function renderAppConnectionRows() {
+    const github = connectors?.github;
+    const gitlab = connectors?.gitlab;
+    const rows: { key: string; label: string; status: string; onSelect: () => void }[] = [
+      {
+        key: "github",
+        label: t("connectorGitHub"),
+        status:
+          github?.account?.login ||
+          github?.account?.name ||
+          t(github?.connected ? "connectorConnected" : "connectorNotConnected"),
+        onSelect: () =>
+          void (github?.connected ? connectors?.onManageGitHub() : connectors?.onConnectGitHub()),
+      },
+      {
+        key: "gitlab",
+        label: t("connectorGitLab"),
+        status:
+          gitlab?.account?.login ||
+          t(gitlab?.connected ? "connectorConnected" : "connectorNotConnected"),
+        onSelect: () => setGitLabDialogOpen(true),
+      },
+      {
+        key: "feishu",
+        label: t("connectorFeishu"),
+        status: t("connectorFeishuPerAgent"),
+        onSelect: () => {
+          if (firstAgentForConnectors) {
+            onSelectAgent(firstAgentForConnectors);
+          }
+        },
+      },
+    ];
+    return rows.map((row) => (
+      <button key={row.key} type="button" className={classNames(rowStyles.row, styles.appConnectorRow)} onClick={row.onSelect}>
+        <span className={rowStyles.main}>
+          <span className={classNames(rowStyles.title, "truncate")}>{row.label}</span>
+          <span className={classNames(rowStyles.meta, "truncate")}>{row.status}</span>
+        </span>
+      </button>
+    ));
   }
 
   function renderMCPRows(flat: boolean) {
@@ -1263,6 +1319,17 @@ export function WorkspaceTabPanels({
           {sectionOrders.agents.map((sectionId) => renderAgentSection(sectionId))}
         </div>
       )}
+      {connectors ? (
+        <GitLabConnectorDialog
+          error={connectors.error}
+          onOpenChange={setGitLabDialogOpen}
+          onSave={connectors.onSaveGitLab}
+          open={gitLabDialogOpen}
+          saving={connectors.busy && connectors.busyAction === "save"}
+          status={connectors.gitlab}
+          t={t}
+        />
+      ) : null}
       {agentsError ? <div className="form-error agent-error">{agentsError}</div> : null}
     </>
   );

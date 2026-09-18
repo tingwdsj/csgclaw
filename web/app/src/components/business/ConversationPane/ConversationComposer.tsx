@@ -5,20 +5,13 @@ import { CLIProxyAuthControl } from "@/components/business/ProfileControls";
 import type { DocumentPreviewRequest } from "@/components/business/DocumentPreviewPanel";
 import {
   Button,
-  DialogBody,
-  DialogCloseButton,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogRoot,
-  DialogTitle,
   PopoverClose,
   PopoverContent,
   PopoverRoot,
   PopoverTrigger,
-  TextInput,
   Tooltip,
 } from "@/components/ui";
+import { GitLabConnectorDialog } from "@/components/business/ConnectorConfig";
 import { ConnectorGitLabIcon, IconImage } from "@/components/ui/Icons";
 import type { CLIProxyAuthStatusMap } from "@/hooks/workspace/useCLIProxyAuthStatuses";
 import type { AgentProfileLike } from "@/models/agents";
@@ -34,7 +27,6 @@ import {
 import {
   emptyGitHubConnectorStatus,
   emptyGitLabConnectorStatus,
-  gitLabConnectorDraftFromStatus,
 } from "@/models/connectors";
 import type { ConnectorConfigDraft, ConnectorStatus, GitLabConnectorConfigDraft } from "@/models/connectors";
 import type { TranslateFn } from "@/models/conversations";
@@ -587,8 +579,6 @@ function ComposerAddMenu({
 }: ComposerAddMenuProps) {
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [gitlabFormOpen, setGitLabFormOpen] = useState(false);
-  const [gitlabDraft, setGitLabDraft] = useState(() => gitLabConnectorDraftFromStatus(gitlabStatus));
-  const [gitlabFeedback, setGitLabFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const accountLabel = status.account?.login || status.account?.name || "";
   const connectorStateLabel =
     status.connected && accountLabel
@@ -613,23 +603,10 @@ function ComposerAddMenu({
   }
 
   function handleOpenGitLabForm() {
-    setGitLabDraft(gitLabConnectorDraftFromStatus(gitlabStatus));
-    setGitLabFeedback(null);
     setPopoverOpen(false);
     setGitLabFormOpen(true);
   }
 
-  async function handleSaveGitLab() {
-    if (!gitlabDraft.base_url.trim() || (!gitlabStatus.access_token_set && !gitlabDraft.access_token.trim())) return;
-    setGitLabFeedback(null);
-    try {
-      await onSaveGitLab?.(gitlabDraft);
-      setGitLabFeedback({ tone: "success", message: t("connectorGitLabSaveSuccess") });
-      setGitLabDraft((current) => ({ ...current, access_token: "" }));
-    } catch (_) {
-      setGitLabFeedback({ tone: "error", message: error || t("connectorGitLabSaveFailed") });
-    }
-  }
 
   return (
     <>
@@ -782,77 +759,17 @@ function ComposerAddMenu({
           </section>
         </PopoverContent>
       </PopoverRoot>
-      <DialogRoot open={gitlabFormOpen} onOpenChange={setGitLabFormOpen}>
-        <DialogContent className="connector-config-dialog">
-          <DialogHeader className="connector-config-dialog-header">
-            <div className="connector-config-dialog-heading">
-              <DialogTitle>{t("connectorGitLab")}</DialogTitle>
-            </div>
-            <DialogCloseButton label={t("close")} size="sm" variant="tertiaryGray" />
-          </DialogHeader>
-          <DialogBody className="connector-config-dialog-body">
-            <label className="connector-config-field">
-              <span>{t("connectorGitLabBaseURL")}</span>
-              <TextInput
-                aria-label={t("connectorGitLabBaseURL")}
-                autoComplete="url"
-                placeholder="https://gitlab.example.com"
-                value={gitlabDraft.base_url}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  setGitLabFeedback(null);
-                  setGitLabDraft((current) => ({ ...current, base_url: value }));
-                }}
-              />
-            </label>
-            <label className="connector-config-field">
-              <span>{t("connectorGitLabToken")}</span>
-              <TextInput
-                aria-label={t("connectorGitLabToken")}
-                autoComplete="off"
-                placeholder={gitlabStatus.access_token_set ? t("connectorGitLabTokenKeep") : "glpat-…"}
-                type="password"
-                value={gitlabDraft.access_token}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  setGitLabFeedback(null);
-                  setGitLabDraft((current) => ({ ...current, access_token: value }));
-                }}
-              />
-            </label>
-            {gitlabFeedback ? (
-              <div
-                className={`connector-config-feedback${gitlabFeedback.tone === "success" ? " success" : ""}`}
-                role={gitlabFeedback.tone === "success" ? "status" : "alert"}
-              >
-                {gitlabFeedback.message}
-              </div>
-            ) : null}
-          </DialogBody>
-          <DialogFooter className="connector-config-dialog-actions">
-            <Button
-              size="sm"
-              variant="tertiaryGray"
-              onClick={() => {
-                setGitLabFeedback(null);
-                setGitLabFormOpen(false);
-              }}
-            >
-              {t("cancel")}
-            </Button>
-            <Button
-              loading={gitlabBusy && busyAction === "save"}
-              size="sm"
-              disabled={
-                !gitlabDraft.base_url.trim() || (!gitlabStatus.access_token_set && !gitlabDraft.access_token.trim())
-              }
-              onClick={() => void handleSaveGitLab()}
-            >
-              {t("connectorSave")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </DialogRoot>
+      <GitLabConnectorDialog
+        error={error}
+        onOpenChange={setGitLabFormOpen}
+        onSave={async (draft) => {
+          await onSaveGitLab?.(draft);
+        }}
+        open={gitlabFormOpen}
+        saving={gitlabBusy && busyAction === "save"}
+        status={gitlabStatus}
+        t={t}
+      />
     </>
   );
 }
