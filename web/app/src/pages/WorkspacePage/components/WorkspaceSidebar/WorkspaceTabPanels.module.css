@@ -16,6 +16,26 @@
   min-height: 0;
 }
 
+/* The conversations area is a stack of two things that used to sit at different
+   insets: the pinned create/board entries were padded 12px in from the column
+   while the rows under them bled to the panel border (1px), so the cards looked
+   misaligned with the list they introduce. One gutter for both now; the pinned
+   block keeps its vertical padding and drops its horizontal one, since this
+   container supplies it. */
+.conversationPanel {
+  padding: 0 12px 6px;
+}
+
+.conversationPanel .pinnedActions {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.conversationPanel .panelEmpty {
+  margin-left: 0;
+  margin-right: 0;
+}
+
 .empty {
   margin: 0 0 0 26px;
   padding: 3px 0 5px;
@@ -240,7 +260,9 @@ button.hubSkillRow {
 
 .pinnedActions {
   padding: 8px 12px 4px;
-  border-bottom: 1px solid var(--gray-100, #f2f4f7);
+  /* A wash of the text colour, not --gray-100: that token is a fixed light grey,
+     so on the dark sidebar this divider was a bright line across the column. */
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
   display: grid;
   gap: 6px;
 }

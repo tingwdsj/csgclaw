@@ -87,6 +87,26 @@
   min-width: 0;
 }
 
+/* The wordmark doubles as the way back to the conversations home, so it is a
+   real button carrying none of the button chrome — the header keeps its shape. */
+.logoHome {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.logoHome:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(77 106 214 / 16%);
+}
+
 .logoImage {
   width: 106px;
   height: 32px;
@@ -730,7 +750,11 @@
   height: 32px;
   padding: 2px;
   border-radius: 8px;
-  background: var(--gray-100, #f2f4f7);
+  /* Same track/pill pair as the resource area's tabs: the track is a wash of the
+     text colour and the selected pill drops back to the page surface. Fixed
+     values here made the whole control — and especially the selected tab — a
+     light block on the dark sidebar. */
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   display: flex;
   align-items: stretch;
   gap: 2px;
@@ -743,7 +767,7 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #475467;
+  color: var(--muted);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -756,12 +780,12 @@
 
 .contextTab:hover,
 .contextTab:focus-visible {
-  color: #101828;
+  color: var(--text);
   outline: none;
 }
 
 .contextTabActive {
-  background: #fff;
-  color: #101828;
+  background: var(--surface);
+  color: var(--text);
   box-shadow: 0 1px 2px rgb(16 24 40 / 6%);
 }

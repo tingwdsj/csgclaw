@@ -1,0 +1,141 @@
+/* The conversations area with nothing open yet. It fills the panel and centres
+   its content, so the same block works at any window size. */
+/* The panel's grid rows are laid out for a conversation (header / messages /
+   composer), so its first row is content-sized and a grid item placed in it
+   collapses to the hero's own height — which put the block at the top of a very
+   tall empty panel. The panel is `position: relative`, so the hero takes the box
+   directly. It is the panel's only child on this route. */
+.home {
+  position: absolute;
+  inset: 0;
+  padding: 40px 24px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 20px;
+  overflow: auto;
+}
+
+.intro {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.avatar {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 6px;
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.avatar :global(.agent-avatar-image) {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.name {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.greeting {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+/* Same measure as the composer below it, so the hint reads as one sentence
+   rather than breaking mid-phrase. */
+.hint {
+  max-width: 640px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Same shell as the conversation composer, shrunk to one box: the control the
+   user meets here is the one they will keep using afterwards. */
+.composer {
+  width: 100%;
+  max-width: 640px;
+  padding: 12px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  display: grid;
+  gap: 8px;
+}
+
+.composer:focus-within {
+  border-color: var(--primary);
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  resize: none;
+}
+
+.input:focus,
+.input:focus-visible {
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tip {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.send {
+  flex: 0 0 auto;
+}
+
+.error {
+  max-width: 640px;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.secondary {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}

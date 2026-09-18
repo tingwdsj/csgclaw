@@ -86,7 +86,10 @@ function useConversationControllerTestHarness() {
 }
 
 describe("useConversationController slash skill helpers", () => {
-  it("prefers the manager direct conversation for the empty conversation route", async () => {
+  it("leaves the empty conversation route on the conversations home", async () => {
+    // The empty route used to be filled with whatever room sorted first (the
+    // Manager's DM, here). It is now a destination in its own right: the home
+    // screen, where sending the first message is what creates the session.
     const managerData: IMData = {
       ...testData,
       rooms: [
@@ -141,14 +144,10 @@ describe("useConversationController slash skill helpers", () => {
       }),
     );
 
-    await waitFor(() => {
-      expect(setActiveConversationId).toHaveBeenCalledWith("dm-manager");
-    });
-    expect(navigatePane).toHaveBeenCalledWith(
-      { type: WorkspacePaneTypes.conversation, id: "dm-manager" },
-      managerData.rooms,
-      { replace: true },
-    );
+    // Let the fallback effect run to completion before asserting it did nothing.
+    await act(async () => {});
+    expect(setActiveConversationId).not.toHaveBeenCalled();
+    expect(navigatePane).not.toHaveBeenCalled();
   });
 
   it("keeps the skill picker open only while editing the command name", () => {

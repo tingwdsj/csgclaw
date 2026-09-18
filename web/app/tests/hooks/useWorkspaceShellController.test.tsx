@@ -2,37 +2,24 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { useWorkspaceShellController } from "@/hooks/workspace/useWorkspaceShellController";
 import { WorkspacePaneTypes, WorkspaceTabs } from "@/models/routing";
-import type { IMConversation, TranslateFn } from "@/models/conversations";
+import type { TranslateFn } from "@/models/conversations";
 import type { WorkspaceTab } from "@/models/routing";
 import { HUB_NEW_BADGE_SEEN_STORAGE_KEY } from "@/shared/storage/keys";
-
-const rooms: IMConversation[] = [
-  {
-    id: "room-1",
-    is_direct: false,
-    members: [],
-    messages: [],
-    title: "Room 1",
-  },
-];
 
 const t: TranslateFn = (key) => key;
 const selectTasks = vi.fn();
 const setIsSidebarCollapsed = vi.fn();
+const selectConversationHome = vi.fn();
 
 function ShellHarness() {
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(WorkspaceTabs.messages);
-  const selectConversation = vi.fn();
   const shell = useWorkspaceShellController({
-    activeConversationId: "room-1",
     activePane: { type: WorkspacePaneTypes.conversation, id: "room-1" },
     collapsedWorkspaceGroups: {},
     isSidebarCollapsed: false,
     locale: "en",
-    navigatePane: vi.fn(),
-    rooms,
     selectComputer: vi.fn(),
-    selectConversation,
+    selectConversationHome,
     selectHub: vi.fn(),
     selectTasks,
     setCollapsedWorkspaceGroups: vi.fn(),
@@ -65,6 +52,7 @@ describe("useWorkspaceShellController", () => {
     window.localStorage.clear();
     selectTasks.mockReset();
     setIsSidebarCollapsed.mockReset();
+    selectConversationHome.mockReset();
   });
 
   it("keeps the explicit Threads tab active on room routes", async () => {
@@ -83,6 +71,16 @@ describe("useWorkspaceShellController", () => {
     });
   });
 
+  it("opens the conversations home from the conversations entry, even with a room open", async () => {
+    // The entry is the way back to the area's home, so it must act while the
+    // area is already current — the case the early return used to swallow.
+    render(<ShellHarness />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Messages" }));
+
+    expect(selectConversationHome).toHaveBeenCalledTimes(1);
+  });
+
   it("navigates to the tasks pane when requested", async () => {
     render(<ShellHarness />);
 
@@ -94,20 +92,17 @@ describe("useWorkspaceShellController", () => {
   });
 
   it("navigates from settings when selecting the preserved messages tab", async () => {
-    const selectConversation = vi.fn();
+    const home = vi.fn();
 
     function SettingsShellHarness() {
       const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(WorkspaceTabs.messages);
       const shell = useWorkspaceShellController({
-        activeConversationId: "room-1",
         activePane: { type: WorkspacePaneTypes.settings, id: "" },
         collapsedWorkspaceGroups: {},
         isSidebarCollapsed: false,
         locale: "en",
-        navigatePane: vi.fn(),
-        rooms,
         selectComputer: vi.fn(),
-        selectConversation,
+        selectConversationHome: home,
         selectHub: vi.fn(),
         selectTasks: vi.fn(),
         setCollapsedWorkspaceGroups: vi.fn(),
@@ -130,7 +125,7 @@ describe("useWorkspaceShellController", () => {
     fireEvent.click(screen.getByRole("button", { name: "Messages" }));
 
     await waitFor(() => {
-      expect(selectConversation).toHaveBeenCalledWith("room-1");
+      expect(home).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -146,15 +141,12 @@ describe("useWorkspaceShellController", () => {
     function HubShellHarness() {
       const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(WorkspaceTabs.messages);
       const shell = useWorkspaceShellController({
-        activeConversationId: "room-1",
         activePane: { type: WorkspacePaneTypes.conversation, id: "room-1" },
         collapsedWorkspaceGroups: {},
         isSidebarCollapsed: false,
         locale: "en",
-        navigatePane: vi.fn(),
-        rooms,
         selectComputer: vi.fn(),
-        selectConversation: vi.fn(),
+        selectConversationHome: vi.fn(),
         selectHub: vi.fn(),
         selectTasks: vi.fn(),
         setCollapsedWorkspaceGroups: vi.fn(),

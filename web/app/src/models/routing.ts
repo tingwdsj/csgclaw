@@ -294,7 +294,11 @@ export function workspaceHasContextSidebar(pane: WorkspacePane | null | undefine
 }
 
 export function workspaceShowsFloatingChat(pane: WorkspacePane | null | undefined): boolean {
-  return pane?.type !== WorkspacePaneTypes.conversation || !pane.id;
+  // The conversations area is the Manager's own surface now, open session or
+  // not — its empty state is a greeting and a composer. The floating launcher
+  // exists to keep the Manager reachable while you are somewhere else, so on
+  // the conversations area it would only be a second way to say the same thing.
+  return pane?.type !== WorkspacePaneTypes.conversation;
 }
 
 export function readCollapsedWorkspaceGroups(): CollapsedWorkspaceGroups {

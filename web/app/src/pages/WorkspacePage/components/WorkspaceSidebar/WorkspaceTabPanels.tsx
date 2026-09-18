@@ -1266,7 +1266,7 @@ export function WorkspaceTabPanels({
       {contextPanel ? (
         contextPanel
       ) : workspaceTab === WorkspaceTabs.messages ? (
-        <div className={styles.panel} role="tabpanel" aria-label={t(conversationAreaTab === "collaboration" ? "conversationAreaCollaboration" : "conversationAreaDialogs")}>
+        <div className={classNames(styles.panel, styles.conversationPanel)} role="tabpanel" aria-label={t(conversationAreaTab === "collaboration" ? "conversationAreaCollaboration" : "conversationAreaDialogs")}>
           {conversationAreaTab === "collaboration" ? renderCollaborationActions() : null}
           {conversationAreaTab === "collaboration" ? renderCollaborationRows() : renderDialogRows()}
         </div>

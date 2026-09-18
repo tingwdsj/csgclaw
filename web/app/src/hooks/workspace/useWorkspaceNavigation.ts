@@ -98,6 +98,18 @@ export function useWorkspaceNavigation({
     [navigatePane, rooms],
   );
 
+  /**
+   * The conversations area with nothing open — its home. Clearing the selection
+   * is part of it: the pane, not the last room read, decides what is shown.
+   */
+  const selectConversationHome = useCallback(
+    (options: NavigatePaneOptions = {}) => {
+      setActiveConversationId("");
+      navigatePane({ type: WorkspacePaneTypes.conversation, id: "" }, rooms, options);
+    },
+    [navigatePane, rooms, setActiveConversationId],
+  );
+
   const selectHub = useCallback(
     (options: NavigatePaneOptions = {}) => {
       const next: WorkspacePane = { type: WorkspacePaneTypes.hub, id: DefaultWorkspacePaneIds.hub };
@@ -154,6 +166,7 @@ export function useWorkspaceNavigation({
   return {
     navigatePane,
     selectConversation,
+    selectConversationHome,
     selectAgent,
     selectHuman,
     selectModelProvider,

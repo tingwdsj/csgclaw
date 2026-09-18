@@ -10,7 +10,12 @@ import {
   resolveConversationUser,
   upsertUserInData,
 } from "@/models/conversations";
-import { isAgentRunning, resolveAgentAvatarFallback, resolveAgentChannelUserID } from "@/models/agents";
+import {
+  isAgentRunning,
+  resolveAgentAvatarFallback,
+  resolveAgentAvatarSource,
+  resolveAgentChannelUserID,
+} from "@/models/agents";
 import { MANAGER_AGENT_ID, MANAGER_AGENT_NAME, MANAGER_PARTICIPANT_ID } from "@/shared/constants/agents";
 import { WorkspacePaneTypes, WorkspaceTabs, paneFromLocation } from "@/models/routing";
 import { MODEL_PROVIDER_IDS, modelProviderCatalogForOpenCSGState } from "@/models/modelProviders";
@@ -241,6 +246,7 @@ export function useWorkspaceController() {
   const {
     navigatePane,
     selectConversation,
+    selectConversationHome,
     selectAgent,
     selectHuman,
     selectTeam,
@@ -261,15 +267,12 @@ export function useWorkspaceController() {
   });
   const ignoreFloatingChatNavigation = useCallback(() => {}, []);
   const shell = useWorkspaceShellController({
-    activeConversationId,
     activePane,
     collapsedWorkspaceGroups,
     isSidebarCollapsed,
     locale,
-    navigatePane,
-    rooms,
     selectComputer,
-    selectConversation,
+    selectConversationHome,
     selectHub,
     selectTasks,
     setCollapsedWorkspaceGroups,
@@ -422,6 +425,7 @@ export function useWorkspaceController() {
     activeConversationId,
     activePane,
     agents,
+    managerAgentUserID: resolveAgentChannelUserID(agent.managerAgent) || MANAGER_PARTICIPANT_ID,
     authBusyProvider: agent.cliproxyAuthBusy,
     authStatuses: agent.cliproxyAuthStatuses,
     connectorStatus: connectors.github,
@@ -462,6 +466,35 @@ export function useWorkspaceController() {
     t,
     theme,
   });
+  // What the conversations home shows before any session exists: who you are
+  // about to talk to, and the send that brings the session into being.
+  const managerHome = useMemo(() => {
+    const manager = agent.managerAgent;
+    return {
+      name: String(manager?.name || manager?.id || "").trim(),
+      avatar: resolveAgentAvatarSource(manager, conversation.usersById) || String(manager?.image || "").trim(),
+      userID: resolveAgentChannelUserID(manager) || MANAGER_PARTICIPANT_ID,
+    };
+  }, [agent.managerAgent, conversation.usersById]);
+  // Not memoised: `conversation` is rebuilt whole on every render, so a
+  // dependency on one of its members would buy nothing.
+  async function startManagerConversationHome(message: string) {
+    setManagerHomeBusy(true);
+    setManagerHomeError("");
+    try {
+      setManagerHomeError(await conversation.startManagerConversation(message));
+    } finally {
+      setManagerHomeBusy(false);
+    }
+  }
+  // The message describes the last attempt, not the current state: coming back
+  // after fixing the Manager's profile must not still show the old failure.
+  useEffect(() => {
+    if (activePane.type === WorkspacePaneTypes.conversation && !activePane.id) {
+      return;
+    }
+    setManagerHomeError("");
+  }, [activePane.id, activePane.type]);
   const turnNotifications = useAgentTurnNotifications({
     agents,
     currentUserID: displayData?.current_user_id ?? "",
@@ -653,6 +686,10 @@ export function useWorkspaceController() {
   const [humanAvatarError, setHumanAvatarError] = useState("");
   const [humanDescriptionBusyID, setHumanDescriptionBusyID] = useState("");
   const [humanDescriptionError, setHumanDescriptionError] = useState("");
+  // Sending the first message from the conversations home creates the session,
+  // so it needs its own busy/error state — there is no composer to report into.
+  const [managerHomeBusy, setManagerHomeBusy] = useState(false);
+  const [managerHomeError, setManagerHomeError] = useState("");
   const updateHumanAvatar = useCallback(
     async (avatar: string) => {
       const selected = humanViewUser;
@@ -1104,6 +1141,7 @@ export function useWorkspaceController() {
       onSelectTeam: selectTeam,
       agentsError: agent.agentsDisplayError,
       onSelectConversation: selectConversationAndCloseSidePanels,
+      onSelectConversationHome: selectConversationHome,
       onSelectThread: openThreadInConversation,
       onPreviewUser: profilePreview.openParticipantPreview,
       onSelectAgent: selectAgent,
@@ -1208,9 +1246,11 @@ export function useWorkspaceController() {
       onOpenAgentDetail: openConversationAgentDetailFromAvatar,
       onOpenThread: openConversationThread,
       onPreviewUser: profilePreview.openParticipantPreview,
-      onStartManagerConversation: managerDirectConversation
-        ? () => selectConversationAndCloseSidePanels(managerDirectConversation.id)
-        : undefined,
+      managerName: managerHome.name,
+      managerAvatar: managerHome.avatar,
+      managerHomeBusy,
+      managerHomeError,
+      onStartManagerConversation: startManagerConversationHome,
       agentDetailPanelProps: conversationAgentDetailPanelProps,
     },
     taskViewProps: {

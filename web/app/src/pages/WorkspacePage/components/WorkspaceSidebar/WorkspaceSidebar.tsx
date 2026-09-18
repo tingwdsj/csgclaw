@@ -103,6 +103,7 @@ export function WorkspaceSidebar({
   onSelectTeam,
   agentsError,
   onSelectConversation,
+  onSelectConversationHome,
   onSelectThread,
   onPreviewUser,
   onSelectAgent,
@@ -368,7 +369,17 @@ export function WorkspaceSidebar({
               </span>
             ) : (
               <>
-                <LogoWordmark />
+                {/* The logo doubles as "home": it returns to the conversations
+                    area with nothing open, which is where the Manager greets
+                    you. */}
+                <button
+                  type="button"
+                  className={styles.logoHome}
+                  aria-label={t("logoHomeLabel")}
+                  onClick={onSelectConversationHome}
+                >
+                  <LogoWordmark />
+                </button>
                 <SidebarRailControlButton
                   className={styles.primaryHeaderControl}
                   label={t("collapseSidebar")}

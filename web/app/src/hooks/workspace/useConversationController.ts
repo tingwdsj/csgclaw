@@ -83,6 +83,7 @@ import {
   type SlashSkillOption,
 } from "@/models/slashCommands";
 import { localizeAPIError } from "@/shared/i18n";
+import { MANAGER_PARTICIPANT_ID } from "@/shared/constants/agents";
 import type { IMConversation, IMMessage, IMServerEvent, IMUser, ThreadView, TranslateFn } from "@/models/conversations";
 import type { SlashPickerCandidate } from "@/models/slashCommands";
 import { useLegacyOpenClawWorkingFallback } from "./legacyOpenClawWorking";
@@ -416,6 +417,7 @@ export function useConversationController({
   gitlabConnectorStatus,
   data,
   locale,
+  managerAgentUserID = MANAGER_PARTICIPANT_ID,
   managerProfile,
   managerProfileIncomplete,
   managerRuntimeUnavailable = false,
@@ -668,6 +670,24 @@ export function useConversationController({
     [activeConversationManagerAgent, managerProfile, recipientAgentsForSegments],
   );
   const managerRuntimeErrorMessage = managerRuntimeWarning || t("managerCodexMissingWarning");
+  /**
+   * Why the Manager cannot be messaged right now, or "" when it can. Shared by
+   * the composer and the conversations home, so the two ways of sending the
+   * first message cannot drift apart.
+   */
+  function managerSendBlockedReason(): string {
+    if (managerRuntimeUnavailable) {
+      return managerRuntimeErrorMessage;
+    }
+    if (managerProfileIncomplete) {
+      return t("profileIncomplete");
+    }
+    const managerProvider = normalizeAuthProviderName(managerProfile?.provider);
+    if (providerNeedsAuth(managerProvider) && authStatuses[managerProvider]?.authenticated === false) {
+      return t("authRequired");
+    }
+    return "";
+  }
   function activeConversationAgentOfflineMessage(segments: readonly ComposerSegment[]): string {
     const recipients = recipientAgentsForSegments(segments);
     if (recipients.length === 0 || recipients.some(isAgentLifecycleRunning)) {
@@ -1034,15 +1054,15 @@ export function useConversationController({
       ? preferredFallbackID
       : (data.rooms[0]?.id ?? "");
     if (!activeConversationId) {
+      // Landing on the conversations area with nothing open is a destination,
+      // not a gap to fill: it shows the Manager's greeting and a composer, and
+      // the session is created by the first send. Opening whichever room
+      // happened to sort first would take that screen away from the user.
+      if (activePane.type === WorkspacePaneTypes.conversation && !activePane.id) {
+        return;
+      }
       if (fallbackConversationId) {
         setActiveConversationId(fallbackConversationId);
-        if (activePane.type === WorkspacePaneTypes.conversation && !activePane.id) {
-          navigatePane({ type: WorkspacePaneTypes.conversation, id: fallbackConversationId }, data.rooms, {
-            replace: true,
-          });
-        }
-      } else if (activePane.type === WorkspacePaneTypes.conversation && !activePane.id) {
-        selectComputer({ replace: true });
       }
       return;
     }
@@ -1154,17 +1174,9 @@ export function useConversationController({
   }, [activeConversationId, draftSegments, pendingComposerFocusConversationId]);
 
   async function sendMessage(): Promise<void> {
-    if (managerRuntimeUnavailable) {
-      setComposerError(managerRuntimeErrorMessage);
-      return;
-    }
-    if (managerProfileIncomplete) {
-      setComposerError(t("profileIncomplete"));
-      return;
-    }
-    const managerProvider = normalizeAuthProviderName(managerProfile?.provider);
-    if (providerNeedsAuth(managerProvider) && authStatuses[managerProvider]?.authenticated === false) {
-      setComposerError(t("authRequired"));
+    const managerBlocked = managerSendBlockedReason();
+    if (managerBlocked) {
+      setComposerError(managerBlocked);
       return;
     }
     if (!data?.current_user_id || !activeConversation || (!draftText.trim() && attachmentDrafts.length === 0)) {
@@ -1508,6 +1520,70 @@ export function useConversationController({
     } catch (err) {
       setSubmitError(localizeAPIError(err, t, errorMessage(err, "")));
       return null;
+    }
+  }
+
+  /**
+   * Sends the first message of a conversation with the Manager, creating the
+   * session as part of the send. Returns an error to show, or "" on success.
+   *
+   * This is the conversations home's send. It does not go through
+   * `sendMessage`, which reads the composer state of a conversation that does
+   * not exist yet — by the time the room is created, the closure `sendMessage`
+   * captured still points at the previous (empty) selection.
+   */
+  async function startManagerConversation(openingMessage: string): Promise<string> {
+    const text = openingMessage.trim();
+    if (!text) {
+      return "";
+    }
+    if (!data?.current_user_id) {
+      return t("loadingFailed");
+    }
+    const blocked = managerSendBlockedReason();
+    if (blocked) {
+      return blocked;
+    }
+    const senderID = data.current_user_id;
+    const targetID = managerAgentUserID;
+    // Same rule as the "+" button next to an agent: an untouched conversation
+    // with the Manager is reused rather than opening a second blank one.
+    const reusable = rooms.find(
+      (room) =>
+        isDirectConversation(room) &&
+        room.members.some((memberID) => localIdentitiesMatch(memberID, targetID)) &&
+        !conversationHasMessages(room),
+    );
+    let roomID = reusable?.id ?? "";
+    try {
+      if (!roomID) {
+        const room = await createRoomRequest({
+          type: RoomTypes.free,
+          creator_id: senderID,
+          member_ids: [targetID],
+          direct: true,
+          locale,
+        });
+        setBootstrapData((current) => upsertConversationInData(current, room));
+        roomID = room.id;
+      }
+      selectConversation(roomID);
+      setComposerError("", roomID);
+      const sent = await sendMessageRequest({
+        room_id: roomID,
+        sender_id: senderID,
+        content: text,
+        client_message_id: newClientMessageID(),
+        locale,
+        attachments: [],
+      });
+      setBootstrapData((current) => appendMessageToData(current, roomID, sent));
+      messageListAutoScroll.follow("smooth");
+      return "";
+    } catch (err) {
+      const message = localizeAPIError(err, t, errorMessage(err, t("sendFailed")));
+      setComposerError(message, roomID);
+      return message;
     }
   }
 
@@ -1976,6 +2052,7 @@ export function useConversationController({
     openManagerConversationWithSkill,
     openCreateRoomModal,
     createAgentConversation,
+    startManagerConversation,
     conversationViewProps: {
       conversation: selectedConversation,
       visibleMessages,

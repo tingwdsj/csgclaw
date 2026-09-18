@@ -151,6 +151,7 @@ function renderSidebar(overrides: Partial<WorkspaceSidebarProps> = {}) {
     onSelectAgent: vi.fn(),
     onSelectComputer: vi.fn(),
     onSelectConversation: vi.fn(),
+    onSelectConversationHome: vi.fn(),
     onSelectHub: vi.fn(),
     onSelectHubSkill: vi.fn(),
     onSelectHubTemplate: vi.fn(),

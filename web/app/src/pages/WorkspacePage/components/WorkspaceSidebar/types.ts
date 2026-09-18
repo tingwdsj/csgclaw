@@ -128,6 +128,8 @@ export type WorkspaceSidebarProps = {
    */
   onDeleteConversation?: (id: string) => void | Promise<void>;
   onSelectConversation: (id: string) => void;
+  /** The logo and the conversations entry both lead here: the Manager's home. */
+  onSelectConversationHome: () => void;
   onSelectHuman: (user: IMUser | null | undefined) => void;
   onSelectHub: () => void;
   onSelectKnowledgeBase?: (item: RemoteKnowledgeBase | null | undefined) => void;

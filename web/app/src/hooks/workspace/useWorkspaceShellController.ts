@@ -63,15 +63,12 @@ function currentWorkspaceLabelForPane(
 }
 
 export function useWorkspaceShellController({
-  activeConversationId,
   activePane,
   collapsedWorkspaceGroups,
   isSidebarCollapsed,
   locale,
-  navigatePane,
-  rooms,
   selectComputer,
-  selectConversation,
+  selectConversationHome,
   selectHub,
   selectTasks,
   setCollapsedWorkspaceGroups,
@@ -152,6 +149,15 @@ export function useWorkspaceShellController({
   }, [activePane.type, dismissHubNewBadge, showHubNewBadge]);
 
   function selectWorkspaceTab(tab: WorkspaceTab) {
+    // The conversations entry is the way back to that area's home, so it acts
+    // even when the area is already the current one — that is the whole point
+    // of clicking it from inside an open conversation. Every other tab keeps
+    // the early return, which is what stops a redundant re-navigation.
+    if (tab === WorkspaceTabs.messages) {
+      setWorkspaceTab(tab);
+      selectConversationHome();
+      return;
+    }
     if (activePane.type !== WorkspacePaneTypes.settings && tab === resolvedWorkspaceTab) {
       return;
     }
@@ -169,12 +175,6 @@ export function useWorkspaceShellController({
       selectTasks();
       return;
     }
-    const nextID = activeConversationId || rooms[0]?.id || "";
-    if (nextID) {
-      selectConversation(nextID);
-      return;
-    }
-    navigatePane({ type: WorkspacePaneTypes.conversation, id: "" });
   }
 
   function toggleWorkspaceGroup(id: string) {

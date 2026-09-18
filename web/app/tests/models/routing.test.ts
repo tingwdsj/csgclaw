@@ -117,9 +117,13 @@ describe("task routing", () => {
     expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.hub, id: "hub" })).toBe(false);
   });
 
-  it("hides floating chat while a conversation is open", () => {
+  it("shows floating chat only away from the conversations area", () => {
+    // Open session: the pane is the conversation. No session: the pane is the
+    // Manager's home, which carries its own composer and greeting. Either way
+    // the launcher would duplicate what is already on screen.
     expect(workspaceShowsFloatingChat({ type: WorkspacePaneTypes.conversation, id: "room-1" })).toBe(false);
-    expect(workspaceShowsFloatingChat({ type: WorkspacePaneTypes.conversation, id: "" })).toBe(true);
+    expect(workspaceShowsFloatingChat({ type: WorkspacePaneTypes.conversation, id: "" })).toBe(false);
     expect(workspaceShowsFloatingChat({ type: WorkspacePaneTypes.agent, id: "agent-1" })).toBe(true);
+    expect(workspaceShowsFloatingChat({ type: WorkspacePaneTypes.hub, id: "hub" })).toBe(true);
   });
 });

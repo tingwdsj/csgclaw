@@ -21,6 +21,7 @@ import type { OpenCSGAuthGuard } from "@/hooks/workspace/useOpenCSGAuthGuard";
 
 const subscribeIMEventsMock = vi.fn();
 const apiMocks = vi.hoisted(() => ({
+  createRoomRequest: vi.fn(),
   deleteRoomRequest: vi.fn(),
   fetchThreadRequest: vi.fn(),
   sendMessageRequest: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock("@/api/im", async () => {
   const actual = await vi.importActual<typeof import("@/api/im")>("@/api/im");
   return {
     ...actual,
+    createRoomRequest: apiMocks.createRoomRequest,
     deleteRoomRequest: apiMocks.deleteRoomRequest,
     fetchThreadRequest: apiMocks.fetchThreadRequest,
     sendMessageRequest: apiMocks.sendMessageRequest,
@@ -153,6 +155,7 @@ function renderConversationController(
     agents?: AgentLike[];
     data?: IMData;
     managerProfile?: AgentProfileLike | null;
+    managerProfileIncomplete?: boolean;
     managerRuntimeUnavailable?: boolean;
     managerRuntimeWarning?: string;
     messageListActive?: boolean;
@@ -184,7 +187,7 @@ function renderConversationController(
         data,
         locale: "en",
         managerProfile: options.managerProfile ?? null,
-        managerProfileIncomplete: false,
+        managerProfileIncomplete: options.managerProfileIncomplete ?? false,
         managerRuntimeUnavailable: options.managerRuntimeUnavailable,
         managerRuntimeWarning: options.managerRuntimeWarning,
         hasObservedWorkLease: () => false,
@@ -220,9 +223,107 @@ describe("useConversationController", () => {
   beforeEach(() => {
     subscribeIMEventsMock.mockReset();
     subscribeIMEventsMock.mockReturnValue(() => {});
+    apiMocks.createRoomRequest.mockReset();
     apiMocks.deleteRoomRequest.mockReset();
     apiMocks.fetchThreadRequest.mockReset();
     apiMocks.sendMessageRequest.mockReset();
+  });
+
+  describe("starting the conversation from the conversations home", () => {
+    const managerUser: IMUser = {
+      id: "u-manager",
+      name: "manager",
+      role: "manager",
+      avatar: "MG",
+      accent_hex: "#2563eb",
+    };
+    const emptyData: IMData = {
+      current_user_id: "u-admin",
+      rooms: [],
+      users: [users[0], managerUser],
+    };
+
+    it("creates the manager conversation and sends the opening message", async () => {
+      apiMocks.createRoomRequest.mockResolvedValue({
+        id: "room-manager",
+        is_direct: true,
+        members: ["u-admin", "u-manager"],
+        messages: [],
+        title: "manager",
+      });
+      apiMocks.sendMessageRequest.mockResolvedValue(successfulMessage("hello there"));
+      const { result } = renderConversationController({ data: emptyData });
+
+      let error = "unset";
+      await act(async () => {
+        error = await result.current.startManagerConversation("hello there");
+      });
+
+      expect(error).toBe("");
+      expect(apiMocks.createRoomRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ direct: true, member_ids: ["manager"] }),
+      );
+      expect(apiMocks.sendMessageRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ room_id: "room-manager", content: "hello there" }),
+      );
+    });
+
+    it("reuses an untouched manager conversation instead of opening a second one", async () => {
+      apiMocks.sendMessageRequest.mockResolvedValue(successfulMessage("hi"));
+      // Same manager, addressed by the id the workspace actually holds.
+      const { result } = renderConversationController({
+        data: {
+          current_user_id: "u-admin",
+          rooms: [
+            {
+              id: "room-existing",
+              is_direct: true,
+              members: ["u-admin", "u-manager"],
+              messages: [],
+              title: "manager",
+            },
+          ],
+          users: [users[0], managerUser],
+        },
+      });
+
+      await act(async () => {
+        await result.current.startManagerConversation("hi");
+      });
+
+      expect(apiMocks.createRoomRequest).not.toHaveBeenCalled();
+      expect(apiMocks.sendMessageRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ room_id: "room-existing" }),
+      );
+    });
+
+    it("reports an incomplete Manager profile without creating anything", async () => {
+      const { result } = renderConversationController({
+        data: emptyData,
+        managerProfileIncomplete: true,
+      });
+
+      let error = "";
+      await act(async () => {
+        error = await result.current.startManagerConversation("hello");
+      });
+
+      expect(error).toBe("profileIncomplete");
+      expect(apiMocks.createRoomRequest).not.toHaveBeenCalled();
+      expect(apiMocks.sendMessageRequest).not.toHaveBeenCalled();
+    });
+
+    it("does nothing for an empty message", async () => {
+      const { result } = renderConversationController({ data: emptyData });
+
+      let error = "unset";
+      await act(async () => {
+        error = await result.current.startManagerConversation("   ");
+      });
+
+      expect(error).toBe("");
+      expect(apiMocks.createRoomRequest).not.toHaveBeenCalled();
+    });
   });
 
   it("keeps an unopened thread local until the first reply is sent", async () => {

@@ -43,6 +43,8 @@ export type WorkspaceNavigationController = {
   selectAgent: (item: { id?: string | null } | null | undefined, options?: NavigatePaneOptions) => void;
   selectComputer: (options?: NavigatePaneOptions) => void;
   selectConversation: (id: string, options?: NavigatePaneOptions) => void;
+  /** The conversations area with nothing open — the Manager's home screen. */
+  selectConversationHome: (options?: NavigatePaneOptions) => void;
   selectHuman: (item: { id?: string | null } | null | undefined, options?: NavigatePaneOptions) => void;
   selectHub: (options?: NavigatePaneOptions) => void;
   selectNotificationSection: (options?: NavigatePaneOptions) => void;
@@ -55,15 +57,12 @@ export type WorkspaceNavigationController = {
 };
 
 export type UseWorkspaceShellControllerArgs = {
-  activeConversationId: string;
   activePane: WorkspacePane;
   collapsedWorkspaceGroups: CollapsedWorkspaceGroups;
   isSidebarCollapsed: boolean;
   locale: LocaleCode;
-  navigatePane: WorkspaceNavigationController["navigatePane"];
-  rooms: IMConversation[];
   selectComputer: WorkspaceNavigationController["selectComputer"];
-  selectConversation: WorkspaceNavigationController["selectConversation"];
+  selectConversationHome: WorkspaceNavigationController["selectConversationHome"];
   selectHub: WorkspaceNavigationController["selectHub"];
   selectTasks: WorkspaceNavigationController["selectTasks"];
   setCollapsedWorkspaceGroups: WorkspaceUiState["setCollapsedWorkspaceGroups"];
@@ -216,6 +215,8 @@ export type UseConversationControllerArgs = {
   gitlabConnectorStatus?: ConnectorStatus;
   data: IMData | null;
   locale: LocaleCode;
+  /** Channel user id a new Manager conversation is addressed to. */
+  managerAgentUserID?: string;
   managerProfile: AgentProfileLike | null;
   managerProfileIncomplete: boolean | null;
   managerRuntimeUnavailable?: boolean | null;
