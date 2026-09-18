@@ -85,12 +85,18 @@ describe("i18n messages", () => {
       message: "open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified",
     };
 
-    expect(localizeAPIError(error, createTranslator("zh"))).toBe(
-      "Docker 未启动或无法连接，请先启动 Docker 服务后重试。",
-    );
-    expect(localizeAPIError(error, createTranslator("en"))).toBe(
-      "Docker is not running or cannot be reached. Start Docker and try again.",
-    );
+    const zh = localizeAPIError(error, createTranslator("zh"));
+    const en = localizeAPIError(error, createTranslator("en"));
+
+    // The user must end up with something they can actually do — starting
+    // Docker is out of reach for a non-technical user, so a Docker-free
+    // alternative has to be offered alongside it.
+    expect(zh).toContain("关闭「隔离运行」");
+    expect(en).toContain("turn off Isolated run");
+    for (const localized of [zh, en]) {
+      expect(localized).not.toContain("dockerDesktopLinuxEngine");
+      expect(localized).not.toContain("cannot find the file specified");
+    }
   });
 
   it("localizes the unfinished-room-task deletion conflict", () => {

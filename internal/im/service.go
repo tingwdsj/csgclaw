@@ -1313,7 +1313,10 @@ func (s *Service) ListRoomsWithOptions(opts ListMessagesOptions) []Room {
 	defer s.mu.RUnlock()
 
 	rooms := make([]Room, 0, len(s.rooms))
-	locale := messagePresentationLocale(opts.Locale)
+	// Pass the raw locale through: resolving it here would collapse an absent
+	// request locale to the default and hide the room's own locale from
+	// presentMessagesLocked's fallback chain.
+	locale := opts.Locale
 	for _, room := range s.rooms {
 		presented := s.presentRoomLocked(*room, locale)
 		if opts.IncludeThreadReplies {
@@ -2334,7 +2337,7 @@ func (s *Service) CreateRoom(req CreateRoomRequest) (Room, error) {
 	if err := s.saveLocked(); err != nil {
 		return Room{}, err
 	}
-	presented := s.presentRoomLocked(room, messagePresentationLocale(req.Locale))
+	presented := s.presentRoomLocked(room, req.Locale)
 	s.publishRoomEventLocked(EventTypeRoomCreated, presented)
 	return presented, nil
 }
@@ -2420,7 +2423,7 @@ func (s *Service) AddRoomMembers(req AddRoomMembersRequest) (Room, error) {
 		return Room{}, err
 	}
 
-	presented := s.presentRoomLocked(*room, messagePresentationLocale(req.Locale))
+	presented := s.presentRoomLocked(*room, req.Locale)
 	s.publishRoomEventLocked(EventTypeRoomMembersAdded, presented)
 	return presented, nil
 }
@@ -2516,7 +2519,7 @@ func (s *Service) RemoveRoomMembers(req AddRoomMembersRequest) (Room, error) {
 		return Room{}, err
 	}
 
-	presented := s.presentRoomLocked(*room, messagePresentationLocale(req.Locale))
+	presented := s.presentRoomLocked(*room, req.Locale)
 	s.publishRoomEventLocked(EventTypeRoomMembersRemoved, presented)
 	return presented, nil
 }
