@@ -1467,6 +1467,35 @@ export function useConversationController({
     }
   }
 
+  /**
+   * Opens an additional conversation with one agent. Distinct from createRoom:
+   * it takes no title, replies without an @mention (so it is `direct`), and can
+   * be repeated — each call is a separate work thread with that agent.
+   */
+  async function createAgentConversation(agentUserID: string): Promise<string | null> {
+    const targetID = String(agentUserID || "").trim();
+    if (!data?.current_user_id || !targetID) {
+      return null;
+    }
+    setSubmitError("");
+    try {
+      const created = await createRoomRequest({
+        type: RoomTypes.free,
+        creator_id: data.current_user_id,
+        member_ids: [targetID],
+        direct: true,
+        locale,
+      });
+      setBootstrapData((current) => upsertConversationInData(current, created));
+      selectConversation(created.id);
+      setComposerError("");
+      return created.id;
+    } catch (err) {
+      setSubmitError(localizeAPIError(err, t, errorMessage(err, "")));
+      return null;
+    }
+  }
+
   function openCreateRoomModal(options: OpenCreateRoomOptions = {}) {
     if (!data) {
       return;
@@ -1931,6 +1960,7 @@ export function useConversationController({
     clearComposerError,
     openManagerConversationWithSkill,
     openCreateRoomModal,
+    createAgentConversation,
     conversationViewProps: {
       conversation: selectedConversation,
       visibleMessages,

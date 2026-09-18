@@ -681,3 +681,75 @@
   line-height: 16px;
   white-space: nowrap;
 }
+
+/* An agent in the conversations area, expanding to the conversations held with
+   it. Header and the "new conversation" action are siblings because a button
+   cannot nest inside another button. */
+.agentConversationGroup {
+  display: block;
+}
+
+.agentConversationHeader {
+  gap: 0;
+  padding-right: 6px;
+}
+
+.agentConversationToggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 0 8px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: inherit;
+  text-align: left;
+}
+
+.agentConversationToggle:focus-visible {
+  outline: none;
+}
+
+.agentConversationCreate {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #475467;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.agentConversationCreate:hover,
+.agentConversationCreate:focus-visible {
+  background: #f2f4f7;
+  color: #101828;
+  outline: none;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  color: #667085;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 140ms ease;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+/* A conversation belonging to an agent, indented under its header. */
+.nestedConversationRow {
+  padding-left: 46px;
+}

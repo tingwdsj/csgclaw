@@ -748,6 +748,40 @@ export function normalizeComparable(value: unknown): string {
     .toLowerCase();
 }
 
+export type AgentConversationGroup = {
+  agentID: string;
+  conversations: IMConversation[];
+};
+
+/**
+ * Groups direct conversations by the agent on the other side. Conversations
+ * with one agent are that agent's work threads, so the list is keyed by agent
+ * and expanded per agent rather than being one flat stream.
+ */
+export function groupDirectConversationsByAgent(
+  conversations: readonly IMConversation[],
+  currentUserID: string,
+): AgentConversationGroup[] {
+  const order: string[] = [];
+  const byAgent = new Map<string, IMConversation[]>();
+  for (const conversation of conversations) {
+    if (!isDirectConversation(conversation)) {
+      continue;
+    }
+    const other = conversation.members.find((memberID) => !localIdentitiesMatch(memberID, currentUserID));
+    const agentID = String(other ?? "").trim();
+    if (!agentID) {
+      continue;
+    }
+    if (!byAgent.has(agentID)) {
+      byAgent.set(agentID, []);
+      order.push(agentID);
+    }
+    byAgent.get(agentID)?.push(conversation);
+  }
+  return order.map((agentID) => ({ agentID, conversations: byAgent.get(agentID) ?? [] }));
+}
+
 export function isDirectConversation(conversation: { is_direct?: boolean | null } | null | undefined): boolean {
   return Boolean(conversation?.is_direct);
 }

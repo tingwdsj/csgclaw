@@ -206,7 +206,10 @@ describe("legacy UI contract", () => {
       "const directAgent = isDirect && displayUser ? resolveAgentForUser(agents, displayUser) : null;",
     );
     expect(source).toContain("className={classNames(styles.statusDot, directAgentRunning && styles.online)}");
-    expect(source).toMatch(/visibleDirectMessages\.map[\s\S]*agents=\{agentItems\}/);
+    // The running indicator moved to the agent header when the conversations
+    // area became one row per agent.
+    expect(source).toMatch(/agentRunning && styles\.online/);
+    expect(source).toContain("const agentRunning = isAgentAvailable(agent);");
     expect(source).toContain("const messageAgent = resolveMessageAgent(agents, user, message.sender_id);");
     expect(source).toContain("return resolveAgentForUser(agents, user, alternateUser ? [alternateUser] : []);");
     expect(source).toContain('className={`message-avatar-status ${messageAgentRunning ? "online" : ""}`}');

@@ -294,9 +294,7 @@ export function WorkspaceSidebar({
   });
   const contextCreateAction = contextCreateActionForSection({
     activeContextSectionId,
-    conversationAreaTab,
     onCreateAgent,
-    onCreateRoom,
     onCreateNotificationParticipant,
     onCreateModelProvider,
     onOpenCreateTeam,
@@ -806,10 +804,8 @@ function contextBadgeCountForSection({
 function contextCreateActionForSection({
   activeTaskBoardView,
   activeContextSectionId,
-  conversationAreaTab,
   hub,
   onCreateAgent,
-  onCreateRoom,
   onCreateNotificationParticipant,
   onCreateModelProvider,
   onOpenCreateTeam,
@@ -823,7 +819,6 @@ function contextCreateActionForSection({
   | "onCreateAgent"
   | "onCreateModelProvider"
   | "onCreateNotificationParticipant"
-  | "onCreateRoom"
   | "onOpenCreateScheduledTask"
   | "onOpenCreateTask"
   | "onOpenCreateTeam"
@@ -831,17 +826,15 @@ function contextCreateActionForSection({
 > & {
   activeTaskBoardView?: "tasks" | "scheduled";
   activeContextSectionId: WorkspaceContextSectionId;
-  conversationAreaTab: ConversationAreaTab;
   hub: WorkspaceSidebarProps["hub"];
   openKnowledgeBaseDiscovery: () => void;
   setSkillUploadOpen: (open: boolean) => void;
 }) {
-  // The collaboration tab carries its own fixed "create" button inside the
-  // list, so the header must not offer a second one for the same action.
+  // Both tabs carry their own creation affordance inside the list — a fixed
+  // button in the collaboration tab, a per-agent "+" in the conversations tab —
+  // so the header must not offer a second entry to the same action.
   if (activeContextSectionId === WorkspaceContextSectionIds.messages) {
-    return conversationAreaTab === "collaboration"
-      ? null
-      : { label: t("conversationAreaNewDialog"), onClick: onCreateRoom };
+    return null;
   }
   if (activeContextSectionId === WorkspaceContextSectionIds.agents) {
     return {

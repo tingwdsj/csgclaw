@@ -75,6 +75,7 @@ function resolveManagerDirectConversation(
   rooms: readonly IMConversation[],
   currentUserID: string,
   managerAgent: AgentLike | null | undefined,
+  preferredConversationID = "",
 ): IMConversation | null {
   if (!currentUserID) {
     return null;
@@ -90,14 +91,18 @@ function resolveManagerDirectConversation(
       .map((value) => String(value ?? "").trim())
       .filter(Boolean),
   );
-  return (
-    rooms.find(
-      (room) =>
-        isDirectConversation(room) &&
-        room.members.includes(currentUserID) &&
-        room.members.some((memberID) => memberID !== currentUserID && managerUserIDs.has(memberID)),
-    ) ?? null
+  const candidates = rooms.filter(
+    (room) =>
+      isDirectConversation(room) &&
+      room.members.includes(currentUserID) &&
+      room.members.some((memberID) => memberID !== currentUserID && managerUserIDs.has(memberID)),
   );
+  if (!candidates.length) {
+    return null;
+  }
+  // A user may hold several conversations with the same agent. Prefer the one
+  // they are reading (the floating chat follows it) and fall back to the first.
+  return candidates.find((room) => room.id === preferredConversationID) ?? candidates[0];
 }
 
 function resolveDirectConversationAgent(
@@ -395,8 +400,14 @@ export function useWorkspaceController() {
     [agent.agentViewProps.hasUnsavedChanges, conversationProfileDetailAgentID, t],
   );
   const managerDirectConversation = useMemo(
-    () => resolveManagerDirectConversation(rooms, displayData?.current_user_id ?? "", agent.managerAgent),
-    [agent.managerAgent, displayData?.current_user_id, rooms],
+    () =>
+      resolveManagerDirectConversation(
+        rooms,
+        displayData?.current_user_id ?? "",
+        agent.managerAgent,
+        activeConversationId,
+      ),
+    [activeConversationId, agent.managerAgent, displayData?.current_user_id, rooms],
   );
   const participantWork = useParticipantWorkStatus({ agents, users: displayData?.users ?? [] });
   const conversation = useConversationController({
@@ -1024,6 +1035,7 @@ export function useWorkspaceController() {
       showUpgradeControls: bootstrapConfig?.show_upgrade !== false,
       onToggleWorkspaceGroup: shell.toggleWorkspaceGroup,
       onCreateRoom: () => conversation.openCreateRoomModal(),
+      onCreateAgentConversation: conversation.createAgentConversation,
       onCreateAgent: agent.openCreateAgentModal,
       onCreateModelProvider: openCreateModelProviderModal,
       onCreateNotificationParticipant: agent.openCreateNotificationParticipantModal,

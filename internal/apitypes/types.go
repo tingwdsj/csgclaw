@@ -220,6 +220,11 @@ type CreateRoomRequest struct {
 	CreatorID   string   `json:"creator_id"`
 	MemberIDs   []string `json:"member_ids"`
 	Locale      string   `json:"locale"`
+	// Direct marks a conversation with exactly one other member. Direct
+	// conversations reply without an @mention, and their title defaults to the
+	// other member's name, so callers creating "a new conversation with this
+	// agent" do not have to invent one.
+	Direct bool `json:"direct,omitempty"`
 }
 
 type UpdateRoomRequest struct {

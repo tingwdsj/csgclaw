@@ -23,7 +23,7 @@ import {
 } from "@/models/conversations";
 import { MessagePreviewText } from "@/components/business/MessageContent";
 import { ChevronIcon, ComputerIcon, RoomPlusIcon, RoomsIcon } from "@/components/ui/Icons";
-import { MessagesSquare } from "lucide-react";
+import { MessagesSquare, Plus } from "lucide-react";
 import { Button, Tooltip } from "@/components/ui";
 import { AgentAvatarContent } from "@/components/business/AgentAvatar";
 import { avatarFallbackText } from "@/shared/avatar";
@@ -305,6 +305,7 @@ export function WorkspaceConversationRow({
   currentUserID,
   usersById,
   locale,
+  nested = false,
   taskProgress,
   threadCount = 0,
   t,
@@ -318,6 +319,8 @@ export function WorkspaceConversationRow({
   onSelect: (id: string) => void;
   /** Completed / total subtasks of a collaboration task, when it has any. */
   taskProgress?: { done: number; total: number };
+  /** Indents the row to mark it as one of an agent's conversations. */
+  nested?: boolean;
   /** Number of discussion threads on this conversation, marked on the row so
    * threads stay a property of a conversation rather than a list of their own. */
   threadCount?: number;
@@ -346,6 +349,7 @@ export function WorkspaceConversationRow({
         styles.row,
         styles.conversationRow,
         isDirect && styles.directConversationRow,
+        nested && styles.nestedConversationRow,
         active && styles.active,
       )}
       onClick={() => onSelect(conversation.id)}
@@ -410,6 +414,113 @@ export function WorkspaceConversationRow({
         <span className={styles.time}>{formatSidebarTime(lastMessage?.created_at, locale, t)}</span>
       </span>
     </button>
+  );
+}
+
+export type WorkspaceAgentConversationsRowProps = {
+  activeConversationID: string;
+  agent: AgentLike | null;
+  agentID: string;
+  conversations: IMConversation[];
+  currentUserID: string;
+  expanded: boolean;
+  locale: LocaleCode;
+  onCreateConversation?: (agentUserID: string) => void;
+  onSelectConversation: (id: string) => void;
+  onToggle: () => void;
+  threadCounts: ReadonlyMap<string, number>;
+  t: TranslateFn;
+  usersById: UsersById;
+};
+
+/**
+ * One agent in the conversations area: a header that expands to that agent's
+ * conversations, plus the action to start another one. The header and the
+ * action are sibling buttons because a button cannot contain another button.
+ */
+export function WorkspaceAgentConversationsRow({
+  activeConversationID,
+  agent,
+  agentID,
+  conversations,
+  currentUserID,
+  expanded,
+  locale,
+  onCreateConversation,
+  onSelectConversation,
+  onToggle,
+  threadCounts,
+  t,
+  usersById,
+}: WorkspaceAgentConversationsRowProps) {
+  const displayName = agent?.name || agentID;
+  const agentRunning = isAgentAvailable(agent);
+  const active = conversations.some((conversation) => conversation.id === activeConversationID);
+  return (
+    <div className={styles.agentConversationGroup}>
+      <div className={classNames(styles.row, styles.agentConversationHeader, active && styles.active)}>
+        <button
+          type="button"
+          className={styles.agentConversationToggle}
+          aria-expanded={expanded}
+          onClick={onToggle}
+        >
+          <span className={classNames(styles.chevron, expanded && styles.chevronOpen)} aria-hidden="true">
+            <ChevronIcon />
+          </span>
+          <span className={classNames(styles.icon, styles.avatarIcon)} aria-hidden="true">
+            <AgentAvatarContent
+              avatar={agent?.avatar}
+              fallback={avatarFallbackText(agent?.avatar, displayName, agentID)}
+            />
+          </span>
+          <span className={styles.main}>
+            <span className={styles.titleLine}>
+              <span className={classNames(styles.title, "truncate")}>{displayName}</span>
+              <span
+                className={classNames(styles.statusDot, agentRunning && styles.online)}
+                aria-hidden="true"
+              ></span>
+            </span>
+          </span>
+          {conversations.length ? (
+            <span className={styles.rowCount}>{conversations.length}</span>
+          ) : null}
+        </button>
+        {onCreateConversation ? (
+          <Tooltip content={t("conversationCreateForAgent")}>
+            <button
+              type="button"
+              className={styles.agentConversationCreate}
+              aria-label={t("conversationCreateForAgent")}
+              onClick={() => onCreateConversation(agentID)}
+            >
+              <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        ) : null}
+      </div>
+      {expanded
+        ? conversations.length
+          ? conversations.map((conversation) => (
+              <WorkspaceConversationRow
+                key={conversation.id}
+                conversation={conversation}
+                active={activeConversationID === conversation.id}
+                currentUserID={currentUserID}
+                usersById={usersById}
+                locale={locale}
+                nested
+                threadCount={threadCounts.get(conversation.id) ?? 0}
+                t={t}
+                onSelect={onSelectConversation}
+              />
+            ))
+          : (
+              <div className={styles.empty}>{t("conversationGroupEmpty")}</div>
+            )
+        : null}
+    </div>
   );
 }
 

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DragEvent } from "react";
 import { BookOpen, FileCode2, ListTodo, Plus } from "lucide-react";
+import { WorkspaceAgentConversationsRow } from "@/pages/WorkspacePage/components/WorkspaceRows";
 import { GitLabConnectorDialog } from "@/components/business/ConnectorConfig";
 import { RoomAvatar } from "@/components/business";
 import { ModelsIcon, SidebarMcpIcon } from "@/components/ui/Icons";
-import { isDirectConversation, resolveConversationUser } from "@/models/conversations";
+import { groupDirectConversationsByAgent, isDirectConversation, resolveConversationUser } from "@/models/conversations";
 import { hubTemplateFullName, hubTemplateReviewState } from "@/models/hubWorkspace";
 import { modelProviderAvatarPath, providerStatusTone, type ModelProvider } from "@/models/modelProviders";
 import { WorkspacePaneTypes, WorkspaceTabs } from "@/models/routing";
@@ -80,6 +81,7 @@ type WorkspaceTabPanelsProps = Pick<
   | "modelProvidersLoaded"
   | "notificationAgentItems"
   | "onCreateAgent"
+  | "onCreateAgentConversation"
   | "onCreateModelProvider"
   | "onCreateNotificationParticipant"
   | "onCreateRoom"
@@ -281,6 +283,7 @@ export function WorkspaceTabPanels({
   onToggleWorkspaceGroup,
   onCreateRoom,
   onCreateAgent,
+  onCreateAgentConversation,
   onCreateNotificationParticipant,
   onOpenCreateTeam,
   hub,
@@ -314,6 +317,34 @@ export function WorkspaceTabPanels({
     [notificationAgentItems],
   );
   const [gitLabDialogOpen, setGitLabDialogOpen] = useState(false);
+  const [expandedAgentIDs, setExpandedAgentIDs] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleAgentExpanded = useCallback((agentID: string) => {
+    setExpandedAgentIDs((current) => {
+      const next = new Set(current);
+      if (next.has(agentID)) {
+        next.delete(agentID);
+      } else {
+        next.add(agentID);
+      }
+      return next;
+    });
+  }, []);
+  // Open the group the user is already reading, so the list matches the pane.
+  const activeDirectAgentID = useMemo(() => {
+    if (activePane.type !== WorkspacePaneTypes.conversation || !activePane.id) {
+      return "";
+    }
+    const group = groupDirectConversationsByAgent(directMessages, currentUserID).find((item) =>
+      item.conversations.some((conversation) => conversation.id === activePane.id),
+    );
+    return group?.agentID ?? "";
+  }, [activePane.id, activePane.type, currentUserID, directMessages]);
+  useEffect(() => {
+    if (!activeDirectAgentID) {
+      return;
+    }
+    setExpandedAgentIDs((current) => (current.has(activeDirectAgentID) ? current : new Set(current).add(activeDirectAgentID)));
+  }, [activeDirectAgentID]);
   const firstAgentForConnectors = workerAgentItems[0] ?? null;
   const threadCountsByConversation = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1102,32 +1133,50 @@ export function WorkspaceTabPanels({
     );
   }
 
-  /** Conversations with a single agent. Threads are marked on the row instead
-   * of being a second tree the user has to read. */
+  /**
+   * Conversations are listed per agent: one row per agent, expanding to that
+   * agent's conversations. Threads stay a property of a conversation, so they
+   * are badged on the nested rows rather than on the agent.
+   */
   function renderDialogRows() {
     const visibleDirectMessages = directMessages.filter(conversationMatchesQuery);
-    return visibleDirectMessages.length ? (
-      visibleDirectMessages.map((conversation) => (
-        <WorkspaceConversationRow
-          key={conversation.id}
-          agents={agentItems}
-          conversation={conversation}
-          active={activePane.type === WorkspacePaneTypes.conversation && activePane.id === conversation.id}
-          currentUserID={currentUserID}
-          usersById={usersById}
-          locale={locale}
-          threadCount={threadCountsByConversation.get(conversation.id) ?? 0}
-          t={t}
-          onSelect={onSelectConversation}
+    const groups = groupDirectConversationsByAgent(visibleDirectMessages, currentUserID);
+    const conversationsByAgent = new Map(groups.map((group) => [group.agentID, group.conversations]));
+    const agentByID = new Map(agentItems.map((item) => [String(item.id), item]));
+    // Agents that have no conversation yet still need a row, otherwise there is
+    // nowhere to start one.
+    const agentIDs = [
+      ...new Set([...workerAgentItems.map((item) => String(item.id)), ...groups.map((group) => group.agentID)]),
+    ];
+    if (!agentIDs.length) {
+      return (
+        <WorkspaceEmptyState
+          actionLabel={t("createAgent")}
+          message={t("noAgents")}
+          onAction={onCreateAgent}
         />
-      ))
-    ) : (
-      <WorkspaceEmptyState
-        actionLabel={directMessages.length ? undefined : t("conversationAreaNewDialog")}
-        message={directMessages.length ? t("workspaceSearchNoResults") : t("noDirectMessages")}
-        onAction={directMessages.length ? undefined : onCreateRoom}
+      );
+    }
+    const activeConversationID =
+      activePane.type === WorkspacePaneTypes.conversation ? String(activePane.id ?? "") : "";
+    return agentIDs.map((agentID) => (
+      <WorkspaceAgentConversationsRow
+        key={agentID}
+        activeConversationID={activeConversationID}
+        agent={agentByID.get(agentID) ?? null}
+        agentID={agentID}
+        conversations={conversationsByAgent.get(agentID) ?? []}
+        currentUserID={currentUserID}
+        expanded={expandedAgentIDs.has(agentID)}
+        locale={locale}
+        onCreateConversation={onCreateAgentConversation}
+        onSelectConversation={onSelectConversation}
+        onToggle={() => toggleAgentExpanded(agentID)}
+        threadCounts={threadCountsByConversation}
+        t={t}
+        usersById={usersById}
       />
-    );
+    ));
   }
 
   /** Collaboration tasks: the containers that carry a task tree. */

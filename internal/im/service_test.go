@@ -1802,3 +1802,73 @@ func TestHasMentionTagForUser(t *testing.T) {
 		t.Fatalf("HasMentionTagForUser(u-agent-b) = true, want false")
 	}
 }
+
+func TestCreateRoomDirectConversation(t *testing.T) {
+	svc := NewService()
+
+	room, err := svc.CreateRoom(CreateRoomRequest{
+		CreatorID: "u-admin",
+		MemberIDs: []string{"manager"},
+		Locale:    "en",
+		Direct:    true,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom() error = %v", err)
+	}
+	if !room.IsDirect {
+		t.Fatalf("CreateRoom() room.IsDirect = false, want true")
+	}
+	// A conversation with one agent replies without an @mention, so it has to be
+	// direct and titled after the other member.
+	if room.Title != "manager" {
+		t.Fatalf("CreateRoom() title = %q, want the other member's name", room.Title)
+	}
+}
+
+func TestCreateRoomDirectRequiresExactlyOneOtherMember(t *testing.T) {
+	svc := NewService()
+
+	if _, err := svc.CreateRoom(CreateRoomRequest{
+		CreatorID: "u-admin",
+		MemberIDs: []string{"manager", "worker-two"},
+		Direct:    true,
+	}); err == nil {
+		t.Fatal("CreateRoom() with two other members succeeded, want an error")
+	}
+}
+
+// The seeded conversation must stay findable after the user opens more
+// conversations with the same agent: rooms live in a map, so matching "any
+// 2-member room with this pair" would hand back a different one each call.
+func TestEnsureAdminAgentRoomPrefersBootstrapConversation(t *testing.T) {
+	svc := NewService()
+
+	// Seeding the agent is what creates the bootstrap conversation.
+	_, bootstrap, err := svc.EnsureAgentUser(EnsureAgentUserRequest{ID: "manager", Name: "manager", Role: "manager"})
+	if err != nil {
+		t.Fatalf("EnsureAgentUser() error = %v", err)
+	}
+	if bootstrap == nil {
+		t.Fatal("EnsureAgentUser() did not seed a conversation")
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := svc.CreateRoom(CreateRoomRequest{
+			CreatorID: "u-admin",
+			MemberIDs: []string{"manager"},
+			Locale:    "en",
+			Direct:    true,
+		}); err != nil {
+			t.Fatalf("CreateRoom() extra conversation error = %v", err)
+		}
+	}
+
+	for i := 0; i < 5; i++ {
+		got, createdAgain := svc.ensureAdminAgentRoomLocked("manager", "manager")
+		if createdAgain {
+			t.Fatal("ensureAdminAgentRoomLocked() created another room instead of reusing one")
+		}
+		if got == nil || got.ID != bootstrap.ID {
+			t.Fatalf("ensureAdminAgentRoomLocked() = %v, want the bootstrap room %q", got, bootstrap.ID)
+		}
+	}
+}

@@ -1256,6 +1256,24 @@ func migrateBootstrapNotices(rooms []Room) []Room {
 	return rooms
 }
 
+// isSeededAgentConversation reports whether a direct room is the one the system
+// seeds for an admin/agent pair, as opposed to one the user opened later.
+//
+// Conversations opened through CreateRoom always carry a room_created event,
+// while seeded rooms either open with the bootstrap notice or (for data written
+// before that notice existed) have no messages at all. Reusing only the seeded
+// room keeps the bootstrap conversation stable once a user opens more than one
+// conversation with the same agent.
+func isSeededAgentConversation(room Room) bool {
+	if len(room.Messages) == 0 {
+		return true
+	}
+	first := room.Messages[0]
+	return first.Kind == MessageKindEvent &&
+		first.Event != nil &&
+		first.Event.Key == bootstrapNoticeKey
+}
+
 func containsUserIDInRoom(room Room, userID string) bool {
 	want := canonicalIMUserID(userID)
 	for _, memberID := range room.Members {
@@ -2280,7 +2298,7 @@ func (s *Service) CreateRoom(req CreateRoomRequest) (Room, error) {
 	title := strings.TrimSpace(req.Title)
 	description := strings.TrimSpace(req.Description)
 	creatorID := strings.TrimSpace(req.CreatorID)
-	if title == "" {
+	if title == "" && !req.Direct {
 		return Room{}, ErrTitleRequired
 	}
 	if creatorID == "" {
@@ -2300,6 +2318,18 @@ func (s *Service) CreateRoom(req CreateRoomRequest) (Room, error) {
 	if err != nil {
 		return Room{}, err
 	}
+	if req.Direct {
+		if len(members) != 2 {
+			return Room{}, fmt.Errorf("a conversation needs exactly one other member")
+		}
+		if title == "" {
+			other := members[0]
+			if canonicalIMUserID(other) == canonicalIMUserID(creatorUserID) {
+				other = members[1]
+			}
+			title = s.userDisplayName(other)
+		}
+	}
 
 	managerID := ""
 	if req.Type == apitypes.RoomTypeOnDemand {
@@ -2316,7 +2346,7 @@ func (s *Service) CreateRoom(req CreateRoomRequest) (Room, error) {
 		Subtitle:    formatRoomSubtitle(len(members)),
 		Description: description,
 		Locale:      messagePresentationLocale(req.Locale),
-		IsDirect:    false,
+		IsDirect:    req.Direct,
 		Members:     members,
 		Messages: []Message{
 			{
@@ -3480,13 +3510,21 @@ func (s *Service) bootstrapLocked() Bootstrap {
 func (s *Service) ensureAdminAgentRoomLocked(agentID, agentName string) (*Room, bool) {
 	agentUserID := s.resolveRoomUserIDLocked(agentID)
 	for _, room := range s.rooms {
-		if len(room.Members) != 2 {
+		if len(room.Members) != 2 || !room.IsDirect {
 			continue
 		}
-		if containsUserIDInRoom(*room, adminUserID) && containsUserIDInRoom(*room, agentUserID) {
-			presented := s.presentRoomLocked(*room, "")
-			return &presented, false
+		if !containsUserIDInRoom(*room, adminUserID) || !containsUserIDInRoom(*room, agentUserID) {
+			continue
 		}
+		// Only the seeded conversation is reusable. Users may open several
+		// conversations with the same agent, and s.rooms is a map, so matching
+		// "any 2-member room with this pair" would return a different one on
+		// each call and the bootstrap conversation would move around.
+		if !isSeededAgentConversation(*room) {
+			continue
+		}
+		presented := s.presentRoomLocked(*room, "")
+		return &presented, false
 	}
 
 	now := time.Now().UTC()

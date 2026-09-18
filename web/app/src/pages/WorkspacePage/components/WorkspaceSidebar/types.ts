@@ -99,6 +99,12 @@ export type WorkspaceSidebarProps = {
   onOpenCreateTask: () => void | Promise<void>;
   onOpenCreateScheduledTask?: () => void | Promise<void>;
   onCreateNotificationParticipant: () => void | Promise<void>;
+  /**
+   * Opens an extra conversation with one agent (no title, no @mention needed).
+   * Optional: when absent the per-agent "new conversation" affordance is not
+   * rendered, rather than leaving a button that does nothing.
+   */
+  onCreateAgentConversation?: (agentUserID: string) => Promise<string | null>;
   onCreateRoom: () => void;
   onExpandSidebar: () => void;
   onSkillUploadOpenChange?: (open: boolean) => void;

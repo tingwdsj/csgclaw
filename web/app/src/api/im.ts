@@ -36,10 +36,16 @@ export type CreateRoomPayload = {
   type: RoomType;
   manager_id?: string;
   creator_id: string;
+  /**
+   * Marks a conversation with exactly one other member. Such rooms reply
+   * without an @mention and take their title from the other member, so the
+   * caller does not have to supply one.
+   */
+  direct?: boolean;
   description?: string;
   locale?: string;
   member_ids: string[];
-  title: string;
+  title?: string;
 };
 
 export type InviteRoomUsersPayload = {
