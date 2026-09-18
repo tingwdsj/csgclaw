@@ -582,3 +582,32 @@ func (f modelProviderFakeRuntime) State(context.Context, agentruntime.Handle) (a
 func (f modelProviderFakeRuntime) Info(context.Context, agentruntime.Handle) (agentruntime.Info, error) {
 	return agentruntime.Info{State: agentruntime.StateStopped, CreatedAt: time.Now().UTC()}, nil
 }
+
+func TestModelProviderCreateRequiresBaseURL(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "config.toml")
+	content := `[server]
+listen_addr = "127.0.0.1:18080"
+access_token = "secret"
+`
+	if err := os.WriteFile(configPath, []byte(content), 0o600); err != nil {
+		t.Fatalf("WriteFile(config) error = %v", err)
+	}
+	srv := newModelProviderTestHandler(t, configPath, nil)
+
+	// A provider stored without an endpoint sits in the list forever as
+	// "failed"; that is how a stray entry got in.
+	body := strings.NewReader(`{"id":"default","display_name":"default","preset":"custom"}`)
+	rec := httptest.NewRecorder()
+	srv.Routes().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/model-providers", body))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST without base_url status = %d, want %d; body=%s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+
+	// With one, it goes through.
+	body = strings.NewReader(`{"id":"default","display_name":"default","preset":"custom","base_url":"https://api.example/v1"}`)
+	rec = httptest.NewRecorder()
+	srv.Routes().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/model-providers", body))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST with base_url status = %d, want %d; body=%s", rec.Code, http.StatusCreated, rec.Body.String())
+	}
+}

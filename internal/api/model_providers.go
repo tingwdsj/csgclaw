@@ -76,6 +76,14 @@ func (h *Handler) createModelProvider(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
+	// Presets arrive with their endpoint filled in by the client; "custom" has
+	// none. Without this, a provider could be stored with no endpoint at all —
+	// it then shows up in the list as permanently failed, which is how the
+	// stray "default" entry got there.
+	if strings.TrimSpace(req.BaseURL) == "" {
+		http.Error(w, "base url is required", http.StatusBadRequest)
+		return
+	}
 	id, err := agent.EnsureUniqueCustomModelProviderID(cfg.Models, req.ID, req.DisplayName)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -129,6 +137,12 @@ func (h *Handler) updateModelProvider(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	updatedProvider := providerConfigFromRequest(existing, req, true).Resolved()
+	// Same rule as create — the stored provider has to end up with an endpoint.
+	// Builtins are exempt: theirs is resolved server-side.
+	if !agent.IsBuiltinModelProviderID(id) && strings.TrimSpace(updatedProvider.BaseURL) == "" {
+		http.Error(w, "base url is required", http.StatusBadRequest)
+		return
+	}
 	providerInUse := h.modelProviderInUse(cfg.Models, id)
 	if providerInUse && modelProviderTransportChanged(existing, updatedProvider) {
 		result := appCheckModelProvider(r.Context(), agent.ModelProviderCheckInput{
