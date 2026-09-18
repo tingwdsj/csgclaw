@@ -442,7 +442,7 @@ export function SettingsPage() {
               </div>
             </div>
             <div className={styles.inlinePane}>
-              <ComputerView {...controller.computerViewProps} />
+              <ComputerView {...controller.computerViewProps} runtimesOnly />
             </div>
           </SettingsRow>
         </>

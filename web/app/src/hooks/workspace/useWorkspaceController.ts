@@ -639,6 +639,13 @@ export function useWorkspaceController() {
   const selectedTeamTasks = selectedTeam ? task.tasks.filter((item) => item.team_id === selectedTeam.id) : [];
   const selectedHumanID = activePane.type === WorkspacePaneTypes.human ? String(activePane.id || "") : "";
   const selectedHuman = selectedHumanID ? (conversation.usersById.get(selectedHumanID) ?? null) : null;
+  // Falls back to the signed-in user. The members pane is now embedded in
+  // settings, where nothing is "selected" — without this it rendered nothing
+  // and its save callbacks silently did nothing.
+  const humanViewUser =
+    selectedHuman ??
+    conversation.usersById.get(String(data?.current_user_id ?? "").trim()) ??
+    null;
   const [showCreateModelProviderModal, setShowCreateModelProviderModal] = useState(false);
   const [createModelProviderBusy, setCreateModelProviderBusy] = useState(false);
   const [createModelProviderError, setCreateModelProviderError] = useState("");
@@ -648,7 +655,7 @@ export function useWorkspaceController() {
   const [humanDescriptionError, setHumanDescriptionError] = useState("");
   const updateHumanAvatar = useCallback(
     async (avatar: string) => {
-      const selected = selectedHuman;
+      const selected = humanViewUser;
       const nextAvatar = String(avatar || "").trim();
       if (!selected?.id || !nextAvatar || selected.avatar === nextAvatar) {
         return;
@@ -686,7 +693,7 @@ export function useWorkspaceController() {
   const humanAvatarBusy = Boolean(selectedHuman?.id && humanAvatarBusyID === selectedHuman.id);
   const updateHumanDescription = useCallback(
     async (description: string) => {
-      const selected = selectedHuman;
+      const selected = humanViewUser;
       const nextDescription = String(description || "").trim();
       if (!selected?.id || String(selected.description || "").trim() === nextDescription) {
         return;
@@ -1188,10 +1195,10 @@ export function useWorkspaceController() {
       t,
       locale,
       avatarBusy: humanAvatarBusy,
-      avatarError: selectedHuman ? humanAvatarError : "",
+      avatarError: humanViewUser ? humanAvatarError : "",
       descriptionBusy: humanDescriptionBusy,
-      descriptionError: selectedHuman ? humanDescriptionError : "",
-      user: selectedHuman,
+      descriptionError: humanViewUser ? humanDescriptionError : "",
+      user: humanViewUser,
       onAvatarChange: updateHumanAvatar,
       onDescriptionSave: updateHumanDescription,
     },

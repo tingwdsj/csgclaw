@@ -64,10 +64,12 @@ function providerToCheckState(provider: ModelProvider | null | undefined): Provi
  * `/models/:id` segment to read from.
  */
 export function ModelProviderPage({ fallbackProviderID = "" }: { fallbackProviderID?: string } = {}) {
+  // Picking a provider opens its dialog in place; the URL is left alone.
+  const [localProviderID, setLocalProviderID] = useState("");
   const controller = useWorkspaceControllerContext();
   const { activePane, modelProviders, refreshWorkspaceModelProviders, t } = controller;
   const paneProviderID = activePane.type === WorkspacePaneTypes.modelProvider ? String(activePane.id || "") : "";
-  const providerID = paneProviderID || fallbackProviderID;
+  const providerID = paneProviderID || localProviderID || fallbackProviderID;
   const provider = useMemo(
     () => modelProviders?.providers.find((item) => item.id === providerID) ?? null,
     [modelProviders?.providers, providerID],
@@ -334,12 +336,18 @@ export function ModelProviderPage({ fallbackProviderID = "" }: { fallbackProvide
                   type="button"
                   className={`model-provider-provider-card${active ? " active" : ""}`}
                   onClick={() => {
-                    const selected = controller.sidebarProps?.onSelectModelProvider?.(item, {
-                      requireAuthentication: true,
-                    });
-                    if (selected === false) {
-                      return;
+                    // OpenCSG needs a signed-in account. The guard returns
+                    // false when it does, and the sign-in flow takes over.
+                    if (item.id === MODEL_PROVIDER_IDS.OpenCSG) {
+                      const allowed = controller.sidebarProps?.onRequireOpenCSGAuthentication?.() ?? true;
+                      if (!allowed) {
+                        return;
+                      }
                     }
+                    // Everything else is settled inside the dialog; navigating
+                    // to /models/:id as well would take the page out from under
+                    // the dialog that just opened.
+                    setLocalProviderID(item.id);
                     setDetailOpen(true);
                   }}
                 >

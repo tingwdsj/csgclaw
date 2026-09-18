@@ -28,6 +28,9 @@ export type ComputerDetailPaneProps = {
   onSelectAgent?: (item: AgentLike) => void;
   onStartAgent?: (item: AgentLike) => VoidOrPromise;
   runtimeSectionProps?: AgentRuntimeSectionProps;
+  /** Only the runtime cards — for embedding where the overview and the agent
+   *  list would duplicate what the host page already shows. */
+  runtimesOnly?: boolean;
   t?: TranslateFn;
 };
 
@@ -41,12 +44,14 @@ export function ComputerDetailPane({
   onCreateAgent = () => {},
   onStartAgent = () => {},
   runtimeSectionProps,
+  runtimesOnly = false,
   t = (key) => key,
 }: ComputerDetailPaneProps) {
   const runningAgents = agents.filter(isAgentRunning);
   const actionBusyKeys = busyKeys.length ? busyKeys : busyKey ? [busyKey] : [];
   return (
     <section className="entity-pane computer-detail-pane">
+      {runtimesOnly ? null : (
       <section className="computer-overview-card">
         <header className="entity-header">
           <div className="entity-avatar">
@@ -79,7 +84,9 @@ export function ComputerDetailPane({
           </div>
         </div>
       </section>
+      )}
       {runtimeSectionProps ? <AgentRuntimeSection {...runtimeSectionProps} /> : null}
+      {runtimesOnly ? null : (
       <section className="computer-agent-panel">
         <div className="section-header-inline">
           <div className="section-label">{t("computerAgentsSection")}</div>
@@ -135,6 +142,7 @@ export function ComputerDetailPane({
           )}
         </div>
       </section>
+      )}
     </section>
   );
 }

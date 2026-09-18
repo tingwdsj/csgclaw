@@ -140,7 +140,10 @@ describe("ModelProviderPage", () => {
 
   it("keeps the OpenCSG detail closed when authentication intercepts its card", async () => {
     const user = userEvent.setup();
-    const onSelectModelProvider = vi.fn(() => false);
+    // The card asks the auth guard directly now — it used to go through
+    // `onSelectModelProvider`, which also navigated to /models/:id as a side
+    // effect. Opening the dialog in place means that navigation is gone.
+    const onRequireOpenCSGAuthentication = vi.fn(() => false);
     renderModelProviderPage(
       normalizeModelProviderCatalog({
         providers: [
@@ -161,16 +164,14 @@ describe("ModelProviderPage", () => {
           authPending: false,
           authStatus: { authenticated: false },
           onLogin: vi.fn(),
-          onSelectModelProvider,
+          onRequireOpenCSGAuthentication,
         },
       },
     );
 
     await user.click(screen.getByRole("button", { name: /OpenCSG/ }));
 
-    expect(onSelectModelProvider).toHaveBeenCalledWith(expect.objectContaining({ id: "opencsg" }), {
-      requireAuthentication: true,
-    });
+    expect(onRequireOpenCSGAuthentication).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
