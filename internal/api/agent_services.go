@@ -42,6 +42,7 @@ type AgentRuntimeSupport interface {
 	GatewayRuntime() string
 	SetGatewayRuntime(string, string) error
 	SandboxProviderName() string
+	SandboxAvailability(context.Context) error
 	SetHubService(*hub.Service)
 	ResetSandboxRuntimes() error
 	RuntimeOptionsSchema(string) []agentruntime.RuntimeOptionSchema

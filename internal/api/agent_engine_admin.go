@@ -1,6 +1,10 @@
 package api
 
 import (
+	"context"
+	"net/http"
+	"time"
+
 	"csgclaw/internal/agentengine"
 	agent "csgclaw/internal/agentengine/agents"
 	agentruntime "csgclaw/internal/runtime"
@@ -9,6 +13,9 @@ import (
 	"slices"
 	"strings"
 )
+
+// Bounded so a wedged container runtime cannot hold the request open.
+const sandboxStatusTimeout = 5 * time.Second
 
 func engineCreateRequest(request agent.CreateRequest) agentengine.AgentCreateRequest {
 	return agentengine.AgentCreateRequest{
@@ -311,4 +318,32 @@ func serviceDetectionResults(input []agentengine.ProfileDetectionResult) []agent
 		})
 	}
 	return out
+}
+
+// sandboxStatusResponse tells the Web UI whether the configured sandbox
+// provider can actually run, so a first-time user learns about a missing or
+// stopped container runtime before they create their first sandboxed agent.
+type sandboxStatusResponse struct {
+	Provider  string `json:"provider"`
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+func (h *Handler) handleSandboxStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if h == nil || h.agentRuntime == nil {
+		http.Error(w, "agent runtime is not configured", http.StatusServiceUnavailable)
+		return
+	}
+	response := sandboxStatusResponse{Provider: h.agentRuntime.SandboxProviderName(), Available: true}
+	ctx, cancel := context.WithTimeout(r.Context(), sandboxStatusTimeout)
+	defer cancel()
+	if err := h.agentRuntime.SandboxAvailability(ctx); err != nil {
+		response.Available = false
+		response.Reason = err.Error()
+	}
+	writeJSON(w, http.StatusOK, response)
 }

@@ -169,6 +169,21 @@ func (s *Controller) SandboxProviderName() string {
 	return s.sandboxProviderName()
 }
 
+// SandboxAvailability reports whether the configured sandbox provider can
+// actually run. Unlike a path check it asks the engine, so it also catches a
+// runtime that is installed but not started — the failure users hit after
+// everything else already looked fine.
+func (s *Controller) SandboxAvailability(ctx context.Context) error {
+	if s == nil || s.sandbox == nil {
+		return fmt.Errorf("no sandbox provider is configured")
+	}
+	checker, ok := s.sandbox.(sandbox.AvailabilityChecker)
+	if !ok {
+		return nil
+	}
+	return checker.CheckAvailability(ctx)
+}
+
 func (s *Controller) setGatewayWorkPhase(p uint32) {
 	if s == nil {
 		return

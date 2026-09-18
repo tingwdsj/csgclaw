@@ -17,6 +17,7 @@ func (h *Handler) registerCoreRoutes(router chi.Router) {
 	router.Get("/healthz", h.handleHealthz)
 	router.Route("/api/v1", func(r chi.Router) {
 		r.Get("/version", h.getVersion)
+		r.Get("/sandbox/status", h.getSandboxStatus)
 		r.Route("/upgrade", func(r chi.Router) {
 			r.Get("/status", h.getUpgradeStatus)
 			r.Put("/channel", h.updateUpgradeChannel)

@@ -93,6 +93,8 @@ import "@/components/business/MessageContent/MessageContent.css";
 import { avatarFallbackText } from "@/shared/avatar";
 import { localizeTemplateSourceTag } from "@/shared/i18n";
 import type { AgentTemplatePublishTarget } from "@/api/hub";
+import { ManagerSetupGuide } from "./ManagerSetupGuide";
+import type { SandboxStatus } from "@/api/sandbox";
 import {
   Button,
   Checkbox,
@@ -158,6 +160,7 @@ export type AgentDetailPaneProps = {
   modelError?: unknown;
   modelOptions?: ModelProviderOption[];
   modelProviders?: ModelProviderCatalog | null;
+  sandboxStatus?: SandboxStatus | null;
   models?: string[];
   notice?: string;
   noticeTone?: AgentNoticeTone;
@@ -261,6 +264,7 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
     publishDisabled = false,
     publishError = "",
     modelProviders = null,
+    sandboxStatus = null,
     saveError = "",
     saveBillingURL = "",
     locale = "en",
@@ -709,6 +713,16 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
                 <span className="status-pill profile-state-pill warn">{t("profileRestartRequired")}</span>
               ) : null}
             </div>
+            {isManager ? (
+              <ManagerSetupGuide
+                incomplete={incomplete}
+                modelID={String(draft?.model_id || "")}
+                modelProviderID={String(draft?.model_provider_id || "")}
+                modelProviders={modelProviders}
+                runtimeStatus={sandboxStatus}
+                t={t}
+              />
+            ) : null}
             {draft ? (
               isEditingDescription ? (
                 <label className="field entity-description-field">

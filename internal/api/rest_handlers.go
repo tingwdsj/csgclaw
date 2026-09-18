@@ -3,6 +3,9 @@ package api
 import "net/http"
 
 func (h *Handler) getVersion(w http.ResponseWriter, r *http.Request) { h.handleVersion(w, r) }
+func (h *Handler) getSandboxStatus(w http.ResponseWriter, r *http.Request) {
+	h.handleSandboxStatus(w, r)
+}
 func (h *Handler) getUpgradeStatus(w http.ResponseWriter, r *http.Request) {
 	h.handleUpgradeStatus(w, r)
 }

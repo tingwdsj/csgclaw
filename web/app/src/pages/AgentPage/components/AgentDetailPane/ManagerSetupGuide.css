@@ -1,0 +1,104 @@
+
+/* First-run guide on the Manager: why it matters, how many steps, which one. */
+.manager-setup-guide {
+  padding: 14px 16px;
+  border: 1px solid var(--gray-200, #eaecf0);
+  border-radius: 10px;
+  background: var(--gray-25, #fcfcfd);
+  display: grid;
+  gap: 10px;
+}
+
+.manager-setup-guide h2 {
+  margin: 0;
+  color: var(--gray-900, #101828);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.manager-setup-guide p {
+  margin: 0;
+  color: var(--gray-600, #475467);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.manager-setup-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.manager-setup-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gray-700, #344054);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.manager-setup-step-mark {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--gray-200, #eaecf0);
+  color: var(--gray-600, #475467);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.manager-setup-step[data-done="true"] .manager-setup-step-mark {
+  background: rgba(23, 178, 106, 0.14);
+  color: #027a48;
+}
+
+.manager-setup-step[data-current="true"] .manager-setup-step-mark {
+  background: var(--gray-900, #101828);
+  color: var(--white, #fff);
+}
+
+.manager-setup-step-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.manager-setup-step-state {
+  flex: 0 0 auto;
+  color: var(--gray-500);
+  font-size: 12px;
+}
+
+.manager-setup-step[data-done="true"] .manager-setup-step-state {
+  color: #027a48;
+}
+
+.manager-setup-runtime {
+  padding-top: 8px;
+  border-top: 1px solid var(--gray-100, #f2f4f7);
+}
+
+.manager-setup-runtime[data-ok="true"] {
+  color: var(--gray-500);
+}
+
+:root[data-theme="dark"] .manager-setup-guide {
+  border-color: var(--gray-700);
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme="dark"] .manager-setup-guide h2 {
+  color: var(--white);
+}
+
+:root[data-theme="dark"] .manager-setup-guide p,
+:root[data-theme="dark"] .manager-setup-step {
+  color: var(--gray-300);
+}

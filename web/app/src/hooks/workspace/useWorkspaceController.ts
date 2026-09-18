@@ -24,6 +24,7 @@ import { useConfigController } from "./useConfigController";
 import { useAuthController } from "./useAuthController";
 import { useOpenCSGAuthGuard } from "./useOpenCSGAuthGuard";
 import { useConnectorController } from "./useConnectorController";
+import { useSandboxStatus } from "./useSandboxStatus";
 import { useAgentController } from "./useAgentController";
 import { useConversationController } from "./useConversationController";
 import { useProfilePreviewController } from "./useProfilePreviewController";
@@ -290,6 +291,7 @@ export function useWorkspaceController() {
     [auth.environment.aiGatewayBaseURL, openCSGAuthGuard.authenticated, rawModelProviders, t],
   );
   const connectors = useConnectorController(t);
+  const sandboxStatus = useSandboxStatus();
   const navigateAfterSkillDelete = useCallback(
     (nextSkill: SkillSummary | null) => {
       if (!nextSkill?.name) {
@@ -1122,6 +1124,7 @@ export function useWorkspaceController() {
     agentViewProps: {
       ...agent.agentViewProps,
       activeRoom: conversation.activeChannel,
+      sandboxStatus: sandboxStatus.status,
     },
     computerViewProps: {
       ...agent.computerViewProps,

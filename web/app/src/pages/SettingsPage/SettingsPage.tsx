@@ -61,6 +61,7 @@ export function SettingsPage() {
   const authEnvironmentDraft = sidebar.authEnvironment ?? uncontrolledAuthEnvironmentDraft;
   const modelProviderCount = sidebar.modelProviders?.providers?.length ?? 0;
   const currentMember = sidebar.usersById?.get(sidebar.currentUserID) ?? null;
+  const sandboxStatus = controller.agentViewProps?.sandboxStatus ?? null;
   const signedIn = isAuthenticated(sidebar.authStatus);
   const accountName =
     sidebar.authStatus.name ||
@@ -223,7 +224,14 @@ export function SettingsPage() {
         <SettingsRow title={sidebar.t("settingsRuntime")} description={sidebar.t("settingsRuntimeDescription")}>
           <div className={styles.stack}>
             <div className={styles.settingLine}>
-              <span className={styles.controlLabel}>{sidebar.t("settingsRuntimeManage")}</span>
+              <span className={styles.controlLabel}>
+                {/* Whether the engine is actually reachable, not just configured. */}
+                {sandboxStatus
+                  ? sandboxStatus.available
+                    ? sidebar.t("setupRuntimeReady", { provider: sandboxStatus.provider })
+                    : sidebar.t("setupRuntimeUnavailable", { provider: sandboxStatus.provider })
+                  : sidebar.t("settingsRuntimeManage")}
+              </span>
               <Button
                 className={styles.designButton}
                 variant="secondaryGray"
