@@ -109,6 +109,13 @@ type ComposerMentionState = {
 type DraftsByConversationId = Record<string, ComposerSegment[]>;
 type DraftsByThreadKey = Record<string, ComposerSegment[]>;
 type AttachmentDraftsByKey = Record<string, AttachmentDraft[]>;
+
+/**
+ * The conversations home has no conversation yet, but it does have the
+ * composer. Its state needs a key that is not the empty string, which all over
+ * this file means "nothing is open"; a room id never looks like this.
+ */
+export const MANAGER_HOME_COMPOSER_KEY = "manager-home";
 type ComposerErrorsByKey = Record<string, string>;
 type ComposerSendState = {
   error: string;
@@ -494,9 +501,14 @@ export function useConversationController({
   const [memberActionBusyID, setMemberActionBusyID] = useState("");
   const [memberActionError, setMemberActionError] = useState("");
   const [composerErrorsByConversationId, setComposerErrorsByConversationId] = useState<ComposerErrorsByKey>({});
-  const [attachmentWarning, setAttachmentWarning] = useAttachmentWarning(activeConversationId);
-  const [managerHomeAttachments, setManagerHomeAttachments] = useState<AttachmentDraft[]>([]);
-  const [managerHomeAttachmentWarning, setManagerHomeAttachmentWarning] = useState("");
+  /**
+   * The key the composer's own state is filed under. Usually the conversation it
+   * is writing to; on the conversations home there is no conversation yet, so it
+   * gets a slot of its own rather than the empty key — `!key` throughout this
+   * file means "no composer", and the home has one.
+   */
+  const composerKey = activeConversationId || MANAGER_HOME_COMPOSER_KEY;
+  const [attachmentWarning, setAttachmentWarning] = useAttachmentWarning(composerKey);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const sendAbortControllersRef = useRef<Record<string, AbortController>>({});
   const sendLocksRef = useRef<Record<string, boolean>>({});
@@ -520,7 +532,7 @@ export function useConversationController({
   }, []);
 
   const setComposerError = useCallback(
-    (error: string, conversationID = activeConversationId) => {
+    (error: string, conversationID = composerKey) => {
       if (!conversationID) {
         return;
       }
@@ -535,9 +547,9 @@ export function useConversationController({
         return { ...current, [conversationID]: error };
       });
     },
-    [activeConversationId],
+    [composerKey],
   );
-  const composerError = composerErrorsByConversationId[activeConversationId] ?? attachmentWarning;
+  const composerError = composerErrorsByConversationId[composerKey] ?? attachmentWarning;
 
   const usersById = useMemo(() => buildUsersById(data?.users), [data]);
 
@@ -568,6 +580,12 @@ export function useConversationController({
     () => data?.rooms.find((item) => item.id === activeConversationId) ?? null,
     [data, activeConversationId],
   );
+  /**
+   * No conversation is selected — the conversations home. Its composer is the
+   * conversation composer, and what it sends is addressed to the Manager, so it
+   * offers the same commands and mentions a Manager conversation would.
+   */
+  const onConversationsHome = !activeConversation;
   const visibleMessages = useMemo(() => {
     if (!activeConversation) {
       return [];
@@ -722,25 +740,39 @@ export function useConversationController({
     : [];
   const inviteActionLabel = t("memberManagement");
 
+  /**
+   * Who the composer may mention. The conversation's members — except on the
+   * conversations home, where there is no conversation yet and the only member
+   * is the Manager the message is already addressed to. The composer's own
+   * placeholder promises mentions, so they have to work there too.
+   */
+  const mentionableParticipantIDs = useMemo(() => {
+    if (onConversationsHome) {
+      return new Set(
+        [managerAgentUserID, MANAGER_PARTICIPANT_ID]
+          .map((id) => participantIDForLocalIdentity(id))
+          .filter(Boolean),
+      );
+    }
+    return conversationMemberParticipantIDs(activeConversation);
+  }, [activeConversation, managerAgentUserID, onConversationsHome]);
   const mentionCandidates = useMemo(() => {
     if (!data || !composerMentionState) {
       return [];
     }
-    const allowed = conversationMemberParticipantIDs(activeConversation);
     return getMentionCandidates(
-      data.users.filter((user) => allowed.has(participantIDForLocalIdentity(user.id))),
+      data.users.filter((user) => mentionableParticipantIDs.has(participantIDForLocalIdentity(user.id))),
       composerMentionState.query,
     );
-  }, [data, activeConversation, composerMentionState]);
+  }, [data, composerMentionState, mentionableParticipantIDs]);
   const mentionableUsersByName = useMemo(() => {
     const result = new Map<string, IMUser>();
     const duplicateNames = new Set<string>();
     if (!data) {
       return result;
     }
-    const allowed = conversationMemberParticipantIDs(activeConversation);
     data.users
-      .filter((user) => allowed.has(participantIDForLocalIdentity(user.id)))
+      .filter((user) => mentionableParticipantIDs.has(participantIDForLocalIdentity(user.id)))
       .forEach((user) => {
         const name = String(user.name ?? "")
           .trim()
@@ -756,20 +788,22 @@ export function useConversationController({
         result.set(name, user);
       });
     return result;
-  }, [data, activeConversation]);
+  }, [data, mentionableParticipantIDs]);
 
   const draftSegments = useMemo(
-    () => normalizeComposerSegmentsForDisplay(draftsByConversationId[activeConversationId] ?? []),
-    [draftsByConversationId, activeConversationId],
+    () => normalizeComposerSegmentsForDisplay(draftsByConversationId[composerKey] ?? []),
+    [draftsByConversationId, composerKey],
   );
   const draftText = useMemo(() => segmentsToPlainText(draftSegments), [draftSegments]);
   const attachmentDrafts = useMemo(
-    () => attachmentDraftsByConversationId[activeConversationId] ?? [],
-    [attachmentDraftsByConversationId, activeConversationId],
+    () => attachmentDraftsByConversationId[composerKey] ?? [],
+    [attachmentDraftsByConversationId, composerKey],
   );
-  const composerSendState = composerSendStatesByConversationId[activeConversationId] ?? idleComposerSendState;
-  const removedAttachment = removedAttachmentsByConversationId[activeConversationId];
-  const slashPickerEnabled = Boolean((hasActiveConversationAgent || logAgent?.id) && !slashPickerDismissed);
+  const composerSendState = composerSendStatesByConversationId[composerKey] ?? idleComposerSendState;
+  const removedAttachment = removedAttachmentsByConversationId[composerKey];
+  const slashPickerEnabled = Boolean(
+    (hasActiveConversationAgent || logAgent?.id || onConversationsHome) && !slashPickerDismissed,
+  );
   const slashPickerState = useMemo(
     () =>
       buildSlashPickerState({
@@ -818,21 +852,21 @@ export function useConversationController({
   const isAnySlashPickerNeeded = slashPickerActive || threadSlashPickerActive;
 
   useEffect(() => {
-    if (!activeConversationId || !removedAttachment) {
+    if (!composerKey || !removedAttachment) {
       return;
     }
     const remaining = Math.max(0, 5000 - (Date.now() - removedAttachment.removedAt));
     const timeout = window.setTimeout(() => {
       setRemovedAttachmentsByConversationId((current) => {
-        if (current[activeConversationId] !== removedAttachment) {
+        if (current[composerKey] !== removedAttachment) {
           return current;
         }
-        const { [activeConversationId]: _removed, ...rest } = current;
+        const { [composerKey]: _removed, ...rest } = current;
         return rest;
       });
     }, remaining);
     return () => window.clearTimeout(timeout);
-  }, [activeConversationId, removedAttachment]);
+  }, [composerKey, removedAttachment]);
 
   useEffect(() => {
     const selection = activeThreadSelectionRef.current;
@@ -1181,7 +1215,7 @@ export function useConversationController({
       setComposerError(managerBlocked);
       return;
     }
-    if (!data?.current_user_id || !activeConversation || (!draftText.trim() && attachmentDrafts.length === 0)) {
+    if (!data?.current_user_id || (!draftText.trim() && attachmentDrafts.length === 0)) {
       return;
     }
     if (composerSendState.status === "sending") {
@@ -1197,26 +1231,32 @@ export function useConversationController({
       return;
     }
 
-    const roomID = activeConversation.id;
+    // On the conversations home the room the message goes to does not exist
+    // yet, so it is not the key the composer's state is filed under: the send
+    // creates (or reopens) the Manager conversation and then addresses it.
+    const roomID = activeConversation?.id ?? (await ensureManagerConversation());
+    if (!roomID) {
+      return;
+    }
     const senderID = data.current_user_id;
     const attachments = attachmentDrafts.map((draft) => draft.file);
     const serializedDraft = serializeComposerSegments(draftSegments);
     const content = normalizeSlashShorthandForPayload(serializedDraft);
     const fingerprint = messageFingerprint(content, attachmentDrafts);
-    if (sendLocksRef.current[roomID]) {
+    if (sendLocksRef.current[composerKey]) {
       return;
     }
-    sendLocksRef.current[roomID] = true;
-    const pending = pendingClientMessagesRef.current[roomID];
+    sendLocksRef.current[composerKey] = true;
+    const pending = pendingClientMessagesRef.current[composerKey];
     const clientMessage = pending?.fingerprint === fingerprint ? pending : { fingerprint, id: newClientMessageID() };
-    pendingClientMessagesRef.current[roomID] = clientMessage;
-    setComposerError("", roomID);
+    pendingClientMessagesRef.current[composerKey] = clientMessage;
+    setComposerError("", composerKey);
     const abortController = new AbortController();
-    sendAbortControllersRef.current[roomID]?.abort();
-    sendAbortControllersRef.current[roomID] = abortController;
+    sendAbortControllersRef.current[composerKey]?.abort();
+    sendAbortControllersRef.current[composerKey] = abortController;
     setComposerSendStatesByConversationId((current) => ({
       ...current,
-      [roomID]: { error: "", progress: attachments.length > 0 ? 0 : 100, status: "sending" },
+      [composerKey]: { error: "", progress: attachments.length > 0 ? 0 : 100, status: "sending" },
     }));
     try {
       const created = await sendMessageRequest(
@@ -1235,7 +1275,7 @@ export function useConversationController({
               ? (progress) => {
                   setComposerSendStatesByConversationId((current) => ({
                     ...current,
-                    [roomID]: { error: "", progress, status: "sending" },
+                    [composerKey]: { error: "", progress, status: "sending" },
                   }));
                 }
               : undefined,
@@ -1243,40 +1283,37 @@ export function useConversationController({
       );
       setBootstrapData((current) => appendMessageToData(current, roomID, created));
       messageListAutoScroll.follow("smooth");
-      clearComposer(roomID);
-      delete pendingClientMessagesRef.current[roomID];
+      clearComposer(composerKey);
+      delete pendingClientMessagesRef.current[composerKey];
       setComposerSendStatesByConversationId((current) => ({
         ...current,
-        [roomID]: idleComposerSendState,
+        [composerKey]: idleComposerSendState,
       }));
     } catch (err) {
       if (messageUsesOpenCSG && handleOpenCSGAuthenticationError(err)) {
-        setComposerError("", roomID);
+        setComposerError("", composerKey);
         setComposerSendStatesByConversationId((current) => ({
           ...current,
-          [roomID]: idleComposerSendState,
+          [composerKey]: idleComposerSendState,
         }));
         return;
       }
       const message = isAbortError(err) ? t("sendStopped") : errorMessage(err, t("sendFailed"));
-      setComposerError(message, roomID);
+      setComposerError(message, composerKey);
       setComposerSendStatesByConversationId((current) => ({
         ...current,
-        [roomID]: { error: message, progress: current[roomID]?.progress ?? 0, status: "failed" },
+        [composerKey]: { error: message, progress: current[composerKey]?.progress ?? 0, status: "failed" },
       }));
     } finally {
-      delete sendLocksRef.current[roomID];
-      if (sendAbortControllersRef.current[roomID] === abortController) {
-        delete sendAbortControllersRef.current[roomID];
+      delete sendLocksRef.current[composerKey];
+      if (sendAbortControllersRef.current[composerKey] === abortController) {
+        delete sendAbortControllersRef.current[composerKey];
       }
     }
   }
 
   function stopSending(): void {
-    if (!activeConversationId) {
-      return;
-    }
-    sendAbortControllersRef.current[activeConversationId]?.abort();
+    sendAbortControllersRef.current[composerKey]?.abort();
   }
 
   function preserveMessagePosition(messageID: string) {
@@ -1526,71 +1563,44 @@ export function useConversationController({
   }
 
   /**
-   * Sends the first message of a conversation with the Manager, creating the
-   * session as part of the send. Returns an error to show, or "" on success.
+   * The conversation a send from the conversations home goes to: the Manager's,
+   * created if there is not one yet. Returns "" when the room could not be
+   * opened, having reported why.
    *
-   * This is the conversations home's send. It does not go through
-   * `sendMessage`, which reads the composer state of a conversation that does
-   * not exist yet — by the time the room is created, the closure `sendMessage`
-   * captured still points at the previous (empty) selection.
+   * Same rule as the "+" button next to an agent: an untouched conversation with
+   * the Manager is reopened rather than opening a second blank one.
    */
-  async function startManagerConversation(openingMessage: string): Promise<string> {
-    const text = openingMessage.trim();
-    const attachments = managerHomeAttachments.map((draft) => draft.file);
-    if (!text && attachments.length === 0) {
+  async function ensureManagerConversation(): Promise<string> {
+    if (!data?.current_user_id) {
       return "";
     }
-    if (!data?.current_user_id) {
-      return t("loadingFailed");
-    }
-    const blocked = managerSendBlockedReason();
-    if (blocked) {
-      return blocked;
-    }
-    const senderID = data.current_user_id;
     const targetID = managerAgentUserID;
-    // Same rule as the "+" button next to an agent: an untouched conversation
-    // with the Manager is reused rather than opening a second blank one.
     const reusable = rooms.find(
       (room) =>
         isDirectConversation(room) &&
         room.members.some((memberID) => localIdentitiesMatch(memberID, targetID)) &&
         !conversationHasMessages(room),
     );
-    let roomID = reusable?.id ?? "";
+    if (reusable) {
+      selectConversation(reusable.id);
+      setComposerError("");
+      return reusable.id;
+    }
     try {
-      if (!roomID) {
-        const room = await createRoomRequest({
-          type: RoomTypes.free,
-          creator_id: senderID,
-          member_ids: [targetID],
-          direct: true,
-          locale,
-        });
-        setBootstrapData((current) => upsertConversationInData(current, room));
-        roomID = room.id;
-      }
-      selectConversation(roomID);
-      setComposerError("", roomID);
-      const sent = await sendMessageRequest({
-        room_id: roomID,
-        sender_id: senderID,
-        content: text,
-        client_message_id: newClientMessageID(),
+      const room = await createRoomRequest({
+        type: RoomTypes.free,
+        creator_id: data.current_user_id,
+        member_ids: [targetID],
+        direct: true,
         locale,
-        attachments,
       });
-      setBootstrapData((current) => appendMessageToData(current, roomID, sent));
-      // They belong to the conversation now; a second send from the home (after
-      // navigating back) must not re-attach them.
-      setManagerHomeAttachments([]);
-      setManagerHomeAttachmentWarning("");
-      messageListAutoScroll.follow("smooth");
-      return "";
+      setBootstrapData((current) => upsertConversationInData(current, room));
+      selectConversation(room.id);
+      setComposerError("");
+      return room.id;
     } catch (err) {
-      const message = localizeAPIError(err, t, errorMessage(err, t("sendFailed")));
-      setComposerError(message, roomID);
-      return message;
+      setComposerError(localizeAPIError(err, t, t("sendFailed")));
+      return "";
     }
   }
 
@@ -1745,12 +1755,12 @@ export function useConversationController({
 
   function applySlashCandidate(name: string | null | undefined, editor?: HTMLElement | null) {
     const skillName = String(name || "").trim();
-    if (!skillName || !activeConversationId) {
+    if (!skillName || !composerKey) {
       return;
     }
     const nextSegments = slashCommandInputSegments(skillName);
     applySlashSuggestionToComposer(editor ?? editorRef.current, nextSegments, (committedSegments) =>
-      setDraftsByConversationId((current) => updateDrafts(current, activeConversationId, committedSegments)),
+      setDraftsByConversationId((current) => updateDrafts(current, composerKey, committedSegments)),
     );
     setComposerSlashQuery(null);
     setSlashIndex(0);
@@ -1887,11 +1897,11 @@ export function useConversationController({
 
   function syncComposerFromEditor() {
     const editor = editorRef.current;
-    if (!editor || !activeConversationId) {
+    if (!editor || !composerKey) {
       return;
     }
     const segments = parseComposerSegments(editor) as ComposerSegment[];
-    setDraftsByConversationId((current) => updateDrafts(current, activeConversationId, segments));
+    setDraftsByConversationId((current) => updateDrafts(current, composerKey, segments));
     setComposerMentionState(getComposerMentionState(editor) as ComposerMentionState | null);
     setComposerSlashQuery(getComposerSlashQueryAtSelection(editor));
   }
@@ -1902,17 +1912,18 @@ export function useConversationController({
       editor.innerHTML = "";
       editor.focus();
     }
-    if (conversationID) {
-      setDraftsByConversationId((current) => updateDrafts(current, conversationID, []));
-      setAttachmentDraftsByConversationId((current) => updateAttachmentDrafts(current, conversationID, []));
-      setRemovedAttachmentsByConversationId((current) => {
-        if (!current[conversationID]) {
-          return current;
-        }
-        const { [conversationID]: _removed, ...rest } = current;
-        return rest;
-      });
+    if (!conversationID) {
+      return;
     }
+    setDraftsByConversationId((current) => updateDrafts(current, conversationID, []));
+    setAttachmentDraftsByConversationId((current) => updateAttachmentDrafts(current, conversationID, []));
+    setRemovedAttachmentsByConversationId((current) => {
+      if (!current[conversationID]) {
+        return current;
+      }
+      const { [conversationID]: _removed, ...rest } = current;
+      return rest;
+    });
     if (conversationID === activeConversationId) {
       setComposerMentionState(null);
       setComposerSlashQuery(null);
@@ -1920,7 +1931,7 @@ export function useConversationController({
   }
 
   function addComposerAttachments(files: File[]): void {
-    if (!activeConversationId || files.length === 0) {
+    if (!composerKey || files.length === 0) {
       return;
     }
     const selection = selectAttachmentFiles(files, attachmentDrafts);
@@ -1931,16 +1942,16 @@ export function useConversationController({
     const nextDrafts = createAttachmentDrafts(selection.files, attachmentDrafts.length);
     setAttachmentDraftsByConversationId((current) => {
       const existing = current[activeConversationId] ?? [];
-      return updateAttachmentDrafts(current, activeConversationId, [...existing, ...nextDrafts]);
+      return updateAttachmentDrafts(current, composerKey, [...existing, ...nextDrafts]);
     });
     setComposerSendStatesByConversationId((current) => ({
       ...current,
-      [activeConversationId]: idleComposerSendState,
+      [composerKey]: idleComposerSendState,
     }));
   }
 
   function removeComposerAttachment(id: string): void {
-    if (!activeConversationId) {
+    if (!composerKey) {
       return;
     }
     const index = attachmentDrafts.findIndex((draft) => draft.id === id);
@@ -1949,10 +1960,10 @@ export function useConversationController({
     }
     setAttachmentWarning("");
     setRemovedAttachmentsByConversationId((current) => {
-      const existing = current[activeConversationId]?.attachments ?? [];
+      const existing = current[composerKey]?.attachments ?? [];
       return {
         ...current,
-        [activeConversationId]: {
+        [composerKey]: {
           attachments: [...existing, { draft: attachmentDrafts[index], index }],
           removedAt: Date.now(),
         },
@@ -1967,45 +1978,12 @@ export function useConversationController({
     );
     setComposerSendStatesByConversationId((current) => ({
       ...current,
-      [activeConversationId]: idleComposerSendState,
+      [composerKey]: idleComposerSendState,
     }));
   }
 
-  /**
-   * Attachments for the conversations home's first message. They cannot go in
-   * `attachmentDraftsByConversationId`: that map is keyed by conversation, and
-   * the whole point of the home is that no conversation exists yet. They move
-   * onto the conversation when the send creates it — `startManagerConversation`
-   * hands them to the request and then clears them.
-   */
-  function addManagerHomeAttachments(files: File[]): void {
-    if (files.length === 0) {
-      return;
-    }
-    const selection = selectAttachmentFiles(files, managerHomeAttachments);
-    setManagerHomeAttachmentWarning(attachmentSelectionError(selection, t));
-    if (selection.files.length === 0) {
-      return;
-    }
-    setManagerHomeAttachments((current) => [
-      ...current,
-      ...createAttachmentDrafts(selection.files, current.length),
-    ]);
-  }
-
-  function removeManagerHomeAttachment(id: string): void {
-    if (!managerHomeAttachments.some((draft) => draft.id === id)) {
-      return;
-    }
-    setManagerHomeAttachmentWarning("");
-    setManagerHomeAttachments((current) => current.filter((draft) => draft.id !== id));
-  }
-
   function undoRemoveComposerAttachment(): void {
-    if (!activeConversationId) {
-      return;
-    }
-    const removed = removedAttachmentsByConversationId[activeConversationId];
+    const removed = removedAttachmentsByConversationId[composerKey];
     if (!removed || removed.attachments.length === 0) {
       return;
     }
@@ -2015,10 +1993,10 @@ export function useConversationController({
         const insertAt = Math.max(0, Math.min(attachment.index, restored.length));
         restored = [...restored.slice(0, insertAt), attachment.draft, ...restored.slice(insertAt)];
       }
-      return updateAttachmentDrafts(current, activeConversationId, restored);
+      return updateAttachmentDrafts(current, composerKey, restored);
     });
     setRemovedAttachmentsByConversationId((current) => {
-      const { [activeConversationId]: _removed, ...rest } = current;
+      const { [composerKey]: _removed, ...rest } = current;
       return rest;
     });
   }
@@ -2089,7 +2067,6 @@ export function useConversationController({
     openManagerConversationWithSkill,
     openCreateRoomModal,
     createAgentConversation,
-    startManagerConversation,
     conversationViewProps: {
       conversation: selectedConversation,
       visibleMessages,
@@ -2156,10 +2133,6 @@ export function useConversationController({
       onAddAttachments: addComposerAttachments,
       onRemoveAttachment: removeComposerAttachment,
       onUndoRemoveAttachment: undoRemoveComposerAttachment,
-      managerHomeAttachments,
-      managerHomeAttachmentWarning,
-      onAddManagerHomeAttachments: addManagerHomeAttachments,
-      onRemoveManagerHomeAttachment: removeManagerHomeAttachment,
       mentionableUsersByName,
       onSyncComposer: syncComposerFromEditor,
       onComposerKeyDown,

@@ -68,106 +68,25 @@
   line-height: 20px;
 }
 
-/* The conversation composer's own numbers, so the round add and send controls
-   keep the size they have everywhere else. */
-.composer {
-  --composer-add-control-size: 40px;
-  --composer-add-icon-size: 22px;
-  --composer-send-control-size: 44px;
-  --composer-send-icon-size: 20px;
-
+/* The composer already draws its own box (`.composer-box`), so this only sets
+   the measure and takes off the bar chrome it wears in a conversation: there it
+   is a full-width footer with a top rule and its own background, and here it is
+   a block in the middle of the screen. */
+.composerShell {
   width: 100%;
   max-width: 640px;
-  padding: 8px 12px 8px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--field);
-  display: grid;
-  gap: 4px;
 }
 
-.composer:focus-within {
-  border-color: var(--primary);
-}
-
-/* The composer puts its two controls at the opposite ends of one row, with the
-   send action on the right; the box here mirrors that so the eye lands in the
-   same place it will once the conversation exists. */
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 2px 2px 0;
-}
-
-/* The status line and the send button travel together, so `space-between`
-   leaves the add control alone on the left the way the composer has it. */
-.toolbarActions {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
-}
-
-.sendState {
-  min-width: 0;
-  max-width: 160px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 18px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.input {
-  width: 100%;
-  padding: 0 4px;
-  border: 0;
+.composerShell > :global(.composer) {
+  padding: 0;
+  border-top: 0;
   background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  line-height: 22px;
 }
 
-/* `:root body textarea` in shared/styles/inputs.css gives every textarea a
-   border, a fill, a shadow, a 116px minimum and a resize grip. This one is a
-   field inside a box that already draws all of that, so its own chrome reads as
-   a second box inside the first. Two classes, because one does not outrank
-   `:root body textarea`. The conversation composer is a contenteditable div and
-   so never met this. */
-.composer .input {
-  min-height: 44px;
-  padding: 4px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+/* Focusing used to tint the box's border and stack a focus ring on it, which on
+   an otherwise empty screen reads as a blue rectangle around the whole thing.
+   The caret already says where you are. */
+.composerShell > :global(.composer) :global(.composer-box:focus-within) {
+  border-color: var(--line);
   box-shadow: none;
-  resize: none;
-}
-
-.input:focus,
-.input:focus-visible {
-  outline: none;
-}
-
-.input::placeholder {
-  color: var(--muted);
-}
-
-.error {
-  max-width: 640px;
-  color: var(--danger);
-  font-size: 12px;
-  line-height: 18px;
-  text-align: center;
-}
-
-.secondary {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 18px;
-  text-align: center;
 }

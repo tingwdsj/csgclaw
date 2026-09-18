@@ -229,7 +229,7 @@ describe("useConversationController", () => {
     apiMocks.sendMessageRequest.mockReset();
   });
 
-  describe("starting the conversation from the conversations home", () => {
+  describe("sending the first message from the conversations home", () => {
     const managerUser: IMUser = {
       id: "u-manager",
       name: "manager",
@@ -242,113 +242,126 @@ describe("useConversationController", () => {
       rooms: [],
       users: [users[0], managerUser],
     };
+    const managerRoom = {
+      id: "room-manager",
+      is_direct: true,
+      members: ["u-admin", "u-manager"],
+      messages: [],
+      title: "manager",
+    };
 
-    it("creates the manager conversation and sends the opening message", async () => {
-      apiMocks.createRoomRequest.mockResolvedValue({
-        id: "room-manager",
-        is_direct: true,
-        members: ["u-admin", "u-manager"],
-        messages: [],
-        title: "manager",
+    /** Types into the composer the way the editor does: write, then sync. */
+    function typeDraft(result: { current: { conversationViewProps: { editorRef: { current: HTMLDivElement | null }; onSyncComposer: () => void } } }, text: string) {
+      const editor = document.createElement("div");
+      editor.textContent = text;
+      act(() => {
+        result.current.conversationViewProps.editorRef.current = editor;
+        result.current.conversationViewProps.onSyncComposer();
       });
+    }
+
+    function renderHome(options: { data?: IMData; managerProfileIncomplete?: boolean } = {}) {
+      return renderConversationController({
+        activeConversationId: "",
+        data: options.data ?? emptyData,
+        managerProfileIncomplete: options.managerProfileIncomplete,
+      });
+    }
+
+    it("creates the Manager conversation and sends the message there", async () => {
+      apiMocks.createRoomRequest.mockResolvedValue(managerRoom);
       apiMocks.sendMessageRequest.mockResolvedValue(successfulMessage("hello there"));
-      const { result } = renderConversationController({ data: emptyData });
+      const { result } = renderHome();
+      typeDraft(result, "hello there");
 
-      let error = "unset";
       await act(async () => {
-        error = await result.current.startManagerConversation("hello there");
+        await result.current.conversationViewProps.onSendMessage();
       });
 
-      expect(error).toBe("");
       expect(apiMocks.createRoomRequest).toHaveBeenCalledWith(
         expect.objectContaining({ direct: true, member_ids: ["manager"] }),
       );
       expect(apiMocks.sendMessageRequest).toHaveBeenCalledWith(
         expect.objectContaining({ room_id: "room-manager", content: "hello there" }),
+        expect.anything(),
       );
     });
 
-    it("reuses an untouched manager conversation instead of opening a second one", async () => {
+    it("reuses an untouched Manager conversation instead of opening a second one", async () => {
       apiMocks.sendMessageRequest.mockResolvedValue(successfulMessage("hi"));
-      // Same manager, addressed by the id the workspace actually holds.
-      const { result } = renderConversationController({
+      const { result } = renderHome({
         data: {
           current_user_id: "u-admin",
-          rooms: [
-            {
-              id: "room-existing",
-              is_direct: true,
-              members: ["u-admin", "u-manager"],
-              messages: [],
-              title: "manager",
-            },
-          ],
+          rooms: [{ ...managerRoom, id: "room-existing" }],
           users: [users[0], managerUser],
         },
       });
+      typeDraft(result, "hi");
 
       await act(async () => {
-        await result.current.startManagerConversation("hi");
+        await result.current.conversationViewProps.onSendMessage();
       });
 
       expect(apiMocks.createRoomRequest).not.toHaveBeenCalled();
       expect(apiMocks.sendMessageRequest).toHaveBeenCalledWith(
         expect.objectContaining({ room_id: "room-existing" }),
+        expect.anything(),
       );
     });
 
     it("reports an incomplete Manager profile without creating anything", async () => {
-      const { result } = renderConversationController({
-        data: emptyData,
-        managerProfileIncomplete: true,
-      });
+      const { result } = renderHome({ managerProfileIncomplete: true });
+      typeDraft(result, "hello");
 
-      let error = "";
       await act(async () => {
-        error = await result.current.startManagerConversation("hello");
+        await result.current.conversationViewProps.onSendMessage();
       });
 
-      expect(error).toBe("profileIncomplete");
+      expect(result.current.conversationViewProps.composerError).toBe("profileIncomplete");
       expect(apiMocks.createRoomRequest).not.toHaveBeenCalled();
       expect(apiMocks.sendMessageRequest).not.toHaveBeenCalled();
     });
 
-    it("carries files picked on the home into the opening send", async () => {
-      apiMocks.createRoomRequest.mockResolvedValue({
-        id: "room-manager",
-        is_direct: true,
-        members: ["u-admin", "u-manager"],
-        messages: [],
-        title: "manager",
-      });
+    it("carries attachments picked on the home into that send", async () => {
+      apiMocks.createRoomRequest.mockResolvedValue(managerRoom);
       apiMocks.sendMessageRequest.mockResolvedValue(successfulMessage("see attached"));
-      const { result } = renderConversationController({ data: emptyData });
+      const { result } = renderHome();
       const file = new File(["hello"], "brief.txt");
 
       act(() => {
-        result.current.conversationViewProps.onAddManagerHomeAttachments?.([file]);
+        result.current.conversationViewProps.onAddAttachments?.([file]);
       });
+      typeDraft(result, "see attached");
       await act(async () => {
-        await result.current.startManagerConversation("see attached");
+        await result.current.conversationViewProps.onSendMessage();
       });
 
       expect(apiMocks.sendMessageRequest).toHaveBeenCalledWith(
         expect.objectContaining({ attachments: [file] }),
+        expect.anything(),
       );
       // The conversation owns them now; a second send must not re-attach them.
-      expect(result.current.conversationViewProps.managerHomeAttachments).toEqual([]);
+      expect(result.current.conversationViewProps.attachmentDrafts).toEqual([]);
     });
 
-    it("does nothing for an empty message", async () => {
-      const { result } = renderConversationController({ data: emptyData });
+    it("offers the Manager to mention, the way a Manager conversation would", async () => {
+      // The composer's own placeholder promises mentions, so the home has to
+      // answer them: with no conversation there are no members to read, and the
+      // Manager the message is addressed to is the only one there is.
+      const { result } = renderHome();
 
-      let error = "unset";
+      expect(result.current.conversationViewProps.mentionableUsersByName.get("manager")?.id).toBe("u-manager");
+    });
+
+    it("does nothing when there is nothing to send", async () => {
+      const { result } = renderHome();
+
       await act(async () => {
-        error = await result.current.startManagerConversation("   ");
+        await result.current.conversationViewProps.onSendMessage();
       });
 
-      expect(error).toBe("");
       expect(apiMocks.createRoomRequest).not.toHaveBeenCalled();
+      expect(apiMocks.sendMessageRequest).not.toHaveBeenCalled();
     });
   });
 
