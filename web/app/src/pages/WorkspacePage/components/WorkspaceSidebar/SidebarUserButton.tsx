@@ -154,11 +154,9 @@ export function SidebarUserButton({
   }
 
   function handlePrimaryClick() {
-    if (onOpenSettings) {
-      setOpen(false);
-      onOpenSettings();
-      return;
-    }
+    // Always the menu. It carries the quick settings — theme, language, sign
+    // out — and the way into the full settings page; opening that page directly
+    // would hide everything else behind it.
     setOpen((value) => !value);
   }
 
@@ -445,6 +443,17 @@ export function SidebarUserButton({
             {authError ? <div className={styles.error}>{authError}</div> : null}
           </div>
           <div className={styles.divider}></div>
+          <button
+            type="button"
+            className={styles.menuRow}
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onOpenSettings?.();
+            }}
+          >
+            {t("settings")}
+          </button>
           <button type="button" className={styles.menuRow} role="menuitem" onClick={handleOpenConfigSettings}>
             {t("configSettingsMenu")}
           </button>

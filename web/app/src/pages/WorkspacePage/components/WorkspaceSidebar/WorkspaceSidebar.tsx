@@ -277,14 +277,6 @@ export function WorkspaceSidebar({
               onSelectHubTemplate(null);
             },
           },
-          {
-            active: Boolean(isSettingsPane),
-            groupId: WorkspaceContextSectionIds.settings,
-            icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.settings),
-            id: "settings",
-            label: t("settings"),
-            onSelect: onOpenSettings,
-          },
         ],
       },
     ],

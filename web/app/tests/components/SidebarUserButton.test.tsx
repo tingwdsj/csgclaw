@@ -21,7 +21,7 @@ const labels: Record<string, string> = {
   upgradeLocalBuild: "Local build",
   versionInfo: "Version",
   versionSettings: "Version and updates",
-  configSettingsMenu: "Settings",
+  configSettingsMenu: "Configuration",
   configSettingsFeedbackSection: "Feedback",
   configSettingsGithubIssueAction: "Open GitHub",
   csghubAccount: "OpenCSG",
@@ -249,6 +249,32 @@ describe("SidebarUserButton", () => {
     expect(screen.queryByText("Update & Restart")).not.toBeInTheDocument();
   });
 
+  it("opens the settings page from the menu", async () => {
+    const user = userEvent.setup();
+    const onOpenSettings = vi.fn();
+
+    render(
+      <SidebarUserButton
+        appVersion="v0.3.0"
+        showUpgradeControls={false}
+        locale="en"
+        onOpenSettings={onOpenSettings}
+        onOpenUpgrade={() => {}}
+        onOpenConfigSettings={() => {}}
+        onLocaleChange={() => {}}
+        onThemeChange={() => {}}
+        t={t}
+        theme="light"
+        upgradeStatus={updateAvailableStatus}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
+    await user.click(screen.getByRole("menuitem", { name: "Settings" }));
+
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
   it("opens config settings from the settings menu", async () => {
     const user = userEvent.setup();
     const onOpenConfigSettings = vi.fn();
@@ -269,7 +295,7 @@ describe("SidebarUserButton", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Account and preferences" }));
-    await user.click(screen.getByRole("menuitem", { name: "Settings" }));
+    await user.click(screen.getByRole("menuitem", { name: "Configuration" }));
     expect(onOpenConfigSettings).toHaveBeenCalledTimes(1);
   });
 

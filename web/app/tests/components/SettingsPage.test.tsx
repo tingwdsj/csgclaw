@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@/components/ui";
@@ -53,13 +54,20 @@ const labels: Record<string, string> = {
 
 const t: TranslateFn = (key) => labels[key] ?? key;
 
-function renderSettings(controller: WorkspaceController) {
+/**
+ * The page shows one directory entry at a time, so a test has to say which one
+ * it is looking at. The default here is the version page, which is what most of
+ * these cover.
+ */
+function renderSettings(controller: WorkspaceController, section = "version") {
   return render(
-    <TooltipProvider delayDuration={0}>
-      <WorkspaceControllerProvider controller={controller}>
-        <SettingsPage />
-      </WorkspaceControllerProvider>
-    </TooltipProvider>,
+    <MemoryRouter initialEntries={[`/?section=${section}`]}>
+      <TooltipProvider delayDuration={0}>
+        <WorkspaceControllerProvider controller={controller}>
+          <SettingsPage />
+        </WorkspaceControllerProvider>
+      </TooltipProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -135,7 +143,7 @@ describe("SettingsPage", () => {
       },
     } as unknown as WorkspaceController;
 
-    renderSettings(controller);
+    renderSettings(controller, "account");
 
     const retryButton = screen.getByRole("button", { name: "Authorize again" });
     expect(retryButton).toBeEnabled();
@@ -174,7 +182,7 @@ describe("SettingsPage", () => {
       },
     } as unknown as WorkspaceController;
 
-    renderSettings(controller);
+    renderSettings(controller, "account");
 
     const logoutProgress = screen.getByRole("button", { name: "Signing out..." });
     expect(logoutProgress).toBeDisabled();
@@ -234,15 +242,45 @@ describe("SettingsPage", () => {
     renderSettings(controller);
 
     fireEvent.click(screen.getByRole("button", { name: "Update" }));
-    fireEvent.click(screen.getByRole("button", { name: "Enable notifications" }));
 
     expect(onOpenUpgrade).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("alert")).toHaveTextContent("switch failed");
+    expect(screen.getByRole("button", { name: "Switch channel" })).toBeEnabled();
+  });
+
+  it("asks for notification permission from the general page", () => {
+    const onRequestTurnNotificationPermission = vi.fn();
+    const controller = {
+      ready: true,
+      sidebarProps: {
+        t,
+        appVersion: "0.0.101",
+        authBusy: false,
+        authError: "",
+        authPending: false,
+        authStatus: emptyAuthStatus(),
+        locale: "en",
+        onLocaleChange: vi.fn(),
+        onLogin: vi.fn(),
+        onLogout: vi.fn(),
+        onOpenConfigSettings: vi.fn(),
+        onOpenUpgrade: vi.fn(),
+        onRequestTurnNotificationPermission,
+        onThemeChange: vi.fn(),
+        theme: "system",
+        turnNotificationMode: "unfocused",
+        turnNotificationPermission: "default",
+      },
+    } as unknown as WorkspaceController;
+
+    renderSettings(controller, "general");
+
     expect(screen.getByRole("combobox", { name: "Turn completion notifications" })).toHaveTextContent(
       "Only when the app is unfocused",
     );
+    fireEvent.click(screen.getByRole("button", { name: "Enable notifications" }));
+
     expect(onRequestTurnNotificationPermission).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Switch channel" })).toBeEnabled();
   });
 
   it("keeps version switching available when an update is already downloaded", async () => {

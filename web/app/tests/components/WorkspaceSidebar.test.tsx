@@ -20,6 +20,7 @@ const labels: Record<string, string> = {
   computerOverview: "Computer overview",
   computersSection: "Computers",
   configSettingsMenu: "Configuration",
+  sidebarAccountMenu: "Account and preferences",
   createCollaborationTaskHint: "Have several agents split the work",
   agentAreaAgents: "Agents",
   agentAreaTabsLabel: "Agents and teams",
@@ -547,13 +548,16 @@ describe("WorkspaceSidebar", () => {
     expect(screen.getByRole("button", { name: /Create team/ })).toBeInTheDocument();
   });
 
-  it("opens the settings page from the bottom settings entry without changing workspace tabs", () => {
+  it("reaches the settings page from the bottom entry without changing workspace tabs", () => {
+    // Settings no longer has a rail entry: the account button at the bottom is
+    // the one place it is reached from.
     const onOpenSettings = vi.fn();
     const onWorkspaceTabChange = vi.fn();
 
     renderSidebar({ onOpenSettings, onWorkspaceTabChange });
 
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Account and preferences" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Settings" }));
 
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
     expect(onWorkspaceTabChange).not.toHaveBeenCalled();

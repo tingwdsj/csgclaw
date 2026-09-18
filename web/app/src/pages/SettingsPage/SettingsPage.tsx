@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { ReactNode } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { OpenCSGConnectionDialog, OpenCSGSwitchDialog } from "@/components/business/OpenCSGConnectionDialog";
@@ -31,8 +32,57 @@ import type { ThemeMode } from "@/shared/theme/theme";
 import { SwitchVersionDialog } from "./components/SwitchVersionDialog";
 import styles from "./SettingsPage.module.css";
 
+/** The settings directory: four groups, each holding the pages that belong together. */
+const SETTINGS_NAV = [
+  {
+    group: "settingsNavGroupPreferences",
+    items: [
+      { id: "general", label: "settingsNavGeneral" },
+      { id: "appearance", label: "settingsNavAppearance" },
+    ],
+  },
+  {
+    group: "settingsNavGroupAccount",
+    items: [
+      { id: "account", label: "settingsNavAccount" },
+      { id: "members", label: "settingsMembers" },
+    ],
+  },
+  {
+    group: "settingsNavGroupModels",
+    items: [
+      { id: "models", label: "settingsModels" },
+      { id: "runtime", label: "settingsRuntime" },
+    ],
+  },
+  {
+    group: "settingsNavGroupAbout",
+    items: [
+      { id: "version", label: "settingsNavVersion" },
+      { id: "config", label: "configSettingsMenu" },
+      { id: "feedback", label: "configSettingsFeedbackSection" },
+    ],
+  },
+] as const;
+
+const DEFAULT_SETTINGS_SECTION = "general";
+
+function normalizeSettingsSection(value: string | null | undefined): string {
+  const wanted = String(value ?? "").trim();
+  for (const group of SETTINGS_NAV) {
+    if (group.items.some((item) => item.id === wanted)) {
+      return wanted;
+    }
+  }
+  return DEFAULT_SETTINGS_SECTION;
+}
+
 export function SettingsPage() {
   const controller = useWorkspaceControllerContext();
+  // Which page is showing lives in the URL, so a reload or a shared link lands
+  // on the same one.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const section = normalizeSettingsSection(searchParams.get("section"));
   const [uncontrolledAuthEnvironmentDraft, setUncontrolledAuthEnvironmentDraft] =
     useState<AuthEnvironmentDraft>(readStoredAuthEnvironmentDraft);
   const [connectionDraft, setConnectionDraft] = useState<AuthEnvironmentDraft>(defaultAuthEnvironmentDraft);
@@ -145,319 +195,397 @@ export function SettingsPage() {
         </div>
       </header>
 
-      <div className={styles.content}>
-        <SettingsRow title={sidebar.t("settingsOpenCSGAccount")} description={sidebar.t("settingsOpenCSGDescription")}>
-          <div className={styles.accountStack}>
-            <div className={styles.accountActionLine}>
-              {signedIn ? (
-                <>
-                  <span className={styles.accountSummary}>
-                    <strong className={styles.accountIdentity}>{accountName}</strong>
-                    <span>{authEnvironmentLabel}</span>
-                  </span>
-                  <Button
-                    className={styles.designButton}
-                    variant="secondaryGray"
-                    size="md"
-                    disabled={sidebar.authBusy}
-                    onClick={() => setSwitchOpen(true)}
+      <div className={styles.layout}>
+        <nav className={styles.nav} aria-label={sidebar.t("settings")}>
+          {SETTINGS_NAV.map((group) => (
+            <div key={group.group} className={styles.navGroup}>
+              <div className={styles.navGroupLabel}>{sidebar.t(group.group)}</div>
+              {group.items.map((item) => {
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={classNames(styles.navItem, active && styles.navItemActive)}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() =>
+                      setSearchParams(
+                        (current) => {
+                          const next = new URLSearchParams(current);
+                          next.set("section", item.id);
+                          return next;
+                        },
+                        { replace: true },
+                      )
+                    }
                   >
-                    {sidebar.t("csghubSwitchEnvironment")}
-                  </Button>
-                  <Button
-                    className={styles.designButton}
-                    variant="secondaryGray"
-                    size="md"
-                    disabled={sidebar.authBusy}
-                    loading={sidebar.authLoggingOut}
-                    loadingLabel={sidebar.t("csghubSigningOut")}
-                    onClick={() => void sidebar.onLogout()}
+                    {sidebar.t(item.label)}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className={styles.content}>
+      {section === "general" ? (
+        <>
+          <SettingsRow
+            title={sidebar.t("settingsNavGeneral")}
+            description={sidebar.t("languageSwitcher")}
+          >
+            <div className={styles.stack}>
+              <div className={styles.settingLine}>
+                <span className={styles.controlLabel}>{sidebar.t("languageSwitcher")}</span>
+                <div className={styles.segmented} role="group" aria-label={sidebar.t("languageSwitcher")}>
+                  <button
+                    type="button"
+                    className={classNames(styles.textSegmentButton, sidebar.locale === "zh" && styles.active)}
+                    aria-pressed={sidebar.locale === "zh"}
+                    onClick={() => sidebar.onLocaleChange("zh")}
                   >
-                    {sidebar.t("csghubSignOut")}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  className={styles.designButton}
-                  variant="secondaryGray"
-                  size="md"
-                  disabled={sidebar.authBusy}
-                  loading={sidebar.authBusy}
-                  loadingLabel={sidebar.authLoggingOut ? sidebar.t("csghubSigningOut") : sidebar.t("csghubSigningIn")}
-                  onClick={() => openConnectionDialog()}
-                >
-                  {sidebar.authLoggingOut
-                    ? sidebar.t("csghubSigningOut")
-                    : sidebar.authPending
-                      ? sidebar.t("csghubReauthorize")
-                      : sidebar.t("settingsAccountLogin")}
-                </Button>
-              )}
-            </div>
-            {sidebar.authPending ? <p className={styles.statusHint}>{sidebar.t("csghubLoginPendingDetail")}</p> : null}
-            {sidebar.authError ? <div className={styles.inlineError}>{sidebar.authError}</div> : null}
-          </div>
-        </SettingsRow>
-
-        <SettingsRow title={sidebar.t("settingsModels")} description={sidebar.t("settingsModelsDescription")}>
-          <div className={styles.stack}>
-            <div className={styles.settingLine}>
-              <span className={styles.controlLabel}>
-                {modelProviderCount > 0
-                  ? sidebar.t("settingsModelsCount", { count: modelProviderCount })
-                  : sidebar.t("resourcesModelProvidersEmpty")}
-              </span>
-              {sidebar.onSelectModelProvider ? (
-                <Button
-                  className={styles.designButton}
-                  variant="secondaryGray"
-                  size="md"
-                  onClick={() => sidebar.onSelectModelProvider?.(sidebar.modelProviders?.providers?.[0] ?? null)}
-                >
-                  {sidebar.t("settingsModelsManage")}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        </SettingsRow>
-
-        <SettingsRow title={sidebar.t("settingsRuntime")} description={sidebar.t("settingsRuntimeDescription")}>
-          <div className={styles.stack}>
-            <div className={styles.settingLine}>
-              <span className={styles.controlLabel}>
-                {/* Whether the engine is actually reachable, not just configured. */}
-                {sandboxStatus
-                  ? sandboxStatus.available
-                    ? sidebar.t("setupRuntimeReady", { provider: sandboxStatus.provider })
-                    : sidebar.t("setupRuntimeUnavailable", { provider: sandboxStatus.provider })
-                  : sidebar.t("settingsRuntimeManage")}
-              </span>
-              <Button
-                className={styles.designButton}
-                variant="secondaryGray"
-                size="md"
-                onClick={() => sidebar.onSelectComputer()}
-              >
-                {sidebar.t("settingsRuntimeManage")}
-              </Button>
-            </div>
-          </div>
-        </SettingsRow>
-
-        <SettingsRow title={sidebar.t("settingsMembers")} description={sidebar.t("settingsMembersDescription")}>
-          <div className={styles.stack}>
-            <div className={styles.settingLine}>
-              <span className={styles.controlLabel}>
-                {sidebar.currentUserID
-                  ? sidebar.t("settingsMembersCount", { count: 1 })
-                  : sidebar.t("settingsMembersNone")}
-              </span>
-              <Button
-                className={styles.designButton}
-                variant="secondaryGray"
-                size="md"
-                disabled={!currentMember}
-                onClick={() => sidebar.onSelectHuman(currentMember)}
-              >
-                {sidebar.t("settingsMembersManage")}
-              </Button>
-            </div>
-          </div>
-        </SettingsRow>
-
-        <SettingsRow title={sidebar.t("appearanceSettings")} description={sidebar.t("settingsAppearanceDescription")}>
-          <div className={styles.stack}>
-            <div className={styles.settingLine}>
-              <span className={styles.controlLabel}>{sidebar.t("themeSwitcher")}</span>
-              <div className={styles.segmented} role="group" aria-label={sidebar.t("themeSwitcher")}>
-                <ThemeSegmentButton
-                  active={sidebar.theme === "system"}
-                  label={sidebar.t("themeSystem")}
-                  theme="system"
-                  onThemeChange={sidebar.onThemeChange}
-                >
-                  <Monitor size={20} strokeWidth={2} aria-hidden="true" />
-                </ThemeSegmentButton>
-                <ThemeSegmentButton
-                  active={sidebar.theme === "light"}
-                  label={sidebar.t("themeLight")}
-                  theme="light"
-                  onThemeChange={sidebar.onThemeChange}
-                >
-                  <Sun size={20} strokeWidth={2} aria-hidden="true" />
-                </ThemeSegmentButton>
-                <ThemeSegmentButton
-                  active={sidebar.theme === "dark"}
-                  label={sidebar.t("themeDark")}
-                  theme="dark"
-                  onThemeChange={sidebar.onThemeChange}
-                >
-                  <Moon size={20} strokeWidth={2} aria-hidden="true" />
-                </ThemeSegmentButton>
-              </div>
-            </div>
-            <div className={styles.settingLine}>
-              <span className={styles.controlLabel}>{sidebar.t("languageSwitcher")}</span>
-              <div className={styles.segmented} role="group" aria-label={sidebar.t("languageSwitcher")}>
-                <button
-                  type="button"
-                  className={classNames(styles.textSegmentButton, sidebar.locale === "zh" && styles.active)}
-                  aria-pressed={sidebar.locale === "zh"}
-                  onClick={() => sidebar.onLocaleChange("zh")}
-                >
-                  {sidebar.t("languageOptionZh")}
-                </button>
-                <button
-                  type="button"
-                  className={classNames(styles.textSegmentButton, sidebar.locale === "en" && styles.active)}
-                  aria-pressed={sidebar.locale === "en"}
-                  onClick={() => sidebar.onLocaleChange("en")}
-                >
-                  {sidebar.t("languageOptionEn")}
-                </button>
-              </div>
-            </div>
-          </div>
-        </SettingsRow>
-
-        <SettingsRow
-          title={sidebar.t("notificationSettings")}
-          description={sidebar.t("settingsNotificationDescription")}
-        >
-          <div className={styles.stack}>
-            <div className={styles.settingLine}>
-              <span className={styles.controlLabel}>{sidebar.t("turnCompletionNotifications")}</span>
-              <Select
-                contentClassName={styles.notificationSelectContent}
-                options={turnNotificationOptions}
-                selectedLabel={selectedTurnNotificationLabel}
-                triggerClassName={styles.notificationSelectTrigger}
-                triggerProps={{ "aria-label": sidebar.t("turnCompletionNotifications") }}
-                value={turnNotificationMode}
-                onValueChange={(value) =>
-                  void sidebar.onTurnNotificationModeChange?.(normalizeTurnNotificationMode(value))
-                }
-              />
-            </div>
-            <div className={styles.settingLine}>
-              <span className={styles.controlLabel}>{sidebar.t("notificationPermission")}</span>
-              <div className={styles.notificationPermissionControls}>
-                <span
-                  className={classNames(
-                    styles.permissionStatus,
-                    turnNotificationPermission === "granted" && styles.permissionGranted,
-                    turnNotificationPermission === "denied" && styles.permissionDenied,
-                  )}
-                >
-                  <span aria-hidden="true" />
-                  {sidebar.t(`notificationPermission${permissionLabelSuffix(turnNotificationPermission)}`)}
-                </span>
-                {turnNotificationPermission === "default" ? (
-                  <Button
-                    className={styles.designButton}
-                    variant="secondaryGray"
-                    size="md"
-                    onClick={() => void sidebar.onRequestTurnNotificationPermission?.()}
+                    {sidebar.t("languageOptionZh")}
+                  </button>
+                  <button
+                    type="button"
+                    className={classNames(styles.textSegmentButton, sidebar.locale === "en" && styles.active)}
+                    aria-pressed={sidebar.locale === "en"}
+                    onClick={() => sidebar.onLocaleChange("en")}
                   >
-                    {sidebar.t("notificationPermissionEnable")}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-            {turnNotificationPermission === "denied" ? (
-              <p className={styles.notificationPermissionHint}>{sidebar.t("notificationPermissionDeniedHint")}</p>
-            ) : null}
-          </div>
-        </SettingsRow>
-
-        <SettingsRow
-          title={
-            <span className={styles.versionTitle}>
-              <span>{sidebar.t("versionInfo")}</span>
-              {showNewVersionBadge ? (
-                <span className={styles.versionBadge} aria-label={sidebar.t("upgradeNewVersionBadge")}>
-                  <span aria-hidden="true"></span>
-                  {sidebar.t("upgradeNewVersionBadge")}
-                </span>
-              ) : null}
-            </span>
-          }
-          description={sidebar.t("settingsVersionDescription")}
-        >
-          <div className={classNames(styles.stack, styles.versionStack)}>
-            <div className={styles.versionValue}>
-              <span className={styles.versionLabel}>{sidebar.t("settingsCurrentVersion")}</span>
-              <div className={styles.versionMeta}>
-                <strong>{version}</strong>
-                {showUpgradeAction ? (
-                  <Button
-                    className={styles.designButton}
-                    variant="primary"
-                    size="md"
-                    disabled={sidebar.upgradeBusy || sidebar.upgradeStatus?.upgrading}
-                    onClick={sidebar.onOpenUpgrade}
-                  >
-                    {sidebar.t(sidebar.upgradeStatus?.downloaded ? "upgradeAction" : "upgradeDownloadAction")}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-            {showUpgradeChannel ? (
-              <button
-                type="button"
-                className={styles.versionChannelLink}
-                disabled={upgradeChannelDisabled}
-                onClick={() => setSwitchVersionOpen(true)}
-              >
-                {sidebar.t("upgradeChannelSwitch")}
-              </button>
-            ) : null}
-            {showUpgradeChannel && showUpgradeProgress ? (
-              <div
-                className={styles.upgradeProgressRow}
-                role="progressbar"
-                aria-label={sidebar.t("upgradeProgressLabel")}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={upgradeProgress.percent}
-              >
-                <div className={styles.upgradeProgressTrack} aria-hidden="true">
-                  <span style={{ width: `${upgradeProgress.percent}%` }}></span>
+                    {sidebar.t("languageOptionEn")}
+                  </button>
                 </div>
-                <span className={styles.upgradeProgressValue}>{upgradeProgress.percent}%</span>
               </div>
-            ) : null}
-            {versionError ? (
-              <p className={styles.inlineError} role="alert">
-                {versionError}
-              </p>
-            ) : null}
-          </div>
-        </SettingsRow>
+            </div>
+          </SettingsRow>
 
-        <SettingsRow title={sidebar.t("configSettingsMenu")} description={sidebar.t("settingsParametersDescription")}>
-          <div className={styles.actionLine}>
-            <Button
-              className={styles.designButton}
-              variant="secondaryGray"
-              size="md"
-              onClick={sidebar.onOpenConfigSettings}
-            >
-              {sidebar.t("settingsEditParameters")}
-            </Button>
-          </div>
-        </SettingsRow>
+          <SettingsRow
+            title={sidebar.t("notificationSettings")}
+            description={sidebar.t("settingsNotificationDescription")}
+          >
+            <div className={styles.stack}>
+              <div className={styles.settingLine}>
+                <span className={styles.controlLabel}>{sidebar.t("turnCompletionNotifications")}</span>
+                <Select
+                  contentClassName={styles.notificationSelectContent}
+                  options={turnNotificationOptions}
+                  selectedLabel={selectedTurnNotificationLabel}
+                  triggerClassName={styles.notificationSelectTrigger}
+                  triggerProps={{ "aria-label": sidebar.t("turnCompletionNotifications") }}
+                  value={turnNotificationMode}
+                  onValueChange={(value) =>
+                    void sidebar.onTurnNotificationModeChange?.(normalizeTurnNotificationMode(value))
+                  }
+                />
+              </div>
+              <div className={styles.settingLine}>
+                <span className={styles.controlLabel}>{sidebar.t("notificationPermission")}</span>
+                <div className={styles.notificationPermissionControls}>
+                  <span
+                    className={classNames(
+                      styles.permissionStatus,
+                      turnNotificationPermission === "granted" && styles.permissionGranted,
+                      turnNotificationPermission === "denied" && styles.permissionDenied,
+                    )}
+                  >
+                    <span aria-hidden="true" />
+                    {sidebar.t(`notificationPermission${permissionLabelSuffix(turnNotificationPermission)}`)}
+                  </span>
+                  {turnNotificationPermission === "default" ? (
+                    <Button
+                      className={styles.designButton}
+                      variant="secondaryGray"
+                      size="md"
+                      onClick={() => void sidebar.onRequestTurnNotificationPermission?.()}
+                    >
+                      {sidebar.t("notificationPermissionEnable")}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+              {turnNotificationPermission === "denied" ? (
+                <p className={styles.notificationPermissionHint}>{sidebar.t("notificationPermissionDeniedHint")}</p>
+              ) : null}
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
 
-        <SettingsRow
-          title={sidebar.t("configSettingsFeedbackSection")}
-          description={sidebar.t("settingsFeedbackDescription")}
-        >
-          <div className={styles.actionLine}>
-            <a className={styles.linkButton} href={feedbackURL} target="_blank" rel="noreferrer">
-              {sidebar.t("settingsFeedbackGithubAction")}
-            </a>
-          </div>
-        </SettingsRow>
+      {section === "appearance" ? (
+        <>
+          <SettingsRow title={sidebar.t("appearanceSettings")} description={sidebar.t("settingsAppearanceDescription")}>
+            <div className={styles.stack}>
+              <div className={styles.settingLine}>
+                <span className={styles.controlLabel}>{sidebar.t("themeSwitcher")}</span>
+                <div className={styles.segmented} role="group" aria-label={sidebar.t("themeSwitcher")}>
+                  <ThemeSegmentButton
+                    active={sidebar.theme === "system"}
+                    label={sidebar.t("themeSystem")}
+                    theme="system"
+                    onThemeChange={sidebar.onThemeChange}
+                  >
+                    <Monitor size={20} strokeWidth={2} aria-hidden="true" />
+                  </ThemeSegmentButton>
+                  <ThemeSegmentButton
+                    active={sidebar.theme === "light"}
+                    label={sidebar.t("themeLight")}
+                    theme="light"
+                    onThemeChange={sidebar.onThemeChange}
+                  >
+                    <Sun size={20} strokeWidth={2} aria-hidden="true" />
+                  </ThemeSegmentButton>
+                  <ThemeSegmentButton
+                    active={sidebar.theme === "dark"}
+                    label={sidebar.t("themeDark")}
+                    theme="dark"
+                    onThemeChange={sidebar.onThemeChange}
+                  >
+                    <Moon size={20} strokeWidth={2} aria-hidden="true" />
+                  </ThemeSegmentButton>
+                </div>
+              </div>
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
+
+      {section === "account" ? (
+        <>
+          <SettingsRow title={sidebar.t("settingsOpenCSGAccount")} description={sidebar.t("settingsOpenCSGDescription")}>
+            <div className={styles.accountStack}>
+              <div className={styles.accountActionLine}>
+                {signedIn ? (
+                  <>
+                    <span className={styles.accountSummary}>
+                      <strong className={styles.accountIdentity}>{accountName}</strong>
+                      <span>{authEnvironmentLabel}</span>
+                    </span>
+                    <Button
+                      className={styles.designButton}
+                      variant="secondaryGray"
+                      size="md"
+                      disabled={sidebar.authBusy}
+                      onClick={() => setSwitchOpen(true)}
+                    >
+                      {sidebar.t("csghubSwitchEnvironment")}
+                    </Button>
+                    <Button
+                      className={styles.designButton}
+                      variant="secondaryGray"
+                      size="md"
+                      disabled={sidebar.authBusy}
+                      loading={sidebar.authLoggingOut}
+                      loadingLabel={sidebar.t("csghubSigningOut")}
+                      onClick={() => void sidebar.onLogout()}
+                    >
+                      {sidebar.t("csghubSignOut")}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    className={styles.designButton}
+                    variant="secondaryGray"
+                    size="md"
+                    disabled={sidebar.authBusy}
+                    loading={sidebar.authBusy}
+                    loadingLabel={sidebar.authLoggingOut ? sidebar.t("csghubSigningOut") : sidebar.t("csghubSigningIn")}
+                    onClick={() => openConnectionDialog()}
+                  >
+                    {sidebar.authLoggingOut
+                      ? sidebar.t("csghubSigningOut")
+                      : sidebar.authPending
+                        ? sidebar.t("csghubReauthorize")
+                        : sidebar.t("settingsAccountLogin")}
+                  </Button>
+                )}
+              </div>
+              {sidebar.authPending ? <p className={styles.statusHint}>{sidebar.t("csghubLoginPendingDetail")}</p> : null}
+              {sidebar.authError ? <div className={styles.inlineError}>{sidebar.authError}</div> : null}
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
+
+      {section === "members" ? (
+        <>
+          <SettingsRow title={sidebar.t("settingsMembers")} description={sidebar.t("settingsMembersDescription")}>
+            <div className={styles.stack}>
+              <div className={styles.settingLine}>
+                <span className={styles.controlLabel}>
+                  {sidebar.currentUserID
+                    ? sidebar.t("settingsMembersCount", { count: 1 })
+                    : sidebar.t("settingsMembersNone")}
+                </span>
+                <Button
+                  className={styles.designButton}
+                  variant="secondaryGray"
+                  size="md"
+                  disabled={!currentMember}
+                  onClick={() => sidebar.onSelectHuman(currentMember)}
+                >
+                  {sidebar.t("settingsMembersManage")}
+                </Button>
+              </div>
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
+
+      {section === "models" ? (
+        <>
+          <SettingsRow title={sidebar.t("settingsModels")} description={sidebar.t("settingsModelsDescription")}>
+            <div className={styles.stack}>
+              <div className={styles.settingLine}>
+                <span className={styles.controlLabel}>
+                  {modelProviderCount > 0
+                    ? sidebar.t("settingsModelsCount", { count: modelProviderCount })
+                    : sidebar.t("resourcesModelProvidersEmpty")}
+                </span>
+                {sidebar.onSelectModelProvider ? (
+                  <Button
+                    className={styles.designButton}
+                    variant="secondaryGray"
+                    size="md"
+                    onClick={() => sidebar.onSelectModelProvider?.(sidebar.modelProviders?.providers?.[0] ?? null)}
+                  >
+                    {sidebar.t("settingsModelsManage")}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
+
+      {section === "runtime" ? (
+        <>
+          <SettingsRow title={sidebar.t("settingsRuntime")} description={sidebar.t("settingsRuntimeDescription")}>
+            <div className={styles.stack}>
+              <div className={styles.settingLine}>
+                <span className={styles.controlLabel}>
+                  {/* Whether the engine is actually reachable, not just configured. */}
+                  {sandboxStatus
+                    ? sandboxStatus.available
+                      ? sidebar.t("setupRuntimeReady", { provider: sandboxStatus.provider })
+                      : sidebar.t("setupRuntimeUnavailable", { provider: sandboxStatus.provider })
+                    : sidebar.t("settingsRuntimeManage")}
+                </span>
+                <Button
+                  className={styles.designButton}
+                  variant="secondaryGray"
+                  size="md"
+                  onClick={() => sidebar.onSelectComputer()}
+                >
+                  {sidebar.t("settingsRuntimeManage")}
+                </Button>
+              </div>
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
+
+      {section === "version" ? (
+        <>
+          <SettingsRow
+            title={
+              <span className={styles.versionTitle}>
+                <span>{sidebar.t("versionInfo")}</span>
+                {showNewVersionBadge ? (
+                  <span className={styles.versionBadge} aria-label={sidebar.t("upgradeNewVersionBadge")}>
+                    <span aria-hidden="true"></span>
+                    {sidebar.t("upgradeNewVersionBadge")}
+                  </span>
+                ) : null}
+              </span>
+            }
+            description={sidebar.t("settingsVersionDescription")}
+          >
+            <div className={classNames(styles.stack, styles.versionStack)}>
+              <div className={styles.versionValue}>
+                <span className={styles.versionLabel}>{sidebar.t("settingsCurrentVersion")}</span>
+                <div className={styles.versionMeta}>
+                  <strong>{version}</strong>
+                  {showUpgradeAction ? (
+                    <Button
+                      className={styles.designButton}
+                      variant="primary"
+                      size="md"
+                      disabled={sidebar.upgradeBusy || sidebar.upgradeStatus?.upgrading}
+                      onClick={sidebar.onOpenUpgrade}
+                    >
+                      {sidebar.t(sidebar.upgradeStatus?.downloaded ? "upgradeAction" : "upgradeDownloadAction")}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+              {showUpgradeChannel ? (
+                <button
+                  type="button"
+                  className={styles.versionChannelLink}
+                  disabled={upgradeChannelDisabled}
+                  onClick={() => setSwitchVersionOpen(true)}
+                >
+                  {sidebar.t("upgradeChannelSwitch")}
+                </button>
+              ) : null}
+              {showUpgradeChannel && showUpgradeProgress ? (
+                <div
+                  className={styles.upgradeProgressRow}
+                  role="progressbar"
+                  aria-label={sidebar.t("upgradeProgressLabel")}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={upgradeProgress.percent}
+                >
+                  <div className={styles.upgradeProgressTrack} aria-hidden="true">
+                    <span style={{ width: `${upgradeProgress.percent}%` }}></span>
+                  </div>
+                  <span className={styles.upgradeProgressValue}>{upgradeProgress.percent}%</span>
+                </div>
+              ) : null}
+              {versionError ? (
+                <p className={styles.inlineError} role="alert">
+                  {versionError}
+                </p>
+              ) : null}
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
+
+      {section === "config" ? (
+        <>
+          <SettingsRow title={sidebar.t("configSettingsMenu")} description={sidebar.t("settingsParametersDescription")}>
+            <div className={styles.actionLine}>
+              <Button
+                className={styles.designButton}
+                variant="secondaryGray"
+                size="md"
+                onClick={sidebar.onOpenConfigSettings}
+              >
+                {sidebar.t("settingsEditParameters")}
+              </Button>
+            </div>
+          </SettingsRow>
+
+        </>
+      ) : null}
+
+      {section === "feedback" ? (
+        <>
+          <SettingsRow
+            title={sidebar.t("configSettingsFeedbackSection")}
+            description={sidebar.t("settingsFeedbackDescription")}
+          >
+            <div className={styles.actionLine}>
+              <a className={styles.linkButton} href={feedbackURL} target="_blank" rel="noreferrer">
+                {sidebar.t("settingsFeedbackGithubAction")}
+              </a>
+            </div>
+          </SettingsRow>
+        </>
+      ) : null}
+      </div>
       </div>
 
       <OpenCSGConnectionDialog
