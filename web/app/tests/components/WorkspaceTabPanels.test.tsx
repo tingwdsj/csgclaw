@@ -17,6 +17,7 @@ const labels: Record<string, string> = {
   resourcesConnectorsSection: "Connectors",
   resourcesConnectorTools: "Tool services",
   resourcesMCPEmpty: "No MCP servers",
+  roomTaskProgressBadge: "Subtasks completed: {done}/{total}",
   resourcesMCPLabel: "MCP",
   resourcesSkillsEmpty: "No skills",
   resourcesSkillsLabel: "Skills",
@@ -360,14 +361,120 @@ describe("WorkspaceTabPanels", () => {
       />,
     );
 
-    const panel = screen.getByRole("tabpanel", { name: "Tasks" });
-    expect(screen.getByRole("button", { name: /Tasks3/ })).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: /Normal tasks1/ })).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: /Scheduled2/ })).toBeInTheDocument();
+    // The rail's scheduled-tasks area lists the board entry with its count and
+    // never inlines individual task cards.
+    const panel = screen.getByRole("tabpanel", { name: "Scheduled" });
+    const scheduledGroup = panel.querySelector('[data-workspace-section="scheduled-tasks"]');
+    expect(scheduledGroup).toBeInTheDocument();
+    // Group header and entry row both carry the count.
+    expect(
+      within(scheduledGroup as HTMLElement).getAllByRole("button", { name: /Scheduled2/ }),
+    ).toHaveLength(2);
     expect(within(panel).queryByText("Build blog")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "New scheduled task" }));
     expect(onOpenCreateScheduledTask).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the task board inside the collaboration tab", () => {
+    render(
+      <WorkspaceTabPanels
+        activePane={{ type: WorkspacePaneTypes.conversation, id: "" }}
+        activeThreadRootID=""
+        agentItems={[managerAgent]}
+        agentsError=""
+        channels={[]}
+        collapsedWorkspaceGroups={{}}
+        conversationAreaTab="collaboration"
+        currentUserID="u-admin"
+        directMessages={[]}
+        hub={hub}
+        locale="en"
+        notificationAgentItems={[]}
+        onCreateAgent={() => {}}
+        onCreateNotificationParticipant={() => {}}
+        onCreateRoom={() => {}}
+        onOpenCreateTask={() => {}}
+        onOpenCreateTeam={() => {}}
+        onPreviewUser={() => {}}
+        onSelectAgent={() => {}}
+        onSelectComputer={() => {}}
+        onSelectConversation={() => {}}
+        onSelectHuman={() => {}}
+        onSelectHubSkill={() => {}}
+        onSelectHubTemplate={() => {}}
+        onSelectTask={() => {}}
+        onSelectTeam={() => {}}
+        onSelectThread={() => {}}
+        onToggleWorkspaceGroup={() => {}}
+        onViewTaskDetails={() => {}}
+        t={t}
+        taskCount={3}
+        taskItems={[]}
+        teams={[]}
+        threadGroups={[]}
+        usersById={new Map()}
+        workerAgentItems={[managerAgent]}
+        workspaceTab={WorkspaceTabs.messages}
+      />,
+    );
+
+    const tasksGroup = document.querySelector('[data-workspace-section="tasks"]');
+    expect(tasksGroup).toBeInTheDocument();
+    expect(within(tasksGroup as HTMLElement).getByRole("button", { name: /Normal tasks3/ })).toBeInTheDocument();
+  });
+
+  it("shows collaboration task progress on the room row", () => {
+    const room = { id: "room-1", is_direct: false, members: [], messages: [], title: "Launch room" };
+    const task = (id: string, status: string) =>
+      ({ id, room_id: "room-1", status, assignment_type: "room" }) as unknown as WorkspaceTask;
+
+    render(
+      <WorkspaceTabPanels
+        activePane={{ type: WorkspacePaneTypes.conversation, id: "room-1" }}
+        activeThreadRootID=""
+        agentItems={[managerAgent]}
+        agentsError=""
+        channels={[room] as never}
+        collapsedWorkspaceGroups={{}}
+        conversationAreaTab="collaboration"
+        currentUserID="u-admin"
+        directMessages={[]}
+        hub={hub}
+        locale="en"
+        notificationAgentItems={[]}
+        onCreateAgent={() => {}}
+        onCreateNotificationParticipant={() => {}}
+        onCreateRoom={() => {}}
+        onOpenCreateTask={() => {}}
+        onOpenCreateTeam={() => {}}
+        onPreviewUser={() => {}}
+        onSelectAgent={() => {}}
+        onSelectComputer={() => {}}
+        onSelectConversation={() => {}}
+        onSelectHuman={() => {}}
+        onSelectHubSkill={() => {}}
+        onSelectHubTemplate={() => {}}
+        onSelectTask={() => {}}
+        onSelectTeam={() => {}}
+        onSelectThread={() => {}}
+        onToggleWorkspaceGroup={() => {}}
+        onViewTaskDetails={() => {}}
+        t={t}
+        taskCount={2}
+        taskItems={[task("t1", "completed"), task("t2", "in_progress"), task("t3", "cancelled")]}
+        teams={[]}
+        threadGroups={[]}
+        usersById={new Map()}
+        workerAgentItems={[managerAgent]}
+        workspaceTab={WorkspaceTabs.messages}
+      />,
+    );
+
+    // Two countable subtasks (one completed); cancelled ones are not counted.
+    const badge = screen.getByText("1/2");
+    expect(badge).toBeInTheDocument();
+    expect(badge.closest("button")).toHaveTextContent("Launch room");
   });
 
   it("shows remote skills in the upload dialog remote mode", () => {

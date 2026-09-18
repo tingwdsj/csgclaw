@@ -22,7 +22,7 @@ import {
   WorkspaceHumanRow,
   WorkspaceThreadRow,
 } from "../WorkspaceRows";
-import type { WorkspaceContextSectionId, WorkspaceSidebarProps } from "./types";
+import type { ConversationAreaTab, WorkspaceContextSectionId, WorkspaceSidebarProps } from "./types";
 
 const MessageSectionIds = {
   rooms: WorkspaceContextSectionIds.rooms,
@@ -116,6 +116,7 @@ type WorkspaceTabPanelsProps = Pick<
 > & {
   contextQuery?: string;
   contextSectionId?: WorkspaceContextSectionId;
+  conversationAreaTab?: ConversationAreaTab;
   onSkillUploadOpenChange?: (open: boolean) => void;
   skillUploadOpen?: boolean;
 };
@@ -149,6 +150,25 @@ const DEFAULT_SECTION_ORDERS = {
   [SectionPanels.messages]: [MessageSectionIds.directMessages, MessageSectionIds.rooms, MessageSectionIds.threads],
   [SectionPanels.agents]: [AgentSectionIds.agents, AgentSectionIds.teams],
 } as const;
+
+/**
+ * Splits the conversations area into its two tabs: conversations with a single
+ * agent, and collaboration tasks (the containers that hold a task tree). Tasks
+ * live inside a collaboration task, so the board entry sits in the same tab
+ * instead of sending users to a separate page to find it.
+ */
+const MESSAGE_SECTIONS_BY_TAB: Record<ConversationAreaTab, readonly string[]> = {
+  dialogs: [MessageSectionIds.directMessages, MessageSectionIds.threads],
+  collaboration: [MessageSectionIds.rooms],
+};
+
+export function messagesSectionsForTab<T extends string>(
+  order: readonly T[],
+  tab: ConversationAreaTab = "dialogs",
+): T[] {
+  const allowed = MESSAGE_SECTIONS_BY_TAB[tab];
+  return order.filter((section) => allowed.includes(section));
+}
 
 function orderEquals(left: readonly SectionId[], right: readonly SectionId[]): boolean {
   return left.length === right.length && left.every((item, index) => item === right[index]);
@@ -257,9 +277,11 @@ function WorkspaceEmptyState({ actionLabel, message, onAction }: WorkspaceEmptyS
 export function WorkspaceTabPanels({
   contextQuery = "",
   contextSectionId,
+  conversationAreaTab = "dialogs",
   workspaceTab,
   taskCount = 0,
   scheduledTaskCount = 0,
+  taskItems = [],
   activeTaskBoardView = "tasks",
   teams = [],
   channels,
@@ -278,7 +300,6 @@ export function WorkspaceTabPanels({
   onCreateNotificationParticipant,
   onOpenCreateTeam,
   onOpenCreateTask,
-  onOpenCreateScheduledTask,
   hub,
   onSelectHubTemplate,
   onSelectTeam,
@@ -301,6 +322,7 @@ export function WorkspaceTabPanels({
   onCreateModelProvider,
   onSelectTaskBoardView = () => {},
   onSelectTask,
+  onOpenCreateScheduledTask,
   onSkillUploadOpenChange,
 }: WorkspaceTabPanelsProps) {
   const normalizedContextQuery = normalizeSearchQuery(contextQuery);
@@ -308,6 +330,24 @@ export function WorkspaceTabPanels({
     () => new Set(notificationAgentItems.map((item) => item.id).filter((id): id is string => Boolean(id))),
     [notificationAgentItems],
   );
+  // Per-room subtask progress, so a collaboration task's row can show how far
+  // it has got without the user opening the task board.
+  const taskProgressByRoom = useMemo(() => {
+    const progress = new Map<string, { done: number; total: number }>();
+    for (const task of taskItems) {
+      const roomID = String(task.room_id ?? "").trim();
+      if (!roomID || task.status === "cancelled") {
+        continue;
+      }
+      const entry = progress.get(roomID) ?? { done: 0, total: 0 };
+      entry.total += 1;
+      if (task.status === "completed") {
+        entry.done += 1;
+      }
+      progress.set(roomID, entry);
+    }
+    return progress;
+  }, [taskItems]);
   const resourcesTemplates = hub?.templates ?? [];
   const resourcesSkills = hub?.skills ?? [];
   const resourcesMCPServers = hub?.mcpServers ?? [];
@@ -529,6 +569,7 @@ export function WorkspaceTabPanels({
                 currentUserID={currentUserID}
                 usersById={usersById}
                 locale={locale}
+                taskProgress={taskProgressByRoom.get(conversation.id)}
                 t={t}
                 onSelect={onSelectConversation}
               />
@@ -1066,6 +1107,71 @@ export function WorkspaceTabPanels({
     );
   }
 
+  function renderScheduledBoardEntry() {
+    return (
+      <WorkspaceGroup
+        id="scheduled-tasks"
+        title={t("scheduledTasksTab")}
+        count={scheduledTaskCount}
+        collapsed={Boolean(collapsedWorkspaceGroups["scheduled-tasks"])}
+        onToggle={() => onToggleWorkspaceGroup("scheduled-tasks")}
+        onAdd={onOpenCreateScheduledTask}
+        addLabel={t("scheduledTaskCreate")}
+        addIcon={<Plus size={15} strokeWidth={2.2} aria-hidden="true" />}
+      >
+        <button
+          type="button"
+          className={classNames(rowStyles.row, styles.taskSectionRow, rowStyles.active)}
+          onClick={() => {
+            onSelectTaskBoardView("scheduled");
+            onSelectTask();
+          }}
+        >
+          <span className={rowStyles.main}>
+            <span className={classNames(rowStyles.title, "truncate")}>{t("scheduledTasksTab")}</span>
+          </span>
+          <span className={rowStyles.rowCount}>{scheduledTaskCount}</span>
+        </button>
+      </WorkspaceGroup>
+    );
+  }
+
+  function renderTaskBoardEntry() {
+    if (!matchesSearch(normalizedContextQuery, t("normalTasksTab"))) {
+      return null;
+    }
+    return (
+      <WorkspaceGroup
+        id="tasks"
+        title={t("tasksTab")}
+        count={taskCount}
+        collapsed={Boolean(collapsedWorkspaceGroups.tasks)}
+        onToggle={() => onToggleWorkspaceGroup("tasks")}
+        onAdd={onOpenCreateTask}
+        addLabel={t("taskCreate")}
+        addIcon={<Plus size={15} strokeWidth={2.2} aria-hidden="true" />}
+      >
+        <button
+          type="button"
+          className={classNames(
+            rowStyles.row,
+            styles.taskSectionRow,
+            activeTaskBoardView === "tasks" && rowStyles.active,
+          )}
+          onClick={() => {
+            onSelectTaskBoardView("tasks");
+            onSelectTask();
+          }}
+        >
+          <span className={rowStyles.main}>
+            <span className={classNames(rowStyles.title, "truncate")}>{t("normalTasksTab")}</span>
+          </span>
+          <span className={rowStyles.rowCount}>{taskCount}</span>
+        </button>
+      </WorkspaceGroup>
+    );
+  }
+
   function renderContextSectionPanel(sectionId: WorkspaceContextSectionId) {
     // Agents and templates are the default sections of their area, so they show
     // the whole area (agents + teams, connectors + skills + templates) instead
@@ -1167,7 +1273,10 @@ export function WorkspaceTabPanels({
         contextPanel
       ) : workspaceTab === WorkspaceTabs.messages ? (
         <div className={styles.panel} role="tabpanel" aria-label={t("messagesTab")}>
-          {sectionOrders.messages.map(renderMessageSection)}
+          {messagesSectionsForTab(sectionOrders.messages, conversationAreaTab).map(renderMessageSection)}
+          {/* Tasks belong to collaboration tasks, so the board entry lives in
+              this tab rather than in a page of its own. */}
+          {conversationAreaTab === "collaboration" ? renderTaskBoardEntry() : null}
         </div>
       ) : workspaceTab === WorkspaceTabs.threads ? (
         <div className={styles.panel} role="tabpanel" aria-label={t("threadsTab")}>
@@ -1225,67 +1334,8 @@ export function WorkspaceTabPanels({
           {renderHubTemplateSection()}
         </div>
       ) : workspaceTab === WorkspaceTabs.tasks ? (
-        <div className={styles.panel} role="tabpanel" aria-label={t("tasksTab")}>
-          <WorkspaceGroup
-            id="tasks"
-            title={t("tasksTab")}
-            count={taskCount + scheduledTaskCount}
-            collapsed={Boolean(collapsedWorkspaceGroups.tasks)}
-            onToggle={() => onToggleWorkspaceGroup("tasks")}
-            onAdd={
-              activeTaskBoardView === "scheduled" && onOpenCreateScheduledTask
-                ? onOpenCreateScheduledTask
-                : onOpenCreateTask
-            }
-            addLabel={
-              activeTaskBoardView === "scheduled" && onOpenCreateScheduledTask
-                ? t("scheduledTaskCreate")
-                : t("taskCreate")
-            }
-            addIcon={<Plus size={15} strokeWidth={2.2} aria-hidden="true" />}
-          >
-            {matchesSearch(normalizedContextQuery, t("normalTasksTab")) ? (
-              <button
-                type="button"
-                className={classNames(
-                  rowStyles.row,
-                  styles.taskSectionRow,
-                  activeTaskBoardView === "tasks" && rowStyles.active,
-                )}
-                onClick={() => {
-                  onSelectTaskBoardView("tasks");
-                  onSelectTask();
-                }}
-              >
-                <span className={rowStyles.main}>
-                  <span className={classNames(rowStyles.title, "truncate")}>{t("normalTasksTab")}</span>
-                </span>
-                <span className={rowStyles.rowCount}>{taskCount}</span>
-              </button>
-            ) : null}
-            {matchesSearch(normalizedContextQuery, t("scheduledTasksTab")) ? (
-              <button
-                type="button"
-                className={classNames(
-                  rowStyles.row,
-                  styles.taskSectionRow,
-                  activeTaskBoardView === "scheduled" && rowStyles.active,
-                )}
-                onClick={() => {
-                  onSelectTaskBoardView("scheduled");
-                  onSelectTask();
-                }}
-              >
-                <span className={rowStyles.main}>
-                  <span className={classNames(rowStyles.title, "truncate")}>{t("scheduledTasksTab")}</span>
-                </span>
-                <span className={rowStyles.rowCount}>{scheduledTaskCount}</span>
-              </button>
-            ) : null}
-            {!matchesSearch(normalizedContextQuery, t("normalTasksTab"), t("scheduledTasksTab")) ? (
-              <div className={styles.empty}>{t("workspaceSearchNoResults")}</div>
-            ) : null}
-          </WorkspaceGroup>
+        <div className={styles.panel} role="tabpanel" aria-label={t("scheduledTasksTab")}>
+          {renderScheduledBoardEntry()}
         </div>
       ) : (
         <div className={styles.panel} role="tabpanel" aria-label={t("agentsTab")}>

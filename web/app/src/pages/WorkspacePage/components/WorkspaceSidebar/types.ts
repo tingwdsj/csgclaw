@@ -45,6 +45,9 @@ export const WorkspaceContextSectionIds = {
 
 export type WorkspaceContextSectionId = ValueOf<typeof WorkspaceContextSectionIds>;
 
+/** The two tabs inside the conversations area of the rail. */
+export type ConversationAreaTab = "dialogs" | "collaboration";
+
 export type WorkspaceSidebarProps = {
   activePane: WorkspacePane;
   activeThreadRootID: string;

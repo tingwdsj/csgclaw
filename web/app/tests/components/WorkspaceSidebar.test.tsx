@@ -13,6 +13,9 @@ const labels: Record<string, string> = {
   appearanceSettings: "Appearance",
   channelsSection: "Rooms",
   collapseSidebar: "Collapse sidebar",
+  conversationAreaCollaboration: "Collaboration tasks",
+  conversationAreaDialogs: "Conversations",
+  conversationAreaTabsLabel: "Conversations and collaboration tasks",
   computerAgentsSection: "Agents",
   computerOverview: "Computer overview",
   computersSection: "Computers",
@@ -189,11 +192,14 @@ function renderSidebar(overrides: Partial<WorkspaceSidebarProps> = {}) {
 }
 
 describe("WorkspaceSidebar", () => {
-  it("keeps room creation only in the Rooms section", () => {
+  it("keeps room creation only in the collaboration tab", () => {
     const onCreateRoom = vi.fn();
 
+    // Opening a collaboration task switches the area to that tab, which is
+    // where the collaboration list (and its create action) lives.
     renderSidebar({
-      activePane: { type: WorkspacePaneTypes.conversation, id: "" },
+      activePane: { type: WorkspacePaneTypes.conversation, id: "room-1" },
+      channels: [{ id: "room-1", is_direct: false, members: [], messages: [], title: "Room one" }] as never,
       currentWorkspaceLabel: "Messages",
       onCreateRoom,
       workspaceTab: WorkspaceTabs.messages,
@@ -205,6 +211,29 @@ describe("WorkspaceSidebar", () => {
 
     fireEvent.click(createRoomButtons[0]);
     expect(onCreateRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it("splits the conversations area into conversations and collaboration tasks", () => {
+    renderSidebar({
+      activePane: { type: WorkspacePaneTypes.conversation, id: "dm-1" },
+      directMessages: [{ id: "dm-1", is_direct: true, members: [], messages: [], title: "manager" }] as never,
+      workspaceTab: WorkspaceTabs.messages,
+    });
+
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Conversations", "Collaboration tasks"]);
+
+    // A direct conversation opens the conversations tab...
+    expect(screen.getByRole("tab", { name: "Conversations" })).toHaveAttribute("aria-selected", "true");
+    expect(document.querySelector('[data-workspace-section="direct-messages"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-workspace-section="rooms"]')).not.toBeInTheDocument();
+
+    // ...and switching tabs swaps the list rather than navigating away.
+    fireEvent.click(screen.getByRole("tab", { name: "Collaboration tasks" }));
+    expect(document.querySelector('[data-workspace-section="rooms"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-workspace-section="direct-messages"]')).not.toBeInTheDocument();
+    // The task board entry sits in the same tab, so no separate page is needed.
+    expect(document.querySelector('[data-workspace-section="tasks"]')).toBeInTheDocument();
   });
 
   it("keeps MCP servers inside the connectors group rather than the rail", () => {

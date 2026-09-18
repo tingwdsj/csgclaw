@@ -24,12 +24,13 @@ import { WorkspaceTabPanels } from "./WorkspaceTabPanels";
 import { WorkspaceContextSectionIds } from "./types";
 import { Tooltip } from "@/components/ui";
 import { WorkspacePaneTypes, WorkspaceTabs, workspaceHasContextSidebar } from "@/models/routing";
+import { isDirectConversation } from "@/models/conversations";
 import { classNames } from "@/shared/lib/classNames";
 import styles from "./WorkspaceSidebar.module.css";
 import type { ComponentType } from "react";
 
 import type { PrimaryNavigationItem, PrimaryNavigationSection } from "./WorkspacePrimaryNavigation";
-import type { WorkspaceContextSectionId, WorkspaceSidebarProps } from "./types";
+import type { ConversationAreaTab, WorkspaceContextSectionId, WorkspaceSidebarProps } from "./types";
 type SidebarNavigationIcon = ComponentType<{ size?: number | string }>;
 
 const WORKSPACE_NAVIGATION_ICONS = {
@@ -173,6 +174,22 @@ export function WorkspaceSidebar({
   // Maps whatever the context column is focused on back to one of the five rail
   // areas, so the rail highlights a whole area rather than a single group.
   const activeContextSectionIdForArea = contextAreaForSection(activeContextSectionId);
+
+  // The conversations area carries two tabs. Opening a conversation picks the
+  // matching tab so the list and the detail pane never disagree.
+  const [conversationAreaTab, setConversationAreaTab] = useState<ConversationAreaTab>("dialogs");
+  const activeConversation = useMemo(
+    () => (activePane.type === WorkspacePaneTypes.conversation
+      ? [...channels, ...directMessages].find((item) => item.id === activePane.id)
+      : undefined),
+    [activePane.id, activePane.type, channels, directMessages],
+  );
+  useEffect(() => {
+    if (!activeConversation) {
+      return;
+    }
+    setConversationAreaTab(isDirectConversation(activeConversation) ? "dialogs" : "collaboration");
+  }, [activeConversation]);
 
   const primaryNavigationSections = useMemo<PrimaryNavigationSection[]>(
     () => [
@@ -401,6 +418,38 @@ export function WorkspaceSidebar({
                 </button>
               ) : null}
             </div>
+            {workspaceTab === WorkspaceTabs.messages ? (
+              <div
+                className={styles.contextTabs}
+                role="tablist"
+                aria-label={t("conversationAreaTabsLabel")}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={conversationAreaTab === "dialogs"}
+                  className={classNames(
+                    styles.contextTab,
+                    conversationAreaTab === "dialogs" && styles.contextTabActive,
+                  )}
+                  onClick={() => setConversationAreaTab("dialogs")}
+                >
+                  {t("conversationAreaDialogs")}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={conversationAreaTab === "collaboration"}
+                  className={classNames(
+                    styles.contextTab,
+                    conversationAreaTab === "collaboration" && styles.contextTabActive,
+                  )}
+                  onClick={() => setConversationAreaTab("collaboration")}
+                >
+                  {t("conversationAreaCollaboration")}
+                </button>
+              </div>
+            ) : null}
             <label className={styles.contextSearch}>
               <Search size={20} strokeWidth={1.8} aria-hidden="true" />
               <input
@@ -417,6 +466,7 @@ export function WorkspaceSidebar({
             <WorkspaceTabPanels
               contextQuery={contextQuery}
               contextSectionId={activeContextSectionId}
+              conversationAreaTab={conversationAreaTab}
               workspaceTab={workspaceTab}
               taskCount={taskCount}
               scheduledTaskCount={scheduledTaskCount}

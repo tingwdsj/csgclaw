@@ -648,3 +648,19 @@
     line-height: 18px;
   }
 }
+
+/* Completed / total subtasks of a collaboration task, shown in its row so the
+   list conveys task progress without opening the board. */
+.roomTaskProgress {
+  min-height: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-700);
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 16px;
+  white-space: nowrap;
+}

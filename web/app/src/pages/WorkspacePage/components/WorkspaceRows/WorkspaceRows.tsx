@@ -304,6 +304,7 @@ export function WorkspaceConversationRow({
   currentUserID,
   usersById,
   locale,
+  taskProgress,
   t,
   onSelect,
 }: {
@@ -313,6 +314,8 @@ export function WorkspaceConversationRow({
   currentUserID: string;
   locale: LocaleCode;
   onSelect: (id: string) => void;
+  /** Completed / total subtasks of a collaboration task, when it has any. */
+  taskProgress?: { done: number; total: number };
   t: TranslateFn;
   usersById: UsersById;
 }) {
@@ -374,6 +377,18 @@ export function WorkspaceConversationRow({
         )}
       </span>
       <span className={styles.conversationTail}>
+        {taskProgress && taskProgress.total > 0 ? (
+          <Tooltip
+            content={t("roomTaskProgressBadge", {
+              done: taskProgress.done,
+              total: taskProgress.total,
+            })}
+          >
+            <span className={styles.roomTaskProgress}>
+              {taskProgress.done}/{taskProgress.total}
+            </span>
+          </Tooltip>
+        ) : null}
         {isDirect ? null : (
           <span className={classNames(styles.roomModeBadge, onDemand && styles.roomModeBadgeOnDemand)}>
             {t(onDemand ? "onDemandCollaborationTag" : "freeCollaborationTag")}
