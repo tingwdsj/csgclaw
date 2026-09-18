@@ -122,7 +122,9 @@
 
 .hub-inspector-panel {
   min-width: 0;
-  padding: 28px 24px 14px;
+  /* The area tabs sit directly above this, so the top padding stacks on the
+     pane's own 16px gap — 28px here left the heading floating. */
+  padding: 12px 24px 14px;
 }
 
 /* The area's three views are peers, so they get a segmented control rather than

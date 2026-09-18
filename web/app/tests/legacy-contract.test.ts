@@ -50,12 +50,12 @@ describe("legacy UI contract", () => {
     expect(source).toContain('templateLabel: "模板"');
     expect(source).toContain("onClick={() => onCreateFromTemplate?.(selectedTemplate)}");
     expect(source).toContain("function localizeTemplateSourceTag(source, locale)");
-    expect(source).toContain('if (value === "builtin")');
-    expect(source).toContain('return "内建";');
-    expect(source).toContain('if (value === "local")');
-    expect(source).toContain('return "本地";');
-    expect(source).toContain('if (value === "official")');
-    expect(source).toContain('return "官方";');
+    // The badge strings are now sourced from the same keys the filter tabs use,
+    // so the two cannot drift apart again.
+    expect(source).toContain("TEMPLATE_SOURCE_LABEL_KEYS");
+    expect(source).toContain('builtin: "resourcesTemplateBuiltinFilter"');
+    expect(source).toContain('local: "resourcesSkillLocalFilter"');
+    expect(source).toContain('official: "resourcesSkillRemoteFilter"');
     expect(source).toContain("localizeTemplateSourceTag(item.source?.name, locale)");
     expect(source).toContain("localizeTemplateSourceTag(selectedTemplate.source?.name, locale)");
     expect(source).toContain('pickDefaultAgentTemplate(workerTemplates, "codex", bootstrapConfig)');

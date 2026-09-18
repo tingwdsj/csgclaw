@@ -29,9 +29,15 @@ describe("i18n messages", () => {
     expect(createTranslator("zh")("resourcesSkillRemoteReplaceAction")).toBe("替换");
   });
 
-  it("localizes personal Hub source tags", () => {
-    expect(localizeTemplateSourceTag("personal", "zh")).toBe("个人");
-    expect(localizeTemplateSourceTag("personal", "en")).toBe("personal");
+  it("names a template's origin with the words the filter tabs use", () => {
+    // A badge reading "官方" sitting under a tab called "远端" reads as two
+    // different things when it is one. Official and personal templates are
+    // both the remote half — the name prefix says which.
+    expect(localizeTemplateSourceTag("official", "zh")).toBe("远端");
+    expect(localizeTemplateSourceTag("personal", "zh")).toBe("远端");
+    expect(localizeTemplateSourceTag("official", "en")).toBe("Remote");
+    expect(localizeTemplateSourceTag("builtin", "zh")).toBe("内置");
+    expect(localizeTemplateSourceTag("local", "en")).toBe("Local");
   });
 
   it("localizes structured API errors by stable code", () => {

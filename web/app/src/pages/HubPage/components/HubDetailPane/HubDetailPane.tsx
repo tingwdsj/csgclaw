@@ -1214,12 +1214,22 @@ export function HubDetailPane({
       })),
     [t],
   );
+  // A rejected template is not something you can use, and listing it beside
+  // usable ones only raises the question of whether it works. Pending ones
+  // stay: you submitted those and want to watch them. This is a hard filter,
+  // so it is kept apart from the reader's own filtering below — the heading
+  // counts what exists, not what happens to match the search box.
+  const usableTemplates = useMemo(
+    () => templates.filter((template) => hubTemplateReviewState(template)?.kind !== "exception"),
+    [templates],
+  );
   const filteredTemplates = useMemo(
     () =>
-      templates.filter(
-        (template) => templateMatchesFilter(template, templateFilter) && templateMatchesQuery(template, templateSearch),
+      usableTemplates.filter(
+        (template) =>
+          templateMatchesFilter(template, templateFilter) && templateMatchesQuery(template, templateSearch),
       ),
-    [templateFilter, templateSearch, templates],
+    [templateFilter, templateSearch, usableTemplates],
   );
   const filteredMCPServers = useMemo(
     () => mcpServers.filter((server) => mcpMatchesFilter(server, mcpFilter) && mcpMatchesQuery(server, mcpSearch)),
@@ -1845,7 +1855,7 @@ export function HubDetailPane({
             <div className={moduleClassNames("hub-skill-list-page")}>
               <header className={moduleClassNames("hub-skill-list-header")}>
                 <div className={moduleClassNames("hub-skill-list-heading")}>
-                  <ResourceListTitle count={templates.length}>{t("resourcesTemplatesSection")}</ResourceListTitle>
+                  <ResourceListTitle count={usableTemplates.length}>{t("resourcesTemplatesSection")}</ResourceListTitle>
                   <p>{t("resourcesTemplateListSubtitle")}</p>
                 </div>
               </header>

@@ -37,26 +37,29 @@ export function localizeRole(role: string, t: TranslateFn): string {
 }
 
 // Legacy contract: function localizeTemplateSourceTag(source, locale)
+/**
+ * Names where a template came from.
+ *
+ * Reads the same strings the filter tabs use, because the two are one
+ * distinction seen twice: a badge saying "官方" under a tab called "远端"
+ * invites the reader to think they are two different things. Official and
+ * personal templates are both "remote" — which of the two it is, the name
+ * already says (`Agentic/…` versus `you/…`).
+ */
+const TEMPLATE_SOURCE_LABEL_KEYS: Record<string, string> = {
+  builtin: "resourcesTemplateBuiltinFilter",
+  local: "resourcesSkillLocalFilter",
+  official: "resourcesSkillRemoteFilter",
+  personal: "resourcesSkillRemoteFilter",
+};
+
 export function localizeTemplateSourceTag(source: unknown, locale: LocaleCode): string {
   const value = String(source ?? "").trim();
   if (!value) {
     return "-";
   }
-  if (locale === "zh") {
-    if (value === "builtin") {
-      return "内建";
-    }
-    if (value === "local") {
-      return "本地";
-    }
-    if (value === "official") {
-      return "官方";
-    }
-    if (value === "personal") {
-      return "个人";
-    }
-  }
-  return value;
+  const key = TEMPLATE_SOURCE_LABEL_KEYS[value.toLocaleLowerCase()];
+  return key ? createTranslator(locale)(key) : value;
 }
 
 export function localizeError(raw: unknown, t: TranslateFn): string {
