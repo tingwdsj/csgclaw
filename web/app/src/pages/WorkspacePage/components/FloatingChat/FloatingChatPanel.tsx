@@ -427,7 +427,7 @@ export function FloatingChatPanel({ agentName, chatProps, headerAccessory, onPic
           cancelLabel={t("cancel")}
           closeLabel={t("close")}
           confirmLabel={t("deleteRoomConfirm")}
-          description={t("deleteRoomConfirmBody")}
+          description={t("deleteRoomConfirmBody", { title: conversation.title ?? conversation.id })}
           error={deleteRoomError}
           open={deleteRoomDialogOpen}
           title={t("deleteRoom")}

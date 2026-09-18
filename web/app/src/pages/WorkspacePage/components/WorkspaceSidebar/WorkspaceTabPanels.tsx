@@ -332,6 +332,15 @@ export function WorkspaceTabPanels({
   const [gitLabDialogOpen, setGitLabDialogOpen] = useState(false);
   const [expandedAgentIDs, setExpandedAgentIDs] = useState<ReadonlySet<string>>(() => new Set());
   const [pendingDelete, setPendingDelete] = useState<IMConversation | null>(null);
+  // One source of truth for the dialog's wording: a conversation and a
+  // collaboration task must not be described with each other's nouns.
+  const deletingConversation = Boolean(pendingDelete && isDirectConversation(pendingDelete));
+  const deleteWording = {
+    title: t(deletingConversation ? "deleteConversation" : "deleteRoom"),
+    body: deletingConversation ? "deleteConversationConfirmBody" : "deleteRoomConfirmBody",
+    action: t(deletingConversation ? "deleteConversation" : "deleteRoom"),
+    failed: t(deletingConversation ? "deleteConversationFailed" : "deleteRoomFailed"),
+  };
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const toggleAgentExpanded = useCallback((agentID: string) => {
@@ -1145,8 +1154,8 @@ export function WorkspaceTabPanels({
               onSelectTask();
             }}
           >
-            <span className={rowStyles.icon}>
-              <ListTodo size={16} strokeWidth={2} aria-hidden="true" />
+            <span className={styles.pinnedRowIcon} aria-hidden="true">
+              <ListTodo size={16} strokeWidth={2} />
             </span>
             <span className={rowStyles.main}>
               <span className={classNames(rowStyles.title, "truncate")}>{t("normalTasksTab")}</span>
@@ -1458,16 +1467,10 @@ export function WorkspaceTabPanels({
       >
         <DialogContent className="workspace-confirm-dialog">
           <DialogHeader>
-            <DialogTitle>
-              {t(pendingDelete && isDirectConversation(pendingDelete) ? "deleteConversation" : "deleteRoom")}
-            </DialogTitle>
+            <DialogTitle>{deleteWording.title}</DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <p>
-              {t(pendingDelete && isDirectConversation(pendingDelete) ? "deleteConversationConfirmBody" : "deleteRoomConfirmBody", {
-                title: pendingDelete?.title ?? "",
-              })}
-            </p>
+            <p>{t(deleteWording.body, { title: pendingDelete?.title ?? "" })}</p>
             {deleteError ? <div className="form-error" role="alert">{deleteError}</div> : null}
           </DialogBody>
           <DialogFooter>
@@ -1486,7 +1489,7 @@ export function WorkspaceTabPanels({
               variant="outlineDanger"
               size="sm"
               loading={deleteBusy}
-              loadingLabel={t("deleteConversation")}
+              loadingLabel={deleteWording.action}
               onClick={() => {
                 const target = pendingDelete;
                 if (!target || !onDeleteConversation) {
@@ -1500,12 +1503,12 @@ export function WorkspaceTabPanels({
                     setExpandedAgentIDs((current) => new Set(current));
                   })
                   .catch((err: unknown) => {
-                    setDeleteError(errorMessage(err, t("deleteRoomFailed")));
+                    setDeleteError(errorMessage(err, deleteWording.failed));
                   })
                   .finally(() => setDeleteBusy(false));
               }}
             >
-              {t("deleteConversation")}
+              {deleteWording.action}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1640,3 +1640,48 @@
     width: 100%;
   }
 }
+
+/* The board pans horizontally. Without an affordance users do not discover it,
+   and a trackpad swipe at the edge chains into browser back/forward — which is
+   why `overscroll-behavior-x` is contained here. */
+.tasksKanbanScroll {
+  overscroll-behavior-x: contain;
+  cursor: grab;
+}
+
+.tasksKanbanScroll:active {
+  cursor: grabbing;
+}
+
+/* Keep the horizontal scrollbar visible and clickable rather than letting it
+   fade out, so the board reads as scrollable even before you drag it. */
+.tasksKanbanScroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--gray-400, #98a2b3) transparent;
+}
+
+.tasksKanbanScroll::-webkit-scrollbar {
+  height: 10px;
+}
+
+.tasksKanbanScroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tasksKanbanScroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--gray-300, #d0d5dd);
+  background-clip: content-box;
+}
+
+.tasksKanbanScroll::-webkit-scrollbar-thumb:hover {
+  background: var(--gray-400, #98a2b3);
+  background-clip: content-box;
+}
+
+/* While panning, keep the grab cursor and stop text selection. */
+.tasksKanbanScroll[data-panning="true"] {
+  cursor: grabbing;
+  user-select: none;
+}

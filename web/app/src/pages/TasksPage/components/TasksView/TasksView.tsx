@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { Bot, CalendarClock, ChevronDown, Pencil, Play, Trash2, Users } from "lucide-react";
 import {
@@ -406,6 +407,58 @@ export function TasksView({
     return false;
   }, [scheduledTaskRuns, tasks]);
   const [parentDialogTaskID, setParentDialogTaskID] = useState("");
+  const kanbanScrollRef = useRef<HTMLDivElement | null>(null);
+  const [panning, setPanning] = useState(false);
+  const panState = useRef({ active: false, startX: 0, startScroll: 0, moved: false });
+
+  // Drag-to-pan for the board. A movement threshold keeps a plain click on a
+  // task card working, and once a drag has started the click is swallowed.
+  function handlePanStart(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) {
+      return;
+    }
+    const element = kanbanScrollRef.current;
+    if (!element) {
+      return;
+    }
+    panState.current = { active: true, startX: event.clientX, startScroll: element.scrollLeft, moved: false };
+  }
+
+  function handlePanMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const state = panState.current;
+    const element = kanbanScrollRef.current;
+    if (!state.active || !element) {
+      return;
+    }
+    const delta = event.clientX - state.startX;
+    if (!state.moved) {
+      if (Math.abs(delta) < 6) {
+        return;
+      }
+      state.moved = true;
+      setPanning(true);
+      element.setPointerCapture?.(event.pointerId);
+    }
+    element.scrollLeft = state.startScroll - delta;
+  }
+
+  function handlePanEnd() {
+    panState.current.active = false;
+    if (panState.current.moved) {
+      setPanning(false);
+    }
+  }
+
+  function handlePanClickCapture(event: ReactMouseEvent<HTMLDivElement>) {
+    if (!panState.current.moved) {
+      return;
+    }
+    // The drag was not a click on a card.
+    panState.current.moved = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
   const dialogStateRootTask = useMemo(
     () => (parentDialogTaskID ? (parentTasks.find((item) => item.id === parentDialogTaskID) ?? null) : null),
     [parentDialogTaskID, parentTasks],
@@ -698,7 +751,18 @@ export function TasksView({
             <div className={styles.taskContentLayout}>
               <div className={styles.taskContentMain}>
                 {activeView === "tasks" ? (
-                  <div className={styles.tasksKanbanScroll} role="region" aria-label={t("mainTaskBoardTitle")}>
+                  <div
+                    ref={kanbanScrollRef}
+                    className={styles.tasksKanbanScroll}
+                    role="region"
+                    aria-label={t("mainTaskBoardTitle")}
+                    data-panning={panning ? "true" : undefined}
+                    onPointerDown={handlePanStart}
+                    onPointerMove={handlePanMove}
+                    onPointerUp={handlePanEnd}
+                    onPointerCancel={handlePanEnd}
+                    onClickCapture={handlePanClickCapture}
+                  >
                     <div className={styles.tasksKanban}>
                       {parentColumns.map((column) => (
                         <section

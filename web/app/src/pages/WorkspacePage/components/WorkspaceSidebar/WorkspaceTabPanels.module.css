@@ -225,11 +225,6 @@ button.hubSkillRow {
 /* A fixed entry pinned above a list (the task board in the collaboration tab).
    It is deliberately not a collapsible group: it is one of the two things the
    tab is about, not a sibling of the rows below it. */
-.pinnedRow {
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--gray-100, #f2f4f7);
-}
-
 /* App connection rows sit inside the connectors group; they carry a status
    line, so they get a little more vertical room than the icon rows. */
 .appConnectorRow {
@@ -251,21 +246,31 @@ button.hubSkillRow {
 }
 
 .pinnedPrimaryAction {
-  min-height: 36px;
-  padding: 8px 12px;
-  border: 1px dashed var(--gray-300, #d0d5dd);
+  width: 100%;
+  min-height: 38px;
+  /* Same inset and leading slot as the board row below, so the two icons and
+     the two labels share a vertical line. */
+  padding: 8px 10px;
+  border: 1px solid var(--gray-300, #d0d5dd);
   border-radius: 8px;
   background: transparent;
   color: #344054;
   cursor: pointer;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  gap: 10px;
   font: inherit;
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;
+  text-align: left;
+}
+
+.pinnedActionIcon {
+  flex: 0 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .pinnedPrimaryAction:hover,
@@ -284,8 +289,23 @@ button.hubSkillRow {
   border: 1px solid var(--gray-200, #eaecf0);
   border-radius: 8px;
   background: var(--gray-25, #fcfcfd);
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  gap: 8px;
+  /* `.row` top-aligns its grid items for two-line rows; this one is a single
+     line, so the icon glyph and the label only line up when centred. The 20px
+     slot and 10px gap match the create button above it, so the two rows share
+     one icon column and one label column. */
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Replaces the 32px avatar frame the other rows use: this entry has no avatar. */
+.pinnedRowIcon {
+  width: 20px;
+  height: 20px;
+  color: var(--gray-500);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .pinnedRow:hover,
