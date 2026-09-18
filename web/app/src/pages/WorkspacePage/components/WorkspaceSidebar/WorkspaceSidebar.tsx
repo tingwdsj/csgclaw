@@ -376,7 +376,9 @@ export function WorkspaceSidebar({
                   type="button"
                   className={styles.logoHome}
                   aria-label={t("logoHomeLabel")}
-                  onClick={onSelectConversationHome}
+                  // Wrapped: the handler takes options, and the click event
+                  // would land in that position otherwise.
+                  onClick={() => onSelectConversationHome()}
                 >
                   <LogoWordmark />
                 </button>
