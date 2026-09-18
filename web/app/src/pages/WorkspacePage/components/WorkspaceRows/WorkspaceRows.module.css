@@ -377,6 +377,12 @@
   color: var(--warning-700);
 }
 
+/* Agent type label in the unified agent list (executor vs notification). */
+.miniBadgeType {
+  background: var(--brand-50, #eef2ff);
+  color: var(--brand-700, #3538cd);
+}
+
 .time {
   color: #667085;
   font-size: 12px;

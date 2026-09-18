@@ -232,7 +232,7 @@ export function SidebarUserButton({
 
   return (
     <div ref={rootRef} className={classNames(styles.root, presentation === "row" ? styles.rootRow : styles.rootIcon)}>
-      <Tooltip content={presentation === "icon" ? t("settings") : null}>
+      <Tooltip content={presentation === "icon" ? t("sidebarAccountMenu") : null}>
         <button
           type="button"
           className={classNames(
@@ -240,7 +240,7 @@ export function SidebarUserButton({
             presentation === "row" ? styles.buttonRow : styles.buttonIcon,
             active && styles.active,
           )}
-          aria-label={t("settings")}
+          aria-label={t("sidebarAccountMenu")}
           aria-current={active ? "page" : undefined}
           aria-expanded={onOpenSettings ? undefined : open}
           onClick={handlePrimaryClick}
@@ -248,12 +248,12 @@ export function SidebarUserButton({
           <span className={styles.settingsMark} aria-hidden="true">
             <SidebarGearIcon size={24} />
           </span>
-          {presentation === "row" ? <span className={styles.buttonLabel}>{t("settings")}</span> : null}
+          {presentation === "row" ? <span className={styles.buttonLabel}>{t("sidebarAccountMenu")}</span> : null}
           {upgradeAttention ? <span className={styles.alertDot} aria-hidden="true"></span> : null}
         </button>
       </Tooltip>
       {open ? (
-        <div className={styles.menu} role="menu" aria-label={t("settings")}>
+        <div className={styles.menu} role="menu" aria-label={t("sidebarAccountMenu")}>
           <div className={styles.group}>
             <span className={styles.menuLabel}>{t("appearanceSettings")}</span>
             <div className={styles.segmented} role="group" aria-label={t("themeSwitcher")}>

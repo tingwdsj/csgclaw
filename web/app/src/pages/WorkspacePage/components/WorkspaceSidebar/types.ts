@@ -40,6 +40,7 @@ export const WorkspaceContextSectionIds = {
   hubSkills: "hub-skills",
   models: "models",
   tasks: "tasks",
+  settings: "settings",
 } as const;
 
 export type WorkspaceContextSectionId = ValueOf<typeof WorkspaceContextSectionIds>;

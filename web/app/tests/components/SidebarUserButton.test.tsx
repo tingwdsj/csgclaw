@@ -10,6 +10,7 @@ const labels: Record<string, string> = {
   languageOptionZh: "简体中文",
   languageSwitcher: "Language",
   settings: "Settings",
+  sidebarAccountMenu: "Account and preferences",
   themeDark: "Dark",
   themeLight: "Light",
   themeSwitcher: "Theme",
@@ -89,7 +90,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
 
     expect(screen.getByRole("button", { name: "简体中文" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "English" })).toBeInTheDocument();
@@ -119,7 +120,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
 
     expect(screen.getByText("v0.3.0")).toBeInTheDocument();
     expect(screen.getByText("Version")).toBeInTheDocument();
@@ -147,7 +148,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
 
     expect(screen.getByText("v0.3.0 -> v0.3.1")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Update & Restart" }));
@@ -177,7 +178,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
 
     expect(screen.queryByText("Local build")).not.toBeInTheDocument();
     expect(screen.getByText("v0.3.0")).toBeInTheDocument();
@@ -210,7 +211,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
 
     expect(screen.getByText("Local build")).toBeInTheDocument();
     expect(screen.queryByText("v0.3.5+local")).not.toBeInTheDocument();
@@ -240,7 +241,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
 
     expect(screen.getByText("Local build")).toBeInTheDocument();
     expect(screen.queryByText("v0.3.10-21-g4dd4395-dirty")).not.toBeInTheDocument();
@@ -267,7 +268,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
     await user.click(screen.getByRole("menuitem", { name: "Settings" }));
     expect(onOpenConfigSettings).toHaveBeenCalledTimes(1);
   });
@@ -290,7 +291,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
 
     const link = screen.getByRole("menuitem", { name: "Feedback" });
     const href = link.getAttribute("href") || "";
@@ -322,7 +323,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
 
     expect(screen.getByText("OpenCSG")).toBeInTheDocument();
     expect(screen.queryByText("opencsg.com")).not.toBeInTheDocument();
@@ -367,7 +368,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
     const retryButton = screen.getByRole("menuitem", { name: "Authorize again" });
 
     expect(retryButton).toBeEnabled();
@@ -395,7 +396,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
     await user.click(screen.getByRole("button", { name: "Expand or collapse OpenCSG settings" }));
     await user.selectOptions(screen.getByLabelText("Environment"), "stage");
     await user.click(screen.getByRole("button", { name: "Expand or collapse OpenCSG settings" }));
@@ -432,7 +433,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
     await user.click(screen.getByRole("button", { name: "Expand or collapse OpenCSG settings" }));
     await user.selectOptions(screen.getByLabelText("Environment"), "custom");
     await user.type(screen.getByLabelText("OpenCSG site URL"), "https://openeast.opencsg.com");
@@ -490,7 +491,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
 
     expect(screen.getByText("Alice Zhang · Signed in")).toBeInTheDocument();
     expect(screen.getByText("opencsg.example.test")).toBeInTheDocument();
@@ -527,7 +528,7 @@ describe("SidebarUserButton", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Account and preferences" }));
     const logoutProgress = screen.getByRole("menuitem", { name: "Signing out..." });
     expect(logoutProgress).toBeDisabled();
     expect(logoutProgress).toHaveAttribute("aria-busy", "true");

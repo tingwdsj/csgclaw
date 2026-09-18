@@ -59,6 +59,8 @@ export function SettingsPage() {
   }
 
   const authEnvironmentDraft = sidebar.authEnvironment ?? uncontrolledAuthEnvironmentDraft;
+  const modelProviderCount = sidebar.modelProviders?.providers?.length ?? 0;
+  const currentMember = sidebar.usersById?.get(sidebar.currentUserID) ?? null;
   const signedIn = isAuthenticated(sidebar.authStatus);
   const accountName =
     sidebar.authStatus.name ||
@@ -193,6 +195,65 @@ export function SettingsPage() {
             </div>
             {sidebar.authPending ? <p className={styles.statusHint}>{sidebar.t("csghubLoginPendingDetail")}</p> : null}
             {sidebar.authError ? <div className={styles.inlineError}>{sidebar.authError}</div> : null}
+          </div>
+        </SettingsRow>
+
+        <SettingsRow title={sidebar.t("settingsModels")} description={sidebar.t("settingsModelsDescription")}>
+          <div className={styles.stack}>
+            <div className={styles.settingLine}>
+              <span className={styles.controlLabel}>
+                {modelProviderCount > 0
+                  ? sidebar.t("settingsModelsCount", { count: modelProviderCount })
+                  : sidebar.t("resourcesModelProvidersEmpty")}
+              </span>
+              {sidebar.onSelectModelProvider ? (
+                <Button
+                  className={styles.designButton}
+                  variant="secondaryGray"
+                  size="md"
+                  onClick={() => sidebar.onSelectModelProvider?.(sidebar.modelProviders?.providers?.[0] ?? null)}
+                >
+                  {sidebar.t("settingsModelsManage")}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </SettingsRow>
+
+        <SettingsRow title={sidebar.t("settingsRuntime")} description={sidebar.t("settingsRuntimeDescription")}>
+          <div className={styles.stack}>
+            <div className={styles.settingLine}>
+              <span className={styles.controlLabel}>{sidebar.t("settingsRuntimeManage")}</span>
+              <Button
+                className={styles.designButton}
+                variant="secondaryGray"
+                size="md"
+                onClick={() => sidebar.onSelectComputer()}
+              >
+                {sidebar.t("settingsRuntimeManage")}
+              </Button>
+            </div>
+          </div>
+        </SettingsRow>
+
+        <SettingsRow title={sidebar.t("settingsMembers")} description={sidebar.t("settingsMembersDescription")}>
+          <div className={styles.stack}>
+            <div className={styles.settingLine}>
+              <span className={styles.controlLabel}>
+                {sidebar.currentUserID
+                  ? sidebar.t("settingsMembersCount", { count: 1 })
+                  : sidebar.t("settingsMembersNone")}
+              </span>
+              <Button
+                className={styles.designButton}
+                variant="secondaryGray"
+                size="md"
+                disabled={!currentMember}
+                onClick={() => sidebar.onSelectHuman(currentMember)}
+              >
+                {sidebar.t("settingsMembersManage")}
+              </Button>
+            </div>
           </div>
         </SettingsRow>
 

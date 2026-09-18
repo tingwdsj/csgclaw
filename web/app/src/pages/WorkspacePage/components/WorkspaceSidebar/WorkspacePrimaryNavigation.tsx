@@ -23,7 +23,8 @@ export type PrimaryNavigationItem = {
 export type PrimaryNavigationSection = {
   id: string;
   items: PrimaryNavigationItem[];
-  label: string;
+  /** Omit for a flat rail that renders no group heading above its items. */
+  label?: string;
 };
 
 type WorkspacePrimaryNavigationProps = {
@@ -46,7 +47,7 @@ export function WorkspacePrimaryNavigation({ collapsed, onActivate, sections }: 
       ) : (
         sections.map((section) => (
           <div key={section.id} className={styles.primaryNavSection}>
-            <div className={styles.primaryGroupLabel}>{section.label}</div>
+            {section.label ? <div className={styles.primaryGroupLabel}>{section.label}</div> : null}
             <div className={styles.primarySectionItems}>
               {section.items.map((item) => (
                 <PrimaryNavigationButton key={item.id} item={item} onClick={() => onActivate(item)} />

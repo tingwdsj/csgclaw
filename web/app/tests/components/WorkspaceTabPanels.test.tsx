@@ -13,6 +13,9 @@ const labels: Record<string, string> = {
   computerAgentsSection: "Agents",
   computersSection: "Computers",
   resourcesMCPAdd: "Add MCP",
+  resourcesConnectorKnowledge: "Knowledge and data",
+  resourcesConnectorsSection: "Connectors",
+  resourcesConnectorTools: "Tool services",
   resourcesMCPEmpty: "No MCP servers",
   resourcesMCPLabel: "MCP",
   resourcesSkillsEmpty: "No skills",
@@ -96,13 +99,21 @@ describe("WorkspaceTabPanels", () => {
     window.localStorage.clear();
   });
 
-  function renderAgentsPanel(options: { activePane?: WorkspaceSidebarProps["activePane"]; onSelectHuman?: Mock } = {}) {
+  function renderAgentsPanel(
+    options: {
+      activePane?: WorkspaceSidebarProps["activePane"];
+      contextSectionId?: React.ComponentProps<typeof WorkspaceTabPanels>["contextSectionId"];
+      notificationAgentItems?: AgentLike[];
+      onSelectHuman?: Mock;
+    } = {},
+  ) {
     const onSelectHuman = options.onSelectHuman ?? vi.fn();
     const { container } = render(
       <WorkspaceTabPanels
         activePane={options.activePane ?? { type: WorkspacePaneTypes.computer, id: "local" }}
         activeThreadRootID=""
         agentItems={[managerAgent]}
+        contextSectionId={options.contextSectionId}
         agentsError=""
         channels={[]}
         collapsedWorkspaceGroups={{}}
@@ -110,7 +121,7 @@ describe("WorkspaceTabPanels", () => {
         directMessages={[]}
         hub={hub}
         locale="en"
-        notificationAgentItems={[]}
+        notificationAgentItems={options.notificationAgentItems ?? []}
         onCreateAgent={() => {}}
         onCreateNotificationParticipant={() => {}}
         onCreateRoom={() => {}}
@@ -143,39 +154,38 @@ describe("WorkspaceTabPanels", () => {
         workspaceTab={WorkspaceTabs.agents}
       />,
     );
-    const panel = screen.getByRole("tabpanel", { name: "Agents" });
+    // The panel is labelled after the focused section, so fall back to the
+    // render container when a test focuses a section other than agents.
+    const panel = screen.queryByRole("tabpanel", { name: "Agents" }) ?? container;
     return { container, onSelectHuman, panel };
   }
 
-  it("renders the current human user between agents and computers", () => {
-    const { container, panel } = renderAgentsPanel();
+  it("lists only agents and teams in the agents area", () => {
+    const { container } = renderAgentsPanel();
 
-    const agentsGroup = container.querySelector<HTMLButtonElement>(
-      'button[aria-controls="workspace-group-items-agents"]',
-    );
-    const humanGroup = container.querySelector<HTMLButtonElement>(
-      'button[aria-controls="workspace-group-items-humans"]',
-    );
-    const computersGroup = container.querySelector<HTMLButtonElement>(
-      'button[aria-controls="workspace-group-items-computers"]',
-    );
+    const groupIds = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[aria-controls^="workspace-group-items-"]'),
+    ).map((button) => button.getAttribute("aria-controls"));
 
-    if (!agentsGroup || !humanGroup || !computersGroup) {
-      throw new Error("Expected Agents, Human, and Computers group headers to render");
-    }
+    expect(groupIds).toEqual(["workspace-group-items-agents", "workspace-group-items-teams"]);
 
-    expect(within(panel).getByText("admin").closest("button")).toHaveTextContent("u-admin · admin");
-    expect(agentsGroup).toHaveTextContent("Agents");
-    expect(agentsGroup).toHaveTextContent("1");
-    expect(humanGroup).toHaveTextContent("Human");
-    expect(humanGroup).toHaveTextContent("1");
-    expect(computersGroup).toHaveTextContent("Computers");
-    expect(agentsGroup.compareDocumentPosition(humanGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(humanGroup.compareDocumentPosition(computersGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Members and runtime environments are configured from Settings now, so
+    // they no longer take up room in the agents area.
+    expect(container.querySelector('[data-workspace-section="humans"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-workspace-section="computers"]')).not.toBeInTheDocument();
   });
 
-  it("opens the Human detail page from the human row", () => {
-    const { onSelectHuman, panel } = renderAgentsPanel();
+  it("folds notification agents into the agent list with a type badge", () => {
+    const notificationAgent: AgentLike = { id: "bot-1", name: "Alert bot", role: "worker" };
+    const { panel } = renderAgentsPanel({ notificationAgentItems: [notificationAgent] } as never);
+
+    expect(within(panel).getByText("Alert bot")).toBeInTheDocument();
+    expect(within(panel).getByText("agentTypeNotification")).toBeInTheDocument();
+  });
+
+  it("opens the Human detail page from the member row", () => {
+    const { onSelectHuman } = renderAgentsPanel({ contextSectionId: "humans" });
+    const panel = screen.getByRole("tabpanel", { name: "Human" });
 
     const humanRow = within(panel).getByText("admin").closest("button");
     if (!humanRow) {
@@ -187,13 +197,14 @@ describe("WorkspaceTabPanels", () => {
     expect(onSelectHuman).toHaveBeenCalledWith(expect.objectContaining({ id: "u-admin", role: "admin" }));
   });
 
-  it("marks the current human row active when the human pane is selected", () => {
-    const { panel } = renderAgentsPanel({ activePane: { type: WorkspacePaneTypes.human, id: "u-admin" } });
+  it("marks the current member row active when the member pane is selected", () => {
+    renderAgentsPanel({ activePane: { type: WorkspacePaneTypes.human, id: "u-admin" }, contextSectionId: "humans" });
 
+    const panel = screen.getByRole("tabpanel", { name: "Human" });
     expect(within(panel).getByText("admin").closest("button")?.className).toContain("active");
   });
 
-  it("moves older default agent section order to the current Models and Human placement", () => {
+  it("drops superseded group placements from a stored agent section order", () => {
     window.localStorage.setItem(
       WORKSPACE_SECTION_ORDER_STORAGE_KEY,
       JSON.stringify({ agents: ["agents", "teams", "computers", "notifications"] }),
@@ -204,10 +215,10 @@ describe("WorkspaceTabPanels", () => {
       container.querySelectorAll<HTMLButtonElement>('button[aria-controls^="workspace-group-items-"]'),
     ).map((button) => button.textContent);
 
-    expect(groupLabels).toEqual(["Agents1", "Human1", "Computers1", "Notifications0", "Teams0"]);
+    expect(groupLabels).toEqual(["Agents1", "Teams0"]);
   });
 
-  it("renders hub templates, MCP servers, and skills in separate workspace groups", () => {
+  it("folds MCP servers into the connectors group alongside skills and templates", () => {
     const onSelectMCPServer = vi.fn();
     render(
       <WorkspaceTabPanels
@@ -251,12 +262,22 @@ describe("WorkspaceTabPanels", () => {
       />,
     );
 
+    expect(screen.getByRole("button", { name: /Connectors2/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Templates1/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /MCP2/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Skills1/ })).toBeInTheDocument();
+
+    // MCP servers are connectors now, so they have no group of their own...
+    expect(document.querySelector('[data-workspace-section="mcp-servers"]')).not.toBeInTheDocument();
+
+    const connectorSection = document.querySelector('[data-workspace-section="connectors"]');
+    if (!connectorSection) {
+      throw new Error("Expected the connectors group to render");
+    }
+    // ...and they render inside it, still selectable.
+    expect(within(connectorSection as HTMLElement).getByText("filesystem")).toBeInTheDocument();
+    expect(within(connectorSection as HTMLElement).getByText("github")).toBeInTheDocument();
+
     expect(screen.getByText("demo-template")).toBeInTheDocument();
-    expect(screen.getByText("filesystem")).toBeInTheDocument();
-    expect(screen.getByText("github")).toBeInTheDocument();
     expect(screen.getByText("demo-skill")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /github/ }));

@@ -6,8 +6,7 @@ import {
   SidebarGrid07Icon,
   SidebarLaptopIcon,
   SidebarListUnordered4Icon,
-  SidebarKnowledgeBaseIcon,
-  SidebarMcpIcon,
+  SidebarGearIcon,
   SidebarMessageIcon,
   SidebarPuzzlePiece02Icon,
   SidebarRobotIcon,
@@ -41,6 +40,7 @@ const WORKSPACE_NAVIGATION_ICONS = {
   models: SidebarBoxIcon,
   notifications: SidebarAlertTriangleIcon,
   scheduledTasks: SidebarTimer2Icon,
+  settings: SidebarGearIcon,
   skills: SidebarPuzzlePiece02Icon,
   tasks: SidebarListUnordered4Icon,
   teams: SidebarUsersIcon,
@@ -93,18 +93,15 @@ export function WorkspaceSidebar({
   onSelectKnowledgeBase,
   onSelectHubSkill,
   onSelectHubTemplate,
-  onSelectHub,
   onSelectTask,
   onSelectTaskBoardView,
   onViewTaskDetails,
   onSelectTeam,
-  onSelectTeamSection,
   agentsError,
   onSelectConversation,
   onSelectThread,
   onPreviewUser,
   onSelectAgent,
-  onSelectNotificationSection,
   onSelectModelProvider,
   onSelectHuman,
   onSelectComputer,
@@ -139,11 +136,15 @@ export function WorkspaceSidebar({
   const currentUser = usersById.get(currentUserID);
   const hasContextSidebar = workspaceHasContextSidebar(activePane);
   const firstWorkerAgent = workerAgentItems[0] ?? agentItems[0] ?? null;
-  const firstNotificationAgent = notificationAgentItems[0] ?? null;
-  const firstTeam = teams[0] ?? null;
-  const firstModelProvider = modelProviders?.providers[0] ?? null;
   const resourcesSkills = hub?.skills ?? [];
-  const isSettingsPane = activePane.type === WorkspacePaneTypes.settings;
+  // Members, runtime environments and model providers are reached from
+  // Settings, so their panes count as the Settings area for rail highlighting
+  // and for the "no config on the main rail" rule.
+  const isSettingsPane =
+    activePane.type === WorkspacePaneTypes.settings ||
+    activePane.type === WorkspacePaneTypes.human ||
+    activePane.type === WorkspacePaneTypes.computer ||
+    activePane.type === WorkspacePaneTypes.modelProvider;
   const isPrimaryNavigationActive = useCallback((active: boolean) => !isSettingsPane && active, [isSettingsPane]);
   const notificationAgentIds = useMemo(
     () => new Set(notificationAgentItems.map((item) => item.id).filter((id): id is string => Boolean(id))),
@@ -169,32 +170,33 @@ export function WorkspaceSidebar({
     }
   }, [routeContextSectionId]);
 
+  // Maps whatever the context column is focused on back to one of the five rail
+  // areas, so the rail highlights a whole area rather than a single group.
+  const activeContextSectionIdForArea = contextAreaForSection(activeContextSectionId);
+
   const primaryNavigationSections = useMemo<PrimaryNavigationSection[]>(
     () => [
       {
-        id: "messages",
-        label: t("messagesTab"),
+        id: "main",
         items: [
           {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.messages),
+            active: isPrimaryNavigationActive(
+              activePane.type !== WorkspacePaneTypes.settings && activeContextSectionIdForArea === "messages",
+            ),
             groupId: WorkspaceContextSectionIds.messages,
             icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.messages),
             id: "messages",
-            label: t("messagesTab"),
+            label: t("navConversations"),
             onSelect: () => onWorkspaceTabChange(WorkspaceTabs.messages),
           },
-        ],
-      },
-      {
-        id: "agents",
-        label: t("agentsTab"),
-        items: [
           {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.agents),
+            active: isPrimaryNavigationActive(
+              activePane.type !== WorkspacePaneTypes.settings && activeContextSectionIdForArea === "agents",
+            ),
             groupId: WorkspaceContextSectionIds.agents,
             icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.agents),
             id: "agents",
-            label: t("computerAgentsSection"),
+            label: t("navAgents"),
             onSelect: () => {
               if (firstWorkerAgent) {
                 onSelectAgent(firstWorkerAgent);
@@ -206,168 +208,55 @@ export function WorkspaceSidebar({
             },
           },
           {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.humans),
-            disabled: !currentUser,
-            disabledHint: t("humanSectionUnavailable"),
-            groupId: WorkspaceContextSectionIds.humans,
-            icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.humans),
-            id: "humans",
-            label: t("humanSection"),
-            onSelect: () => {
-              if (currentUser) {
-                onSelectHuman(currentUser);
-              }
-            },
-          },
-          {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.computers),
-            groupId: WorkspaceContextSectionIds.computers,
-            icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.computers),
-            id: "computers",
-            label: t("computersSection"),
-            onSelect: onSelectComputer,
-          },
-          {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.notifications),
-            groupId: WorkspaceContextSectionIds.notifications,
-            icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.notifications),
-            id: "notifications",
-            label: t("notificationsSection"),
-            onSelect: () => {
-              if (firstNotificationAgent) {
-                onSelectAgent(firstNotificationAgent);
-                return;
-              }
-              onSelectNotificationSection();
-            },
-          },
-          {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.teams),
-            groupId: WorkspaceContextSectionIds.teams,
-            icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.teams),
-            id: "teams",
-            label: t("teamsSection"),
-            onSelect: () => {
-              if (firstTeam) {
-                onSelectTeam(firstTeam);
-                return;
-              }
-              onSelectTeamSection();
-            },
-          },
-        ],
-      },
-      {
-        id: "tasks",
-        label: t("tasksTab"),
-        items: [
-          {
-            active: isPrimaryNavigationActive(
-              activePane.type === WorkspacePaneTypes.task && activeTaskBoardView !== "scheduled",
-            ),
-            groupId: WorkspaceContextSectionIds.tasks,
-            icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.tasks),
-            id: "tasks",
-            label: t("tasksTab"),
-            onSelect: () => {
-              onSelectTaskBoardView?.("tasks");
-              onSelectTask();
-            },
-          },
-          {
             active: isPrimaryNavigationActive(
               activePane.type === WorkspacePaneTypes.task && activeTaskBoardView === "scheduled",
             ),
             groupId: WorkspaceContextSectionIds.tasks,
             icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.scheduledTasks),
             id: "scheduled-tasks",
-            label: t("scheduledTasksTab"),
+            label: t("navScheduledTasks"),
             onSelect: () => {
               onSelectTaskBoardView?.("scheduled");
               onSelectTask();
             },
           },
-        ],
-      },
-      {
-        id: "resources",
-        label: t("resourcesTab"),
-        items: [
           {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.hubTemplates),
+            active: isPrimaryNavigationActive(
+              activePane.type !== WorkspacePaneTypes.settings && activeContextSectionIdForArea === "resources",
+            ),
             groupId: WorkspaceContextSectionIds.hubTemplates,
             icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.templates),
-            id: "templates",
-            label: t("resourcesTemplatesSection"),
-            onSelect: () => onSelectHubTemplate(null),
-          },
-          {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.hubSkills),
-            groupId: WorkspaceContextSectionIds.hubSkills,
-            icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.skills),
-            id: "skills",
-            label: t("resourcesSkillsLabel"),
-            onSelect: () => onSelectHubSkill(null),
-          },
-          {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.knowledgeBases),
-            groupId: WorkspaceContextSectionIds.knowledgeBases,
-            icon: navigationIcon(SidebarKnowledgeBaseIcon),
-            id: "knowledge-bases",
-            label: t("resourcesKnowledgeBasesLabel"),
-            onSelect: () => onSelectKnowledgeBase?.(null),
-          },
-          {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.mcpServers),
-            groupId: WorkspaceContextSectionIds.mcpServers,
-            icon: navigationIcon(SidebarMcpIcon),
-            id: "mcp-servers",
-            label: t("resourcesMCPLabel"),
-            onSelect: () => onSelectMCPServer?.(null),
-          },
-          {
-            active: isPrimaryNavigationActive(activeContextSectionId === WorkspaceContextSectionIds.models),
-            groupId: WorkspaceContextSectionIds.models,
-            icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.models),
-            id: "models",
-            label: t("resourcesModelProvidersSection"),
+            id: "resources",
+            label: t("navResources"),
             onSelect: () => {
-              if (firstModelProvider && onSelectModelProvider) {
-                onSelectModelProvider(firstModelProvider);
-                return;
-              }
-              onSelectHub();
+              onSelectHubTemplate(null);
             },
+          },
+          {
+            active: Boolean(isSettingsPane),
+            groupId: WorkspaceContextSectionIds.settings,
+            icon: navigationIcon(WORKSPACE_NAVIGATION_ICONS.settings),
+            id: "settings",
+            label: t("settings"),
+            onSelect: onOpenSettings,
           },
         ],
       },
     ],
     [
-      activeContextSectionId,
+      activeContextSectionIdForArea,
       activePane.type,
       activeTaskBoardView,
-      currentUser,
-      firstModelProvider,
-      firstNotificationAgent,
-      firstTeam,
       firstWorkerAgent,
+      isPrimaryNavigationActive,
+      isSettingsPane,
       onCreateAgent,
+      onOpenSettings,
       onSelectAgent,
-      onSelectComputer,
-      onSelectHub,
-      onSelectMCPServer,
-      onSelectKnowledgeBase,
-      onSelectHubSkill,
       onSelectHubTemplate,
-      onSelectHuman,
-      onSelectModelProvider,
-      onSelectNotificationSection,
       onSelectTask,
       onSelectTaskBoardView,
-      onSelectTeam,
-      onSelectTeamSection,
       onWorkspaceTabChange,
-      isPrimaryNavigationActive,
       t,
     ],
   );
@@ -701,6 +590,46 @@ function contextSectionIdForPane({
     return WorkspaceContextSectionIds.messages;
   }
   return defaultContextSectionIdForTab(workspaceTab);
+}
+
+type WorkspaceContextArea = "messages" | "agents" | "tasks" | "resources" | "settings";
+
+/**
+ * Collapses a context-column section into the rail area it belongs to. The rail
+ * shows five areas; the context column below it is where the individual groups
+ * (members, runtime environments, models…) still live.
+ */
+function contextAreaForSection(sectionId: WorkspaceContextSectionId): WorkspaceContextArea {
+  if (
+    sectionId === WorkspaceContextSectionIds.agents ||
+    sectionId === WorkspaceContextSectionIds.teams ||
+    sectionId === WorkspaceContextSectionIds.notifications
+  ) {
+    return "agents";
+  }
+  if (
+    sectionId === WorkspaceContextSectionIds.hubTemplates ||
+    sectionId === WorkspaceContextSectionIds.hubSkills ||
+    sectionId === WorkspaceContextSectionIds.knowledgeBases ||
+    sectionId === WorkspaceContextSectionIds.mcpServers
+  ) {
+    return "resources";
+  }
+  if (sectionId === WorkspaceContextSectionIds.tasks) {
+    return "tasks";
+  }
+  // Members, runtime environments and model providers are configured from
+  // Settings; their panes keep the Settings entry lit rather than looking like
+  // an orphaned area with nothing selected.
+  if (
+    sectionId === WorkspaceContextSectionIds.humans ||
+    sectionId === WorkspaceContextSectionIds.computers ||
+    sectionId === WorkspaceContextSectionIds.models ||
+    sectionId === WorkspaceContextSectionIds.settings
+  ) {
+    return "settings";
+  }
+  return "messages";
 }
 
 function defaultContextSectionIdForTab(workspaceTab: WorkspaceSidebarProps["workspaceTab"]): WorkspaceContextSectionId {

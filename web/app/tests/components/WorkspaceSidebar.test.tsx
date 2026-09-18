@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { emptyAuthStatus } from "@/models/auth";
 import { defaultAuthEnvironmentDraft } from "@/models/authEnvironment";
 import { WorkspacePaneTypes, WorkspaceTabs } from "@/models/routing";
@@ -8,6 +8,7 @@ import type { TranslateFn } from "@/models/conversations";
 
 const labels: Record<string, string> = {
   activeNow: "active",
+  agentTypeNotification: "Notification",
   agentsTab: "Agents",
   appearanceSettings: "Appearance",
   channelsSection: "Rooms",
@@ -23,14 +24,22 @@ const labels: Record<string, string> = {
   localAgentConsole: "Local agent console",
   messagesTab: "Messages",
   modelProviderAdd: "Add model provider",
+  navAgents: "Agents",
+  navConversations: "Conversations & tasks",
+  navResources: "Resources",
+  navScheduledTasks: "Scheduled tasks",
   noNotificationBots: "No notification bots yet",
   noTeams: "No teams yet.",
   normalTasksTab: "Tasks",
   notificationsSection: "Notifications",
+  resourcesConnectorKnowledge: "Knowledge and data",
+  resourcesConnectorsSection: "Connectors",
+  resourcesConnectorTools: "Tool services",
   resourcesModelProvidersSection: "Models",
   resourcesKnowledgeBasesLabel: "Knowledge bases",
   resourcesKnowledgeBaseAdded: "Added to MCP",
   resourcesSkillsLabel: "Skills",
+  resourcesMCPAdd: "Add MCP",
   resourcesMCPLabel: "MCP",
   resourcesTab: "Resources",
   resourcesTemplatesSection: "Templates",
@@ -198,10 +207,11 @@ describe("WorkspaceSidebar", () => {
     expect(onCreateRoom).toHaveBeenCalledTimes(1);
   });
 
-  it("selects the MCP resource type when the MCP list is empty", () => {
+  it("keeps MCP servers inside the connectors group rather than the rail", () => {
     const onSelectMCPServer = vi.fn();
 
     renderSidebar({
+      activePane: { type: WorkspacePaneTypes.conversation, id: "" },
       hub: {
         loaded: true,
         listError: "",
@@ -216,9 +226,16 @@ describe("WorkspaceSidebar", () => {
         uploadError: "",
       } as unknown as WorkspaceSidebarProps["hub"],
       onSelectMCPServer,
+      workspaceTab: WorkspaceTabs.hub,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "MCP" }));
+    // MCP is no longer a standalone navigation entry...
+    expect(screen.queryByRole("button", { name: "MCP" })).not.toBeInTheDocument();
+
+    // ...it lives under connectors, which keeps its create action reachable.
+    const connectorSection = document.querySelector('[data-workspace-section="connectors"]');
+    expect(connectorSection).toBeInTheDocument();
+    fireEvent.click(within(connectorSection as HTMLElement).getByRole("button", { name: "Add MCP" }));
 
     expect(onSelectMCPServer).toHaveBeenCalledWith(null);
   });
@@ -427,10 +444,15 @@ describe("WorkspaceSidebar", () => {
       },
     });
 
-    expect(screen.getByRole("button", { name: "Templates" })).toHaveTextContent("Templates");
-    expect(screen.getByRole("button", { name: "Templates" })).not.toHaveTextContent("2");
-    expect(screen.getByRole("button", { name: "Skills" })).not.toHaveTextContent("3");
-    expect(screen.getByRole("button", { name: "Models" })).not.toHaveTextContent("4");
+    // The rail is five areas and carries no counts...
+    expect(screen.getByRole("button", { name: "Resources" })).toHaveTextContent("Resources");
+    expect(screen.getByRole("button", { name: "Resources" })).not.toHaveTextContent("2");
+
+    // ...and the per-resource rail entries it used to have are gone. Those
+    // resources now appear as groups inside the Resources area.
+    for (const gone of ["Templates", "Skills", "Knowledge bases", "MCP", "Models"]) {
+      expect(screen.queryByRole("button", { name: gone })).not.toBeInTheDocument();
+    }
   });
 
   it("keeps the contextual sidebar visible when the primary rail is collapsed", () => {
@@ -458,7 +480,7 @@ describe("WorkspaceSidebar", () => {
       workspaceTab: WorkspaceTabs.tasks,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Scheduled" }));
+    fireEvent.click(screen.getByRole("button", { name: "Scheduled tasks" }));
 
     expect(onSelectTaskBoardView).toHaveBeenCalledWith("scheduled");
     expect(onSelectTask).toHaveBeenCalledTimes(1);
@@ -476,36 +498,31 @@ describe("WorkspaceSidebar", () => {
     expect(screen.getByText("User One")).toBeInTheDocument();
   });
 
-  it("opens the notification section when there are no notification bots", () => {
-    const onSelectAgent = vi.fn();
-    const onSelectNotificationSection = vi.fn();
-
+  it("surfaces notification agents through the agent list instead of a section", () => {
     renderSidebar({
-      onSelectAgent,
-      onSelectNotificationSection,
+      activePane: { type: WorkspacePaneTypes.agent, id: "bot-1" },
+      notificationAgentItems: [{ id: "bot-1", name: "Alert bot", role: "worker" }] as never,
       workspaceTab: WorkspaceTabs.agents,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
-
-    expect(onSelectNotificationSection).toHaveBeenCalledTimes(1);
-    expect(onSelectAgent).not.toHaveBeenCalled();
+    // No standalone navigation entry survives...
+    expect(screen.queryByRole("button", { name: "Notifications" })).not.toBeInTheDocument();
+    // ...the agent shows up in the agent list, tagged by type.
+    expect(screen.getByText("Alert bot")).toBeInTheDocument();
+    expect(screen.getByText("Notification")).toBeInTheDocument();
   });
 
-  it("opens the team section when there are no teams", () => {
-    const onSelectTeam = vi.fn();
-    const onSelectTeamSection = vi.fn();
-
+  it("keeps teams as a group inside the agents area rather than a rail entry", () => {
     renderSidebar({
-      onSelectTeam,
-      onSelectTeamSection,
+      activePane: { type: WorkspacePaneTypes.agent, id: "manager" },
+      workerAgentItems: [{ id: "manager", name: "manager", role: "manager" }] as never,
       workspaceTab: WorkspaceTabs.agents,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Teams" }));
-
-    expect(onSelectTeamSection).toHaveBeenCalledTimes(1);
-    expect(onSelectTeam).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Teams" })).not.toBeInTheDocument();
+    const teamsGroup = document.querySelector('[data-workspace-section="teams"]');
+    expect(teamsGroup).toBeInTheDocument();
+    expect(within(teamsGroup as HTMLElement).getByText("No teams yet.")).toBeInTheDocument();
   });
 
   it("opens the settings page from the bottom settings entry without changing workspace tabs", () => {

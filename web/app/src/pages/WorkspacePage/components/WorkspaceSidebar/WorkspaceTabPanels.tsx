@@ -133,17 +133,21 @@ const LEGACY_DEFAULT_AGENT_SECTION_ORDERS: readonly (readonly AgentSectionId[])[
     AgentSectionIds.notifications,
     AgentSectionIds.teams,
   ],
-];
-
-const DEFAULT_SECTION_ORDERS = {
-  [SectionPanels.messages]: [MessageSectionIds.directMessages, MessageSectionIds.rooms, MessageSectionIds.threads],
-  [SectionPanels.agents]: [
+  // Superseded by the five-area rail: members, runtime environments, model
+  // providers and the standalone notifications group all moved out of this
+  // panel (into Settings, and into the agent list's type badge respectively).
+  [
     AgentSectionIds.agents,
     AgentSectionIds.humans,
     AgentSectionIds.computers,
     AgentSectionIds.notifications,
     AgentSectionIds.teams,
   ],
+];
+
+const DEFAULT_SECTION_ORDERS = {
+  [SectionPanels.messages]: [MessageSectionIds.directMessages, MessageSectionIds.rooms, MessageSectionIds.threads],
+  [SectionPanels.agents]: [AgentSectionIds.agents, AgentSectionIds.teams],
 } as const;
 
 function orderEquals(left: readonly SectionId[], right: readonly SectionId[]): boolean {
@@ -300,6 +304,10 @@ export function WorkspaceTabPanels({
   onSkillUploadOpenChange,
 }: WorkspaceTabPanelsProps) {
   const normalizedContextQuery = normalizeSearchQuery(contextQuery);
+  const notificationAgentIds = useMemo(
+    () => new Set(notificationAgentItems.map((item) => item.id).filter((id): id is string => Boolean(id))),
+    [notificationAgentItems],
+  );
   const resourcesTemplates = hub?.templates ?? [];
   const resourcesSkills = hub?.skills ?? [];
   const resourcesMCPServers = hub?.mcpServers ?? [];
@@ -650,13 +658,16 @@ export function WorkspaceTabPanels({
   function renderAgentSection(id: SectionId, presentation: "group" | "flat" = "group") {
     const flat = presentation === "flat";
     if (id === AgentSectionIds.agents) {
-      const visibleWorkerAgents = workerAgentItems.filter(agentMatchesQuery);
+      // Notification agents are agents too: they live in this one list and are
+      // told apart by a type badge instead of by their own navigation group.
+      const allAgents = [...workerAgentItems, ...notificationAgentItems];
+      const visibleAgents = allAgents.filter(agentMatchesQuery);
       return (
         <WorkspaceGroup
           key={id}
           id="agents"
           title={t("computerAgentsSection")}
-          count={workerAgentItems.length}
+          count={allAgents.length}
           collapsed={flat ? false : Boolean(collapsedWorkspaceGroups.agents)}
           onToggle={() => onToggleWorkspaceGroup("agents")}
           onAdd={onCreateAgent}
@@ -664,20 +675,23 @@ export function WorkspaceTabPanels({
           presentation={presentation}
           {...(flat ? {} : sectionDragProps(SectionPanels.agents, id))}
         >
-          {visibleWorkerAgents.length ? (
-            visibleWorkerAgents.map((item) => (
+          {visibleAgents.length ? (
+            visibleAgents.map((item) => (
               <WorkspaceAgentRow
                 key={item.id}
                 item={item}
                 active={activePane.type === WorkspacePaneTypes.agent && activePane.id === item.id}
                 t={t}
                 onSelect={onSelectAgent}
+                notification={notificationAgentIds.has(String(item.id ?? ""))}
               />
             ))
           ) : (
-            <div className={styles.empty}>
-              {workerAgentItems.length ? t("workspaceSearchNoResults") : t("noAgents")}
-            </div>
+            <WorkspaceEmptyState
+              actionLabel={allAgents.length ? undefined : t("createAgent")}
+              message={allAgents.length ? t("workspaceSearchNoResults") : t("noAgents")}
+              onAction={allAgents.length ? undefined : onCreateAgent}
+            />
           )}
         </WorkspaceGroup>
       );
@@ -893,16 +907,20 @@ export function WorkspaceTabPanels({
     );
   }
 
-  function renderMCPSection(presentation: "group" | "flat" = "group") {
+  /**
+   * Connectors are one user-facing concept (apps, tool services, knowledge)
+   * rather than three separate navigation entries, so MCP servers and knowledge
+   * bases render as labelled blocks inside a single group.
+   */
+  function renderConnectorSection(presentation: "group" | "flat" = "group") {
     const flat = presentation === "flat";
-    const visibleMCPServers = resourcesMCPServers.filter(mcpServerMatchesQuery);
     return (
       <WorkspaceGroup
-        id="mcp-servers"
-        title={t("resourcesMCPLabel")}
-        count={resourcesMCPServers.length}
-        collapsed={flat ? false : Boolean(collapsedWorkspaceGroups["mcp-servers"])}
-        onToggle={() => onToggleWorkspaceGroup("mcp-servers")}
+        id="connectors"
+        title={t("resourcesConnectorsSection")}
+        count={resourcesMCPServers.length + resourcesKnowledgeBases.length}
+        collapsed={flat ? false : Boolean(collapsedWorkspaceGroups.connectors)}
+        onToggle={() => onToggleWorkspaceGroup("connectors")}
         onAdd={() => {
           onSelectMCPServer(null);
           hub?.openCreateMCPDialog?.();
@@ -911,88 +929,91 @@ export function WorkspaceTabPanels({
         addIcon={<Plus size={15} strokeWidth={2.2} aria-hidden="true" />}
         presentation={presentation}
       >
-        {visibleMCPServers.length ? (
-          visibleMCPServers.map((item) => (
-            <button
-              key={item.name}
-              className={classNames(
-                rowStyles.row,
-                styles.hubTemplateRow,
-                resourcesPaneActive &&
-                  selectedMCPServerName === item.name &&
-                  selectedHubResourceType === "mcp" &&
-                  rowStyles.active,
-              )}
-              onClick={() => onSelectMCPServer(item)}
-            >
-              <span className={rowStyles.icon}>
-                <SidebarMcpIcon size={16} aria-hidden="true" />
-              </span>
-              <span className={rowStyles.main}>
-                <span className={classNames(rowStyles.title, "truncate")}>{item.name}</span>
-                <span className={classNames(rowStyles.meta, "truncate")}>{item.description || item.name}</span>
-              </span>
-            </button>
-          ))
-        ) : resourcesMCPError ? (
-          <div className={styles.empty}>{resourcesMCPError}</div>
-        ) : resourcesMCPServers.length ? (
-          <div className={styles.empty}>{t("workspaceSearchNoResults")}</div>
-        ) : flat || (resourcesLoaded && resourcesMCPServers.length === 0) ? (
-          <div className={styles.empty}>{t("resourcesMCPEmpty")}</div>
-        ) : null}
+        <div className={styles.subGroupLabel}>{t("resourcesConnectorTools")}</div>
+        {renderMCPRows(flat)}
+        <div className={styles.subGroupLabel}>{t("resourcesConnectorKnowledge")}</div>
+        {renderKnowledgeBaseRows(flat)}
       </WorkspaceGroup>
     );
   }
 
-  function renderKnowledgeBaseSection(presentation: "group" | "flat" = "group") {
-    const flat = presentation === "flat";
+  function renderMCPRows(flat: boolean) {
+    const visibleMCPServers = resourcesMCPServers.filter(mcpServerMatchesQuery);
+    if (visibleMCPServers.length) {
+      return visibleMCPServers.map((item) => (
+        <button
+          key={item.name}
+          className={classNames(
+            rowStyles.row,
+            styles.hubTemplateRow,
+            resourcesPaneActive &&
+              selectedMCPServerName === item.name &&
+              selectedHubResourceType === "mcp" &&
+              rowStyles.active,
+          )}
+          onClick={() => onSelectMCPServer(item)}
+        >
+          <span className={rowStyles.icon}>
+            <SidebarMcpIcon size={16} aria-hidden="true" />
+          </span>
+          <span className={rowStyles.main}>
+            <span className={classNames(rowStyles.title, "truncate")}>{item.name}</span>
+            <span className={classNames(rowStyles.meta, "truncate")}>{item.description || item.name}</span>
+          </span>
+        </button>
+      ));
+    }
+    if (resourcesMCPError) {
+      return <div className={styles.empty}>{resourcesMCPError}</div>;
+    }
+    if (resourcesMCPServers.length) {
+      return <div className={styles.empty}>{t("workspaceSearchNoResults")}</div>;
+    }
+    if (flat || (resourcesLoaded && resourcesMCPServers.length === 0)) {
+      return <div className={styles.empty}>{t("resourcesMCPEmpty")}</div>;
+    }
+    return null;
+  }
+
+  function renderKnowledgeBaseRows(flat: boolean) {
+    void flat;
     const visibleKnowledgeBases = resourcesKnowledgeBases.filter((item) =>
       matchesSearch(normalizedContextQuery, item.name, item.description || ""),
     );
-    return (
-      <WorkspaceGroup
-        id="knowledge-bases"
-        title={t("resourcesKnowledgeBasesLabel")}
-        count={resourcesKnowledgeBases.length}
-        collapsed={flat ? false : Boolean(collapsedWorkspaceGroups["knowledge-bases"])}
-        onToggle={() => onToggleWorkspaceGroup("knowledge-bases")}
-        presentation={presentation}
-      >
-        {visibleKnowledgeBases.length ? (
-          visibleKnowledgeBases.map((item) => (
-            <button
-              key={item.id}
-              className={classNames(
-                rowStyles.row,
-                styles.hubTemplateRow,
-                resourcesPaneActive &&
-                  selectedKnowledgeBaseID === item.id &&
-                  selectedHubResourceType === "knowledge" &&
-                  rowStyles.active,
-              )}
-              onClick={() => onSelectKnowledgeBase(item)}
-            >
-              <span className={rowStyles.icon}>
-                <BookOpen size={16} strokeWidth={2} aria-hidden="true" />
-              </span>
-              <span className={rowStyles.main}>
-                <span className={classNames(rowStyles.title, "truncate")}>{item.name}</span>
-                <span className={classNames(rowStyles.meta, "truncate")}>{item.description}</span>
-              </span>
-            </button>
-          ))
-        ) : hub?.knowledgeBases?.loading ? (
-          <div className={styles.empty}>{t("resourcesKnowledgeBasesLoading")}</div>
-        ) : hub?.knowledgeBases?.loadError ? (
-          <div className={styles.empty}>{hub.knowledgeBases.loadError}</div>
-        ) : resourcesKnowledgeBases.length ? (
-          <div className={styles.empty}>{t("workspaceSearchNoResults")}</div>
-        ) : (
-          <div className={styles.empty}>{t("resourcesKnowledgeBasesEmpty")}</div>
-        )}
-      </WorkspaceGroup>
-    );
+    if (visibleKnowledgeBases.length) {
+      return visibleKnowledgeBases.map((item) => (
+        <button
+          key={item.id}
+          className={classNames(
+            rowStyles.row,
+            styles.hubTemplateRow,
+            resourcesPaneActive &&
+              selectedKnowledgeBaseID === item.id &&
+              selectedHubResourceType === "knowledge" &&
+              rowStyles.active,
+          )}
+          onClick={() => onSelectKnowledgeBase(item)}
+        >
+          <span className={rowStyles.icon}>
+            <BookOpen size={16} strokeWidth={2} aria-hidden="true" />
+          </span>
+          <span className={rowStyles.main}>
+            <span className={classNames(rowStyles.title, "truncate")}>{item.name}</span>
+            <span className={classNames(rowStyles.meta, "truncate")}>{item.description}</span>
+          </span>
+        </button>
+      ));
+    }
+    if (hub?.knowledgeBases?.loading) {
+      return <div className={styles.empty}>{t("resourcesKnowledgeBasesLoading")}</div>;
+    }
+    if (hub?.knowledgeBases?.loadError) {
+      return <div className={styles.empty}>{hub.knowledgeBases.loadError}</div>;
+    }
+    if (resourcesKnowledgeBases.length) {
+      return <div className={styles.empty}>{t("workspaceSearchNoResults")}</div>;
+    }
+    return <div className={styles.empty}>{t("resourcesKnowledgeBasesEmpty")}</div>;
   }
 
   function renderHubSkillSection(presentation: "group" | "flat" = "group") {
@@ -1046,6 +1067,13 @@ export function WorkspaceTabPanels({
   }
 
   function renderContextSectionPanel(sectionId: WorkspaceContextSectionId) {
+    // Agents and templates are the default sections of their area, so they show
+    // the whole area (agents + teams, connectors + skills + templates) instead
+    // of collapsing it to a single group. Sub-sections such as members,
+    // runtime environments or models keep the focused single-group view.
+    if (sectionId === AgentSectionIds.agents || sectionId === HubSectionIds.templates) {
+      return null;
+    }
     if (isAgentSectionId(sectionId)) {
       return (
         <div
@@ -1064,9 +1092,11 @@ export function WorkspaceTabPanels({
           role="tabpanel"
           aria-label={contextSectionLabel(sectionId)}
         >
-          {sectionId === HubSectionIds.templates ? renderHubTemplateSection("flat") : null}
-          {sectionId === HubSectionIds.knowledgeBases ? renderKnowledgeBaseSection("flat") : null}
-          {sectionId === HubSectionIds.mcpServers ? renderMCPSection("flat") : null}
+          {/* MCP servers and knowledge bases are both connectors, so deep links
+              to either one land on the same combined group. */}
+          {sectionId === HubSectionIds.knowledgeBases || sectionId === HubSectionIds.mcpServers
+            ? renderConnectorSection("flat")
+            : null}
           {sectionId === HubSectionIds.skills ? renderHubSkillSection("flat") : null}
           {sectionId === HubSectionIds.models ? renderModelProviderSection("flat") : null}
         </div>
@@ -1190,11 +1220,9 @@ export function WorkspaceTabPanels({
       ) : workspaceTab === WorkspaceTabs.hub ? (
         <div className={styles.panel} role="tabpanel" aria-label={t("resourcesTab")}>
           {resourcesError ? <div className={styles.resourcesError}>{resourcesError}</div> : null}
-          {renderHubTemplateSection()}
+          {renderConnectorSection()}
           {renderHubSkillSection()}
-          {renderKnowledgeBaseSection()}
-          {renderMCPSection()}
-          {renderModelProviderSection()}
+          {renderHubTemplateSection()}
         </div>
       ) : workspaceTab === WorkspaceTabs.tasks ? (
         <div className={styles.panel} role="tabpanel" aria-label={t("tasksTab")}>

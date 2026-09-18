@@ -270,6 +270,9 @@ export function WorkspaceAgentRow({ item, active, t, onSelect, notification = fa
         <span className={classNames(styles.meta, "truncate")}>{meta}</span>
       </span>
       <span className={styles.badges}>
+        {notification ? (
+          <span className={classNames(styles.miniBadge, styles.miniBadgeType)}>{t("agentTypeNotification")}</span>
+        ) : null}
         {feishuConnected ? (
           <Tooltip content={t("feishuConnected")}>
             <span
