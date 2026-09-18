@@ -2531,3 +2531,36 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Keeps the endpoint out of the way: it is prefilled from the preset, so it
+   only needs to be visible when someone actually wants a different one. */
+.create-model-provider-advanced > summary {
+  color: var(--gray-600, #475467);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 20px;
+  list-style: none;
+}
+
+.create-model-provider-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+
+.create-model-provider-advanced > summary::before {
+  content: "›";
+  margin-right: 6px;
+  display: inline-block;
+  transition: transform 140ms ease;
+}
+
+.create-model-provider-advanced[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.create-model-provider-advanced > summary:hover {
+  color: var(--gray-900, #101828);
+}
+
+.create-model-provider-advanced > .field {
+  margin-top: 8px;
+}

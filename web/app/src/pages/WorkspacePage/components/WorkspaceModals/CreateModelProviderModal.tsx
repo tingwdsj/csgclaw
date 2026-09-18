@@ -52,6 +52,9 @@ export function CreateModelProviderModal({
 }: CreateModelProviderModalProps) {
   const initialPresetMeta = modelProviderPresetMeta(INITIAL_PRESET);
   const [preset, setPreset] = useState<keyof typeof MODEL_PROVIDER_PRESETS>(INITIAL_PRESET);
+  // Left empty on purpose: an empty name means "use the preset's", which the
+// placeholder already shows. Prefilling it would trip the duplicate-name check
+// for anyone who already has that provider.
   const [displayName, setDisplayName] = useState("");
   const [baseURL, setBaseURL] = useState<string>(initialPresetMeta.defaultBaseURL);
   const [apiKey, setAPIKey] = useState("");
@@ -66,7 +69,7 @@ export function CreateModelProviderModal({
   const trimmedAPIKey = apiKey.trim();
   const modelList = parseModelProviderModelsText(modelsText);
   const duplicateName = modelProviderDisplayNameExists(modelProviders, trimmedName);
-  const saveDisabled = busy || !trimmedName || !trimmedBaseURL || duplicateName;
+  const saveDisabled = busy || !trimmedBaseURL || duplicateName;
   const checkDisabled = autoCheckBusy || busy || !onCheckAccess || !trimmedBaseURL || !trimmedAPIKey;
   const presetMeta = modelProviderPresetMeta(preset);
   const isDirty =
@@ -102,7 +105,7 @@ export function CreateModelProviderModal({
     void onCreate({
       api_key: trimmedAPIKey || undefined,
       base_url: trimmedBaseURL,
-      display_name: trimmedName,
+      display_name: trimmedName || presetMeta.defaultDisplayName,
       models: modelList,
       preset,
     });
@@ -131,7 +134,7 @@ export function CreateModelProviderModal({
         onCheckAccess({
           api_key: trimmedAPIKey,
           base_url: trimmedBaseURL,
-          display_name: trimmedName,
+          display_name: trimmedName || presetMeta.defaultDisplayName,
           models: [],
           preset,
         }),
@@ -165,7 +168,8 @@ export function CreateModelProviderModal({
     const shouldClearModels = modelsText.trim() === "";
     setPreset(nextPreset);
     if (shouldReplaceName) {
-      setDisplayName(nextMeta.defaultDisplayName);
+      // Empty falls back to the new preset's default at submit time.
+      setDisplayName("");
     }
     if (shouldReplaceBaseURL) {
       setBaseURL(nextMeta.defaultBaseURL);
@@ -242,7 +246,7 @@ export function CreateModelProviderModal({
                   </div>
                 </div>
                 <label className="field">
-                  {requiredLabel(t("modelProviderDisplayName"))}
+                  {t("modelProviderDisplayName")}
                   <input
                     aria-invalid={duplicateName || undefined}
                     value={displayName}
@@ -265,16 +269,23 @@ export function CreateModelProviderModal({
             </div>
             <div className="create-model-provider-section-form">
               <div className="create-model-provider-grid">
-                <label className="field create-model-provider-span-2">
-                  {requiredLabel(t("profileBaseURL"))}
-                  <input
-                    aria-invalid={!trimmedBaseURL || undefined}
-                    value={baseURL}
-                    onInput={(event) => setBaseURL(event.currentTarget.value)}
-                    placeholder={presetMeta.defaultBaseURL}
-                  />
-                  {!trimmedBaseURL ? <small className="form-error">{t("modelProviderBaseURLRequired")}</small> : null}
-                </label>
+                {/* Prefilled from the preset, so it stays out of the way until
+                    someone actually needs a different endpoint. */}
+                <details className="create-model-provider-advanced create-model-provider-span-2">
+                  <summary>{t("modelProviderAdvancedConnection")}</summary>
+                  <label className="field">
+                    {requiredLabel(t("profileBaseURL"))}
+                    <input
+                      aria-invalid={!trimmedBaseURL || undefined}
+                      value={baseURL}
+                      onInput={(event) => setBaseURL(event.currentTarget.value)}
+                      placeholder={presetMeta.defaultBaseURL}
+                    />
+                    {!trimmedBaseURL ? (
+                      <small className="form-error">{t("modelProviderBaseURLRequired")}</small>
+                    ) : null}
+                  </label>
+                </details>
                 <label className="field create-model-provider-span-2">
                   <span>{t("profileAPIKey")}</span>
                   <div className="create-model-provider-secret-row">
@@ -283,7 +294,7 @@ export function CreateModelProviderModal({
                       value={apiKey}
                       type={apiKeyVisible ? "text" : "password"}
                       onInput={(event) => setAPIKey(event.currentTarget.value)}
-                      placeholder={t("profileAPIKeyNewPlaceholder")}
+                      placeholder={t("modelProviderPasteKey")}
                     />
                     <button
                       type="button"
@@ -295,7 +306,18 @@ export function CreateModelProviderModal({
                       <img src={apiKeyVisible ? "icons/eye-off.svg" : "icons/eye.svg"} alt="" aria-hidden="true" />
                     </button>
                   </div>
-                  <small className="field-hint">{t("modelProviderAPIKeyHint")}</small>
+                  <small className="field-hint">
+                    {presetMeta.consoleURL ? (
+                      <>
+                        {t("modelProviderKeyWhere")}{" "}
+                        <a href={presetMeta.consoleURL} target="_blank" rel="noreferrer">
+                          {t("modelProviderKeyConsole")}
+                        </a>
+                        {" · "}
+                      </>
+                    ) : null}
+                    {t("modelProviderAPIKeyHint")}
+                  </small>
                 </label>
                 {onCheckAccess ? (
                   <div className="field create-model-provider-span-2">

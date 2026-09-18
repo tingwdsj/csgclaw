@@ -35,6 +35,10 @@ const labels: Record<string, string> = {
   modelProviderPresetZhipu: "Zhipu",
   profileAPIKey: "API Key",
   profileAPIKeyNewPlaceholder: "sk-...",
+  modelProviderAdvancedConnection: "Advanced: custom endpoint",
+  modelProviderKeyConsole: "provider console",
+  modelProviderKeyWhere: "Need a key? Create one at the",
+  modelProviderPasteKey: "Paste your key",
   profileBaseURL: "Base URL",
 };
 
@@ -77,7 +81,9 @@ describe("CreateModelProviderModal", () => {
       />,
     );
 
+    await user.clear(screen.getByLabelText(/Display name/));
     await user.type(screen.getByLabelText(/Display name/), "Team API");
+    await user.click(screen.getByText("Advanced: custom endpoint"));
     await user.clear(screen.getByLabelText(/Base URL/));
     await user.type(screen.getByLabelText(/Base URL/), "http://127.0.0.1:4000/v1");
     await user.type(screen.getByLabelText(/API Key/), "sk-test");
@@ -92,6 +98,29 @@ describe("CreateModelProviderModal", () => {
       models: ["gpt-4.1", "gpt-4.1-mini"],
       preset: "openai",
     });
+  });
+
+  it("needs only a pasted key once a preset is chosen", async () => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn();
+
+    render(<CreateModelProviderModal busy={false} modelProviders={null} onClose={vi.fn()} onCreate={onCreate} t={t} />);
+
+    // Name and endpoint come from the preset, so they are not asked for.
+    expect(screen.getByLabelText(/Display name/)).toHaveValue("");
+    await user.type(screen.getByLabelText(/API Key/), "sk-test");
+
+    const create = screen.getByRole("button", { name: "Create" });
+    expect(create).toBeEnabled();
+
+    await user.click(create);
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        api_key: "sk-test",
+        base_url: "https://api.openai.com/v1",
+        display_name: "OpenAI API",
+      }),
+    );
   });
 
   it("blocks duplicate display names", async () => {
@@ -129,7 +158,9 @@ describe("CreateModelProviderModal", () => {
       />,
     );
 
+    await user.clear(screen.getByLabelText(/Display name/));
     await user.type(screen.getByLabelText(/Display name/), "Team API");
+    await user.click(screen.getByText("Advanced: custom endpoint"));
     await user.clear(screen.getByLabelText(/Base URL/));
     await user.type(screen.getByLabelText(/Base URL/), "http://127.0.0.1:4000/v1");
     await user.type(screen.getByLabelText(/API Key/), "sk-test");
