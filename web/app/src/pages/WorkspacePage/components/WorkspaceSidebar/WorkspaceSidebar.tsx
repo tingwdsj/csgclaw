@@ -30,7 +30,7 @@ import styles from "./WorkspaceSidebar.module.css";
 import type { ComponentType } from "react";
 
 import type { PrimaryNavigationItem, PrimaryNavigationSection } from "./WorkspacePrimaryNavigation";
-import type { ConversationAreaTab, WorkspaceContextSectionId, WorkspaceSidebarProps } from "./types";
+import type { AgentAreaTab, ConversationAreaTab, WorkspaceContextSectionId, WorkspaceSidebarProps } from "./types";
 type SidebarNavigationIcon = ComponentType<{ size?: number | string }>;
 
 const WORKSPACE_NAVIGATION_ICONS = {
@@ -186,6 +186,19 @@ export function WorkspaceSidebar({
   const activeConversationID =
     activePane.type === WorkspacePaneTypes.conversation ? String(activePane.id ?? "") : "";
   const syncedConversationRef = useRef("");
+  // Same idea as the conversations area: opening an agent shows the agents tab,
+  // opening a team shows the teams tab.
+  const [agentAreaTab, setAgentAreaTab] = useState<AgentAreaTab>("agents");
+  useEffect(() => {
+    if (activePane.type === WorkspacePaneTypes.team) {
+      setAgentAreaTab("teams");
+      return;
+    }
+    if (activePane.type === WorkspacePaneTypes.agent) {
+      setAgentAreaTab("agents");
+    }
+  }, [activePane.id, activePane.type]);
+
   // The board belongs to the collaboration tab, so opening it directly (a fresh
   // load of /#/board) lands on the list it was opened from.
   useEffect(() => {
@@ -305,10 +318,8 @@ export function WorkspaceSidebar({
   });
   const contextCreateAction = contextCreateActionForSection({
     activeContextSectionId,
-    onCreateAgent,
     onCreateNotificationParticipant,
     onCreateModelProvider,
-    onOpenCreateTeam,
     onOpenCreateTask,
     onOpenCreateScheduledTask,
     hub,
@@ -419,7 +430,28 @@ export function WorkspaceSidebar({
             <div className={styles.contextTitleRow}>
               {/* The tabs name the area, so they take the title's place rather
                   than stacking a second heading above the list. */}
-              {workspaceTab === WorkspaceTabs.messages ? (
+              {workspaceTab === WorkspaceTabs.agents ? (
+                <div className={styles.contextTabs} role="tablist" aria-label={t("agentAreaTabsLabel")}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={agentAreaTab === "agents"}
+                    className={classNames(styles.contextTab, agentAreaTab === "agents" && styles.contextTabActive)}
+                    onClick={() => setAgentAreaTab("agents")}
+                  >
+                    {t("agentAreaAgents")}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={agentAreaTab === "teams"}
+                    className={classNames(styles.contextTab, agentAreaTab === "teams" && styles.contextTabActive)}
+                    onClick={() => setAgentAreaTab("teams")}
+                  >
+                    {t("agentAreaTeams")}
+                  </button>
+                </div>
+              ) : workspaceTab === WorkspaceTabs.messages ? (
                 <div
                   className={styles.contextTabs}
                   role="tablist"
@@ -486,6 +518,7 @@ export function WorkspaceSidebar({
             <WorkspaceTabPanels
               contextQuery={contextQuery}
               contextSectionId={activeContextSectionId}
+              agentAreaTab={agentAreaTab}
               conversationAreaTab={conversationAreaTab}
               workspaceTab={workspaceTab}
               taskCount={taskCount}
@@ -822,10 +855,8 @@ function contextCreateActionForSection({
   activeTaskBoardView,
   activeContextSectionId,
   hub,
-  onCreateAgent,
   onCreateNotificationParticipant,
   onCreateModelProvider,
-  onOpenCreateTeam,
   onOpenCreateTask,
   onOpenCreateScheduledTask,
   openKnowledgeBaseDiscovery,
@@ -833,12 +864,10 @@ function contextCreateActionForSection({
   t,
 }: Pick<
   WorkspaceSidebarProps,
-  | "onCreateAgent"
   | "onCreateModelProvider"
   | "onCreateNotificationParticipant"
   | "onOpenCreateScheduledTask"
   | "onOpenCreateTask"
-  | "onOpenCreateTeam"
   | "t"
 > & {
   activeTaskBoardView?: "tasks" | "scheduled";
@@ -853,11 +882,13 @@ function contextCreateActionForSection({
   if (activeContextSectionId === WorkspaceContextSectionIds.messages) {
     return null;
   }
-  if (activeContextSectionId === WorkspaceContextSectionIds.agents) {
-    return {
-      label: t("createAgent"),
-      onClick: onCreateAgent,
-    };
+  // Agents and teams carry their own pinned create buttons inside the tab, so
+  // the header must not offer a second entry to the same action.
+  if (
+    activeContextSectionId === WorkspaceContextSectionIds.agents ||
+    activeContextSectionId === WorkspaceContextSectionIds.teams
+  ) {
+    return null;
   }
   if (activeContextSectionId === WorkspaceContextSectionIds.notifications) {
     return {
@@ -865,12 +896,7 @@ function contextCreateActionForSection({
       onClick: onCreateNotificationParticipant,
     };
   }
-  if (activeContextSectionId === WorkspaceContextSectionIds.teams) {
-    return {
-      label: t("teamCreate"),
-      onClick: onOpenCreateTeam,
-    };
-  }
+
   if (activeContextSectionId === WorkspaceContextSectionIds.tasks) {
     if (activeTaskBoardView === "scheduled" && onOpenCreateScheduledTask) {
       return {

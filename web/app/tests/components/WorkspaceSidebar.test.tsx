@@ -21,7 +21,15 @@ const labels: Record<string, string> = {
   computersSection: "Computers",
   configSettingsMenu: "Configuration",
   createCollaborationTaskHint: "Have several agents split the work",
+  agentAreaAgents: "Agents",
+  agentAreaTabsLabel: "Agents and teams",
+  agentAreaTeams: "Teams",
+  createAgent: "Create",
+  createAgentTitle: "Create Agent",
+  createAgentHint: "createAgentHint",
   createRoom: "Create room",
+  createTeamHint: "createTeamHint",
+  teamCreate: "Create team",
   directMessagesSection: "Direct messages",
   expandSidebar: "Expand sidebar",
   humanSection: "Human",
@@ -549,17 +557,26 @@ describe("WorkspaceSidebar", () => {
     expect(screen.getByText("Notification")).toBeInTheDocument();
   });
 
-  it("keeps teams as a group inside the agents area rather than a rail entry", () => {
+  it("splits the agents area into agents and teams tabs", () => {
     renderSidebar({
       activePane: { type: WorkspacePaneTypes.agent, id: "manager" },
       workerAgentItems: [{ id: "manager", name: "manager", role: "manager" }] as never,
       workspaceTab: WorkspaceTabs.agents,
     });
 
+    // The rail has no teams entry; the area switches lists instead.
     expect(screen.queryByRole("button", { name: "Teams" })).not.toBeInTheDocument();
-    const teamsGroup = document.querySelector('[data-workspace-section="teams"]');
-    expect(teamsGroup).toBeInTheDocument();
-    expect(within(teamsGroup as HTMLElement).getByText("No teams yet.")).toBeInTheDocument();
+
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Agents", "Teams"]);
+    // Opening an agent selects the agents tab...
+    expect(screen.getByRole("tab", { name: "Agents" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: /Create Agent/ })).toBeInTheDocument();
+
+    // ...and switching tabs swaps the list and its create action.
+    fireEvent.click(screen.getByRole("tab", { name: "Teams" }));
+    expect(screen.getByRole("tab", { name: "Teams" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: /Create team/ })).toBeInTheDocument();
   });
 
   it("opens the settings page from the bottom settings entry without changing workspace tabs", () => {

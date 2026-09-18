@@ -2,7 +2,6 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi, type Mock } from "vitest";
 import { WorkspaceTabPanels } from "@/pages/WorkspacePage/components/WorkspaceSidebar/WorkspaceTabPanels";
 import { WorkspacePaneTypes, WorkspaceTabs } from "@/models/routing";
-import { WORKSPACE_SECTION_ORDER_STORAGE_KEY } from "@/shared/storage/keys";
 import type { AgentLike } from "@/models/agents";
 import type { TranslateFn } from "@/models/conversations";
 import type { WorkspaceTask } from "@/models/tasks";
@@ -10,7 +9,13 @@ import type { WorkspaceSidebarProps } from "@/pages/WorkspacePage/components/Wor
 
 const labels: Record<string, string> = {
   agentsTab: "Agents",
+  agentAreaAgents: "Agents",
+  agentAreaTeams: "Teams",
+  agentAreaTabsLabel: "Agents and teams",
   computerAgentsSection: "Agents",
+  createAgentHint: "createAgentHint",
+  createTeamHint: "createTeamHint",
+  teamCreate: "Create team",
   computersSection: "Computers",
   resourcesMCPAdd: "Add MCP",
   resourcesConnectorKnowledge: "Knowledge and data",
@@ -110,6 +115,7 @@ describe("WorkspaceTabPanels", () => {
   function renderAgentsPanel(
     options: {
       activePane?: WorkspaceSidebarProps["activePane"];
+      agentAreaTab?: React.ComponentProps<typeof WorkspaceTabPanels>["agentAreaTab"];
       contextSectionId?: React.ComponentProps<typeof WorkspaceTabPanels>["contextSectionId"];
       notificationAgentItems?: AgentLike[];
       onSelectHuman?: Mock;
@@ -121,6 +127,7 @@ describe("WorkspaceTabPanels", () => {
         activePane={options.activePane ?? { type: WorkspacePaneTypes.computer, id: "local" }}
         activeThreadRootID=""
         agentItems={[managerAgent]}
+        agentAreaTab={options.agentAreaTab}
         contextSectionId={options.contextSectionId}
         agentsError=""
         channels={[]}
@@ -168,14 +175,11 @@ describe("WorkspaceTabPanels", () => {
     return { container, onSelectHuman, panel };
   }
 
-  it("lists only agents and teams in the agents area", () => {
+  it("renders the agents area as a flat list with no group headers", () => {
     const { container } = renderAgentsPanel();
 
-    const groupIds = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[aria-controls^="workspace-group-items-"]'),
-    ).map((button) => button.getAttribute("aria-controls"));
-
-    expect(groupIds).toEqual(["workspace-group-items-agents", "workspace-group-items-teams"]);
+    // The area is split by tabs now, so its list carries no collapsible groups.
+    expect(container.querySelectorAll('button[aria-controls^="workspace-group-items-"]')).toHaveLength(0);
 
     // Members and runtime environments are configured from Settings now, so
     // they no longer take up room in the agents area.
@@ -212,18 +216,13 @@ describe("WorkspaceTabPanels", () => {
     expect(within(panel).getByText("admin").closest("button")?.className).toContain("active");
   });
 
-  it("drops superseded group placements from a stored agent section order", () => {
-    window.localStorage.setItem(
-      WORKSPACE_SECTION_ORDER_STORAGE_KEY,
-      JSON.stringify({ agents: ["agents", "teams", "computers", "notifications"] }),
-    );
+  it("renders the teams tab with the same shape as the agents tab", () => {
+    renderAgentsPanel({ agentAreaTab: "teams" } as never);
 
-    const { container } = renderAgentsPanel();
-    const groupLabels = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[aria-controls^="workspace-group-items-"]'),
-    ).map((button) => button.textContent);
-
-    expect(groupLabels).toEqual(["Agents1", "Teams0"]);
+    // Same layout as the agents tab: a pinned create action above the list.
+    expect(screen.getByRole("button", { name: /Create team/ })).toBeInTheDocument();
+    expect(screen.getByText("No teams yet.")).toBeInTheDocument();
+    expect(screen.queryByText("No workers yet.")).not.toBeInTheDocument();
   });
 
   it("folds MCP servers into the connectors group alongside skills and templates", () => {

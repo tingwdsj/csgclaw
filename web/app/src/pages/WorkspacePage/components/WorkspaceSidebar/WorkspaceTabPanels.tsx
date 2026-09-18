@@ -33,7 +33,7 @@ import {
   WorkspaceThreadRow,
 } from "../WorkspaceRows";
 import type { IMConversation } from "@/models/conversations";
-import type { ConversationAreaTab, WorkspaceContextSectionId, WorkspaceSidebarProps } from "./types";
+import type { AgentAreaTab, ConversationAreaTab, WorkspaceContextSectionId, WorkspaceSidebarProps } from "./types";
 
 const MessageSectionIds = {
   rooms: WorkspaceContextSectionIds.rooms,
@@ -130,6 +130,7 @@ type WorkspaceTabPanelsProps = Pick<
 > & {
   contextQuery?: string;
   contextSectionId?: WorkspaceContextSectionId;
+  agentAreaTab?: AgentAreaTab;
   conversationAreaTab?: ConversationAreaTab;
   connectors?: WorkspaceSidebarProps["connectors"];
   onSkillUploadOpenChange?: (open: boolean) => void;
@@ -247,6 +248,31 @@ function matchesSearch(query: string, ...values: unknown[]) {
   );
 }
 
+type PinnedCreateActionProps = {
+  hint: string;
+  label: string;
+  onClick: () => void;
+};
+
+/**
+ * The create action pinned above a list. Every area uses the same shape — a
+ * labelled button with one line saying what it makes — so switching areas
+ * changes the list, not the layout.
+ */
+function PinnedCreateAction({ hint, label, onClick }: PinnedCreateActionProps) {
+  return (
+    <button type="button" className={styles.pinnedPrimaryAction} onClick={onClick}>
+      <span className={styles.pinnedActionIcon} aria-hidden="true">
+        <Plus size={16} strokeWidth={2.2} />
+      </span>
+      <span className={styles.pinnedActionText}>
+        <span className="truncate">{label}</span>
+        <small className="truncate">{hint}</small>
+      </span>
+    </button>
+  );
+}
+
 type WorkspaceEmptyStateProps = {
   actionLabel?: string;
   message: string;
@@ -273,6 +299,7 @@ function WorkspaceEmptyState({ actionLabel, message, onAction }: WorkspaceEmptyS
 export function WorkspaceTabPanels({
   contextQuery = "",
   contextSectionId,
+  agentAreaTab = "agents",
   conversationAreaTab = "dialogs",
   connectors = null,
   workspaceTab,
@@ -1127,21 +1154,11 @@ export function WorkspaceTabPanels({
   function renderCollaborationActions() {
     return (
       <div className={styles.pinnedActions}>
-        <button
-          type="button"
-          className={styles.pinnedPrimaryAction}
+        <PinnedCreateAction
+          label={t("createRoom")}
+          hint={t("createCollaborationTaskHint")}
           onClick={() => onCreateRoom()}
-        >
-          <span className={styles.pinnedActionIcon} aria-hidden="true">
-            <Plus size={16} strokeWidth={2.2} />
-          </span>
-          <span className={styles.pinnedActionText}>
-            <span className="truncate">{t("createRoom")}</span>
-            {/* One line saying what this makes, so the choice between a
-                conversation and a collaboration task needs no explaining. */}
-            <small className="truncate">{t("createCollaborationTaskHint")}</small>
-          </span>
-        </button>
+        />
         {matchesSearch(normalizedContextQuery, t("normalTasksTab")) ? (
           <button
             type="button"
@@ -1301,12 +1318,95 @@ export function WorkspaceTabPanels({
     );
   }
 
+  /** Agents: one flat list, with the create action pinned above it. */
+  function renderAgentArea() {
+    const allAgents = [...workerAgentItems, ...notificationAgentItems];
+    const visibleAgents = allAgents.filter(agentMatchesQuery);
+    return (
+      <>
+        <div className={styles.pinnedActions}>
+          <PinnedCreateAction label={t("createAgentTitle")} hint={t("createAgentHint")} onClick={onCreateAgent} />
+        </div>
+        {visibleAgents.length ? (
+          visibleAgents.map((item) => (
+            <WorkspaceAgentRow
+              key={item.id}
+              item={item}
+              active={activePane.type === WorkspacePaneTypes.agent && activePane.id === item.id}
+              t={t}
+              onSelect={onSelectAgent}
+              notification={notificationAgentIds.has(String(item.id ?? ""))}
+            />
+          ))
+        ) : (
+          <div className={styles.panelEmpty}>
+            <span>{allAgents.length ? t("workspaceSearchNoResults") : t("noAgents")}</span>
+            {allAgents.length ? null : <span>{t("createAgentHint")}</span>}
+          </div>
+        )}
+      </>
+    );
+  }
+
+  /** Teams: the same shape, so switching tabs changes the list, not the layout. */
+  function renderTeamArea() {
+    const visibleTeams = teams.filter(teamMatchesQuery);
+    return (
+      <>
+        <div className={styles.pinnedActions}>
+          <PinnedCreateAction
+            label={t("teamCreate")}
+            hint={t("createTeamHint")}
+            onClick={() => onOpenCreateTeam()}
+          />
+        </div>
+        {visibleTeams.length ? (
+          visibleTeams.map((team) => {
+            const memberIDs = teamMemberIDs(team);
+            const memberCount = memberIDs.length;
+            const avatarMembers = resolveTeamAvatarMembers(team, agentItems, usersById);
+            return (
+              <button
+                key={team.id}
+                className={classNames(
+                  rowStyles.row,
+                  styles.teamRow,
+                  activePane.type === WorkspacePaneTypes.team && activePane.id === team.id && rowStyles.active,
+                )}
+                onClick={() => onSelectTeam?.(team)}
+              >
+                <span className={rowStyles.icon}>
+                  <RoomAvatar ariaLabel={displayTeam(team)} count={memberCount} members={avatarMembers} />
+                </span>
+                <span className={rowStyles.main}>
+                  <span className={classNames(rowStyles.title, "truncate")}>{displayTeam(team)}</span>
+                  <span className={classNames(rowStyles.meta, "truncate")}>
+                    {t("teamMembersCount", { count: memberCount })} · {team.status}
+                  </span>
+                </span>
+              </button>
+            );
+          })
+        ) : (
+          <div className={styles.panelEmpty}>
+            <span>{teams.length ? t("workspaceSearchNoResults") : t("noTeams")}</span>
+            {teams.length ? null : <span>{t("createTeamHint")}</span>}
+          </div>
+        )}
+      </>
+    );
+  }
+
   function renderContextSectionPanel(sectionId: WorkspaceContextSectionId) {
     // Agents and templates are the default sections of their area, so they show
     // the whole area (agents + teams, connectors + skills + templates) instead
     // of collapsing it to a single group. Sub-sections such as members,
     // runtime environments or models keep the focused single-group view.
-    if (sectionId === AgentSectionIds.agents || sectionId === HubSectionIds.templates) {
+    if (
+      sectionId === AgentSectionIds.agents ||
+      sectionId === AgentSectionIds.teams ||
+      sectionId === HubSectionIds.templates
+    ) {
       return null;
     }
     if (isAgentSectionId(sectionId)) {
@@ -1465,8 +1565,12 @@ export function WorkspaceTabPanels({
           {renderScheduledBoardEntry()}
         </div>
       ) : (
-        <div className={styles.panel} role="tabpanel" aria-label={t("agentsTab")}>
-          {sectionOrders.agents.map((sectionId) => renderAgentSection(sectionId))}
+        <div
+          className={styles.panel}
+          role="tabpanel"
+          aria-label={agentAreaTab === "teams" ? t("teamsSection") : t("computerAgentsSection")}
+        >
+          {agentAreaTab === "teams" ? renderTeamArea() : renderAgentArea()}
         </div>
       )}
       <DialogRoot

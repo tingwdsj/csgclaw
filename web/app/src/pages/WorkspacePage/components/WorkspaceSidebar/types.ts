@@ -49,6 +49,9 @@ export type WorkspaceContextSectionId = ValueOf<typeof WorkspaceContextSectionId
 /** The two tabs inside the conversations area of the rail. */
 export type ConversationAreaTab = "dialogs" | "collaboration";
 
+/** The two tabs inside the agents area: the agents themselves, and the teams. */
+export type AgentAreaTab = "agents" | "teams";
+
 /** App connections (GitHub / GitLab) surfaced in the resources area. */
 export type WorkspaceConnectorSettings = {
   busy: boolean;
