@@ -2,9 +2,11 @@ package codex
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
+	"csgclaw/internal/config"
 	agentruntime "csgclaw/internal/runtime"
 )
 
@@ -96,6 +98,46 @@ func ResolveWorkspaceDir(agentHome string, raw map[string]any) (string, error) {
 	return filepath.Join(agentHome, filepath.FromSlash(hostStateDirName), workspaceDirName), nil
 }
 
+// defaultWorkspaceDirHint spells out the directory that leaving the field empty
+// resolves to. Otherwise "leave empty for the default" tells the user everything
+// except the one thing they cannot see: which directory that is. The agent
+// segment stays a placeholder because this schema is served per runtime kind,
+// not per agent — the same call also feeds the create dialog, where no agent
+// exists yet.
+func defaultWorkspaceDirHint() string {
+	dir, err := config.DefaultAgentsDir()
+	if err != nil {
+		return ""
+	}
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		return ""
+	}
+	// Shorten the home prefix to "~", the way the user thinks of their own disk.
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		if rel, ok := strings.CutPrefix(dir, home); ok && (rel == "" || strings.HasPrefix(rel, string(filepath.Separator))) {
+			dir = "~" + rel
+		}
+	}
+	return filepath.ToSlash(filepath.Join(dir, "<agent>", hostStateDirName, workspaceDirName))
+}
+
+func workspaceDirDescriptionZh() string {
+	const base = "留空时使用默认 Agent 工作目录。"
+	if hint := defaultWorkspaceDirHint(); hint != "" {
+		return base + "默认：" + hint
+	}
+	return base
+}
+
+func workspaceDirDescriptionEn() string {
+	const base = "Leave empty to use the default agent workspace."
+	if hint := defaultWorkspaceDirHint(); hint != "" {
+		return base + " Default: " + hint
+	}
+	return base
+}
+
 func (r *Runtime) RuntimeOptionsSchema() []agentruntime.RuntimeOptionSchema {
 	return []agentruntime.RuntimeOptionSchema{
 		{
@@ -117,9 +159,9 @@ func (r *Runtime) RuntimeOptionsSchema() []agentruntime.RuntimeOptionSchema {
 			Label:         "Local Workspace Dir",
 			LabelZh:       "本地工作目录",
 			LabelEn:       "Local Workspace Dir",
-			Description:   "Leave empty to use the default agent workspace.",
-			DescriptionZh: "留空时使用默认 Agent 工作目录。",
-			DescriptionEn: "Leave empty to use the default agent workspace.",
+			Description:   workspaceDirDescriptionEn(),
+			DescriptionZh: workspaceDirDescriptionZh(),
+			DescriptionEn: workspaceDirDescriptionEn(),
 			Type:          "directory",
 			Picker:        "optional",
 		},
