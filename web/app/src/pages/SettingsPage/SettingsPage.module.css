@@ -115,12 +115,14 @@
   gap: 12px;
 }
 
+/* Left-aligned like everything else on the page; right-aligned actions floated
+   away from the text that explains them. */
 .accountActionLine,
 .actionLine {
   min-height: 42px;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 12px;
 }
 
@@ -306,12 +308,12 @@
 .versionMeta {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 12px;
 }
 
 .versionChannelLink {
-  justify-self: end;
+  justify-self: start;
   margin: 0;
   padding: 0;
   border: 0;
@@ -765,6 +767,8 @@
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 28px;
+  /* Clear of the header's rule — the first group label was sitting right on it. */
+  margin-top: 24px;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;

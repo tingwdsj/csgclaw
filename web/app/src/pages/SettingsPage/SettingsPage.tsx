@@ -36,10 +36,7 @@ import styles from "./SettingsPage.module.css";
 const SETTINGS_NAV = [
   {
     group: "settingsNavGroupPreferences",
-    items: [
-      { id: "general", label: "settingsNavGeneral" },
-      { id: "appearance", label: "settingsNavAppearance" },
-    ],
+    items: [{ id: "general", label: "settingsNavGeneral" }],
   },
   {
     group: "settingsNavGroupAccount",
@@ -256,6 +253,35 @@ export function SettingsPage() {
                   </button>
                 </div>
               </div>
+              <div className={styles.settingLine}>
+                <span className={styles.controlLabel}>{sidebar.t("themeSwitcher")}</span>
+                <div className={styles.segmented} role="group" aria-label={sidebar.t("themeSwitcher")}>
+                  <ThemeSegmentButton
+                    active={sidebar.theme === "system"}
+                    label={sidebar.t("themeSystem")}
+                    theme="system"
+                    onThemeChange={sidebar.onThemeChange}
+                  >
+                    <Monitor size={20} strokeWidth={2} aria-hidden="true" />
+                  </ThemeSegmentButton>
+                  <ThemeSegmentButton
+                    active={sidebar.theme === "light"}
+                    label={sidebar.t("themeLight")}
+                    theme="light"
+                    onThemeChange={sidebar.onThemeChange}
+                  >
+                    <Sun size={20} strokeWidth={2} aria-hidden="true" />
+                  </ThemeSegmentButton>
+                  <ThemeSegmentButton
+                    active={sidebar.theme === "dark"}
+                    label={sidebar.t("themeDark")}
+                    theme="dark"
+                    onThemeChange={sidebar.onThemeChange}
+                  >
+                    <Moon size={20} strokeWidth={2} aria-hidden="true" />
+                  </ThemeSegmentButton>
+                </div>
+              </div>
             </div>
           </SettingsRow>
 
@@ -311,43 +337,6 @@ export function SettingsPage() {
         </>
       ) : null}
 
-      {section === "appearance" ? (
-        <>
-          <SettingsRow title={sidebar.t("appearanceSettings")} description={sidebar.t("settingsAppearanceDescription")}>
-            <div className={styles.stack}>
-              <div className={styles.settingLine}>
-                <span className={styles.controlLabel}>{sidebar.t("themeSwitcher")}</span>
-                <div className={styles.segmented} role="group" aria-label={sidebar.t("themeSwitcher")}>
-                  <ThemeSegmentButton
-                    active={sidebar.theme === "system"}
-                    label={sidebar.t("themeSystem")}
-                    theme="system"
-                    onThemeChange={sidebar.onThemeChange}
-                  >
-                    <Monitor size={20} strokeWidth={2} aria-hidden="true" />
-                  </ThemeSegmentButton>
-                  <ThemeSegmentButton
-                    active={sidebar.theme === "light"}
-                    label={sidebar.t("themeLight")}
-                    theme="light"
-                    onThemeChange={sidebar.onThemeChange}
-                  >
-                    <Sun size={20} strokeWidth={2} aria-hidden="true" />
-                  </ThemeSegmentButton>
-                  <ThemeSegmentButton
-                    active={sidebar.theme === "dark"}
-                    label={sidebar.t("themeDark")}
-                    theme="dark"
-                    onThemeChange={sidebar.onThemeChange}
-                  >
-                    <Moon size={20} strokeWidth={2} aria-hidden="true" />
-                  </ThemeSegmentButton>
-                </div>
-              </div>
-            </div>
-          </SettingsRow>
-        </>
-      ) : null}
 
       {section === "account" ? (
         <>
