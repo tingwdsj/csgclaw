@@ -41,7 +41,7 @@ function executionModeLabel(value: string, locale: LocaleCode): string {
 function executionModeHint(value: string, locale: LocaleCode): string {
   if (value === EXECUTION_MODE_READ_ONLY) {
     return locale === "zh"
-      ? "仅可分析对话内容、加载已分配 Skill 的主说明并查询只读数据源；不能读取本地文件、环境变量或执行命令。"
+      ? "仅可分析对话内容、加载已分配技能的主说明并查询只读数据源；不能读取本地文件、环境变量或执行命令。"
       : "Can only analyze conversation content, load assigned Skill instructions, and query read-only data sources; cannot read local files, inspect environment variables, or run commands.";
   }
   return locale === "zh"
@@ -53,7 +53,7 @@ function ExecutionModeHelp({ locale }: { locale: LocaleCode }) {
   const rows =
     locale === "zh"
       ? [
-          ["读取 Skill 附属文件或执行脚本", "允许", "禁止"],
+          ["读取技能附属文件或执行脚本", "允许", "禁止"],
           ["读取工作目录或系统文件", "允许", "禁止"],
           ["查看环境变量或凭据", "按运行环境", "禁止"],
           ["执行命令或启停服务", "允许", "禁止"],
@@ -61,7 +61,7 @@ function ExecutionModeHelp({ locale }: { locale: LocaleCode }) {
           ["请求提升权限", "按运行策略", "禁止"],
           ["对话问答、分析与总结", "允许", "允许"],
           ["读取对话中直接提供的内容", "允许", "允许"],
-          ["加载已分配 Skill 的主说明", "允许", "允许"],
+          ["加载已分配技能的主说明", "允许", "允许"],
           ["查询只读 MCP 数据源", "按工具权限", "允许"],
         ]
       : [

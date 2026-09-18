@@ -34,8 +34,12 @@ describe("slash command parser", () => {
       expect.objectContaining({ name: "创建智能体", type: "command" }),
     ]);
     expect(composerActionSuggestions("新建一个项目房间")).toEqual([
-      expect.objectContaining({ name: "创建房间", type: "command" }),
+      expect.objectContaining({ name: "创建协作任务", type: "command" }),
     ]);
-    expect(composerActionSuggestions("/创建房间")).toEqual([]);
+    // The product's own vocabulary is recognised too, not just "房间".
+    expect(composerActionSuggestions("新建一个协作任务")).toEqual([
+      expect.objectContaining({ name: "创建协作任务", type: "command" }),
+    ]);
+    expect(composerActionSuggestions("/创建协作任务")).toEqual([]);
   });
 });

@@ -162,35 +162,38 @@ describe("useConversationController slash skill helpers", () => {
   it("includes builtin slash commands before workspace skills", () => {
     expect(
       buildSlashPickerState({
+        t: (key: string) => key,
         draftText: "/",
         enabled: true,
         skillOptions: [{ name: "skill-creator", description: "Create useful skills" }, { name: "new" }],
       }).candidates,
     ).toEqual([
-      { description: "Start a new conversation", name: "new", type: "command" },
+      { description: "slashCommandNewDescription", name: "new", type: "command" },
       { description: "Create useful skills", name: "skill-creator", type: "skill" },
-      { description: "建议创建智能体，不会自动执行", name: "创建智能体", type: "command" },
-      { description: "建议创建房间，不会自动执行", name: "创建房间", type: "command" },
+      { description: "slashCommandCreateAgentDescription", name: "创建智能体", type: "command" },
+      { description: "slashCommandCreateTaskDescription", name: "创建协作任务", type: "command" },
     ]);
     expect(
       buildSlashPickerState({
+        t: (key: string) => key,
         draftText: "/ne",
         enabled: true,
         skillOptions: [{ name: "skill-creator" }],
       }).candidates,
-    ).toEqual([{ description: "Start a new conversation", name: "new", type: "command" }]);
+    ).toEqual([{ description: "slashCommandNewDescription", name: "new", type: "command" }]);
     expect(
       buildSlashPickerState({
+        t: (key: string) => key,
         draftText: "/existing prompt",
         enabled: true,
         query: "",
         skillOptions: [{ name: "skill-creator" }],
       }).candidates,
     ).toEqual([
-      { description: "Start a new conversation", name: "new", type: "command" },
+      { description: "slashCommandNewDescription", name: "new", type: "command" },
       { description: undefined, name: "skill-creator", type: "skill" },
-      { description: "建议创建智能体，不会自动执行", name: "创建智能体", type: "command" },
-      { description: "建议创建房间，不会自动执行", name: "创建房间", type: "command" },
+      { description: "slashCommandCreateAgentDescription", name: "创建智能体", type: "command" },
+      { description: "slashCommandCreateTaskDescription", name: "创建协作任务", type: "command" },
     ]);
   });
 

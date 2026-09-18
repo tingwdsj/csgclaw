@@ -24,8 +24,8 @@ const suggestedActionCommands: readonly SlashPickerCandidate[] = [
     type: "command",
   },
   {
-    description: "建议创建房间，不会自动执行",
-    name: "创建房间",
+    description: "建议创建协作任务，不会自动执行",
+    name: "创建协作任务",
     type: "command",
   },
 ];
@@ -123,7 +123,7 @@ export function composerActionSuggestions(content: string): SlashPickerCandidate
   if (/(创建|新建).{0,12}(智能体|agent)/iu.test(normalized)) {
     result.push(suggestedActionCommands[0]);
   }
-  if (/(创建|新建).{0,12}(房间|room)/iu.test(normalized)) {
+  if (/(创建|新建).{0,12}(协作任务|房间|room)/iu.test(normalized)) {
     result.push(suggestedActionCommands[1]);
   }
   return result;

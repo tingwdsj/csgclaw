@@ -754,8 +754,9 @@ export function useConversationController({
         enabled: slashPickerEnabled,
         query: composerSlashQuery,
         skillOptions,
+        t,
       }),
-    [composerSlashQuery, draftText, slashPickerEnabled, skillOptions],
+    [composerSlashQuery, draftText, slashPickerEnabled, skillOptions, t],
   );
   const slashPickerQuery = slashPickerState.query;
   const slashPickerActive = slashPickerState.active;
@@ -784,8 +785,9 @@ export function useConversationController({
         query: threadSlashQuery,
         skillOptions,
         disabled: threadSlashPickerDismissed,
+        t,
       }),
-    [activeThreadDraft, threadSlashPickerEnabled, threadSlashPickerDismissed, threadSlashQuery, skillOptions],
+    [activeThreadDraft, threadSlashPickerEnabled, threadSlashPickerDismissed, threadSlashQuery, skillOptions, t],
   );
   const threadSlashPickerQuery = threadSlashPickerState.query;
   const threadSlashPickerActive = threadSlashPickerState.active;
@@ -2138,7 +2140,7 @@ function loadSlashSkillOptions(
 }
 
 const builtinSlashCommandNames = ["new"];
-const suggestedSlashCommandNames = ["创建智能体", "创建房间"];
+const suggestedSlashCommandNames = ["创建智能体", "创建协作任务"];
 
 type SlashPickerStateInput = {
   draftText: string;
@@ -2146,6 +2148,7 @@ type SlashPickerStateInput = {
   enabled: boolean;
   query?: string | null;
   skillOptions: SlashSkillOption[];
+  t: TranslateFn;
 };
 
 type SlashPickerState = {
@@ -2155,6 +2158,7 @@ type SlashPickerState = {
 };
 
 export function buildSlashPickerState(input: SlashPickerStateInput): SlashPickerState {
+  const t = input.t;
   const query = input.query === undefined ? slashPickerQueryForDraft(input.draftText) : input.query;
   const active = Boolean(input.enabled && query !== null && !input.disabled);
   if (!active) {
@@ -2171,7 +2175,7 @@ export function buildSlashPickerState(input: SlashPickerStateInput): SlashPicker
     candidates: [
       ...builtinSlashCommandNames
         .filter((name) => fuzzySkillMatch(name, query ?? ""))
-        .map((name) => ({ description: slashCommandDescription(name), name, type: "command" as const })),
+        .map((name) => ({ description: slashCommandDescription(name, t), name, type: "command" as const })),
       ...input.skillOptions
         .filter(
           (skill) =>
@@ -2182,20 +2186,20 @@ export function buildSlashPickerState(input: SlashPickerStateInput): SlashPicker
         .map((skill) => ({ description: skill.description, name: skill.name, type: "skill" as const })),
       ...suggestedSlashCommandNames
         .filter((name) => fuzzySkillMatch(name, query ?? ""))
-        .map((name) => ({ description: slashCommandDescription(name), name, type: "command" as const })),
+        .map((name) => ({ description: slashCommandDescription(name, t), name, type: "command" as const })),
     ],
   };
 }
 
-function slashCommandDescription(name: string): string {
+function slashCommandDescription(name: string, t: TranslateFn): string {
   if (name === "new") {
-    return "Start a new conversation";
+    return t("slashCommandNewDescription");
   }
   if (name === "创建智能体") {
-    return "建议创建智能体，不会自动执行";
+    return t("slashCommandCreateAgentDescription");
   }
-  if (name === "创建房间") {
-    return "建议创建房间，不会自动执行";
+  if (name === "创建协作任务") {
+    return t("slashCommandCreateTaskDescription");
   }
   return "";
 }
