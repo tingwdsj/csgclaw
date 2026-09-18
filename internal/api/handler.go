@@ -49,20 +49,22 @@ import (
 )
 
 type Handler struct {
-	svc                        AgentRecords
-	participant                *participant.Service
-	im                         *im.Service
-	csgclaw                    *csgclawchannel.Service
-	imBus                      *im.Bus
-	eventStreamShutdown        <-chan struct{}
-	workBus                    *worklease.Bus
-	workControlBus             *worklease.ControlBus
-	participantWork            worklease.ParticipantWorkReporter
-	imProvisioner              *im.Provisioner
-	participantBridge          *im.ParticipantBridge
-	feishu                     *feishu.Service
-	llm                        *llm.Service
-	hub                        *hub.Service
+	svc                 AgentRecords
+	participant         *participant.Service
+	im                  *im.Service
+	csgclaw             *csgclawchannel.Service
+	imBus               *im.Bus
+	eventStreamShutdown <-chan struct{}
+	workBus             *worklease.Bus
+	workControlBus      *worklease.ControlBus
+	participantWork     worklease.ParticipantWorkReporter
+	imProvisioner       *im.Provisioner
+	participantBridge   *im.ParticipantBridge
+	feishu              *feishu.Service
+	llm                 *llm.Service
+	hub                 *hub.Service
+	// Survives across requests; the hub service itself is rebuilt per request.
+	hubTemplates               hubTemplatesCache
 	mcp                        *mcp.Service
 	roomTaskSvc                *roomtask.Service
 	teamSvc                    *team.Service
@@ -1833,7 +1835,7 @@ func (h *Handler) handleHubTemplates(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "hub service is not configured", http.StatusServiceUnavailable)
 			return
 		}
-		items, err := hubSvc.List(r.Context())
+		items, err := h.hubTemplates.load(r.Context(), hubTemplatesCacheKey(r), hubSvc.List)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
