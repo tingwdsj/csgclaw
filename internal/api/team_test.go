@@ -773,6 +773,17 @@ func TestTeamRoutesPlanStartDispatchesWithManagerLLM(t *testing.T) {
 	}
 }
 
+// roomHasProjectedEvent reports whether the room holds a projection event with
+// the given structured key, independent of the language it rendered in.
+func roomHasProjectedEvent(room im.Room, key string) bool {
+	for _, message := range room.Messages {
+		if message.Event != nil && strings.TrimSpace(message.Event.Key) == key {
+			return true
+		}
+	}
+	return false
+}
+
 func roomContains(room im.Room, text string) bool {
 	for _, message := range room.Messages {
 		if strings.Contains(message.Content, text) {
@@ -1042,7 +1053,7 @@ func TestTeamRoomCommandApproveViaMessage(t *testing.T) {
 	if !ok {
 		t.Fatalf("Room(%s) ok = false, want true", task.RoomID)
 	}
-	if !roomContains(room, "resolved approval") {
+	if !roomHasProjectedEvent(room, "team:approval.resolved") {
 		t.Fatalf("execution room messages = %+v, want approval resolution projection", room.Messages)
 	}
 }
@@ -1327,14 +1338,20 @@ func TestTeamRoutesPhase3bPOCScenario(t *testing.T) {
 	}
 	var sawApprovalRequest, sawApprovalResolved, sawSummary bool
 	for _, message := range projectedRoom.Messages {
+		// Prose projections are rendered in the room's language, so they are
+		// classified by their structured event key rather than by their text.
+		eventKey := ""
+		if message.Event != nil {
+			eventKey = strings.TrimSpace(message.Event.Key)
+		}
 		switch {
 		case strings.Contains(message.Content, "created 3 tasks"):
 			t.Fatalf("execution room should not receive task batch projection: %+v", message)
-		case strings.Contains(message.Content, "requested approval for "+taskIDByRef["A"]):
+		case eventKey == "team_event" && strings.Contains(message.Content, "requested approval for "+taskIDByRef["A"]):
 			sawApprovalRequest = true
-		case strings.Contains(message.Content, "resolved approval"):
+		case eventKey == "team:approval.resolved":
 			sawApprovalResolved = true
-		case strings.Contains(message.Content, "claimed "+taskIDByRef["C"]):
+		case eventKey == "team:task.claimed" && strings.Contains(message.Content, taskIDByRef["C"]):
 			t.Fatalf("task A execution room should not receive task C claim projection: %+v", message)
 		case strings.Contains(message.Content, "Summary: A/B/C completed"):
 			sawSummary = true

@@ -180,7 +180,14 @@ func (a *CSGClawAdapter) SendMessage(_ context.Context, req SendMessageRequest) 
 		if mentionID != "" {
 			targetIDs = []string{mentionID}
 		}
+		eventKey := key
 		eventTitle := firstNonEmpty(strings.TrimSpace(req.EventTitle), strings.TrimSpace(req.Content))
+		if eventType := strings.TrimSpace(req.EventType); isNarrativeEvent(eventType) {
+			// Prose gets a structured key so the room can render it in the
+			// reader's language; the stored content stays as a fallback.
+			eventKey = "team:" + eventType
+			eventTitle = strings.TrimSpace(req.EventTitle)
+		}
 		msg, err := a.im.DeliverEvent(im.DeliverEventRequest{
 			RoomID:    roomID,
 			SenderID:  senderID,
@@ -188,7 +195,7 @@ func (a *CSGClawAdapter) SendMessage(_ context.Context, req SendMessageRequest) 
 			Content:   strings.TrimSpace(req.Content),
 			MessageID: strings.TrimSpace(req.IdempotencyKey),
 			Event: &im.EventPayload{
-				Key:       key,
+				Key:       eventKey,
 				ActorID:   senderID,
 				Title:     eventTitle,
 				TargetIDs: targetIDs,

@@ -96,7 +96,12 @@ type SendMessageRequest struct {
 	SenderParticipantID string  `json:"sender_participant_id"`
 	MentionID           string  `json:"mention_id,omitempty"`
 	Kind                string  `json:"kind,omitempty"`
-	EventTitle          string  `json:"event_title,omitempty"`
-	Content             string  `json:"content"`
-	IdempotencyKey      string  `json:"idempotency_key,omitempty"`
+	// EventType is the structured team event behind the message
+	// (task.completed, approval.requested, …). Channels use it to tell prose
+	// apart from instructions the reader has to act on, so the prose can be
+	// rendered in the reader's language and the instructions left verbatim.
+	EventType      string `json:"event_type,omitempty"`
+	EventTitle     string `json:"event_title,omitempty"`
+	Content        string `json:"content"`
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
 }

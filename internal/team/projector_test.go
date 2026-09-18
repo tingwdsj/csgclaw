@@ -64,7 +64,7 @@ func TestProjectorProjectsBuiltInChannelMessages(t *testing.T) {
 		t.Fatalf("ListMessages() error = %v", err)
 	}
 	for _, message := range messages {
-		if message.Kind == im.MessageKindEvent && message.Event != nil && message.Event.Key == "team_event" {
+		if isProjectedTeamEvent(message) {
 			t.Fatalf("team room should not receive task projection: %+v", message)
 		}
 	}
@@ -75,7 +75,7 @@ func TestProjectorProjectsBuiltInChannelMessages(t *testing.T) {
 		t.Fatalf("ListMessages(task room) error = %v", err)
 	}
 	for _, message := range taskRoomMessages {
-		if message.Kind == im.MessageKindEvent && message.Event != nil && message.Event.Key == "team_event" {
+		if isProjectedTeamEvent(message) {
 			teamMessages = append(teamMessages, message)
 		}
 	}
@@ -331,4 +331,12 @@ func (a failingAdapter) AddMembers(context.Context, AddMembersRequest) error {
 
 func (a failingAdapter) SendMessage(context.Context, SendMessageRequest) (MessageRef, error) {
 	return MessageRef{}, a.err
+}
+
+// Prose projections carry a structured key ("team:task.claimed"); instructions
+// keep the plain "team_event" key.
+func isProjectedTeamEvent(message im.Message) bool {
+	return message.Kind == im.MessageKindEvent &&
+		message.Event != nil &&
+		strings.HasPrefix(strings.TrimSpace(message.Event.Key), "team")
 }

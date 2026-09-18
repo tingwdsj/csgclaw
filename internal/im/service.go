@@ -2692,14 +2692,56 @@ func (s *Service) localizeEventMessageLocked(locale string, message Message) str
 	return strings.TrimSpace(message.Content)
 }
 
+// narrativeSubject splits the structured subject a channel sends for a prose
+// event: the first line names the subject, an optional second line carries the
+// event's own summary.
+func narrativeSubject(title string) (subject string, summary string) {
+	parts := strings.SplitN(strings.TrimSpace(title), "\n", 2)
+	subject = strings.TrimSpace(parts[0])
+	if len(parts) == 2 {
+		summary = strings.TrimSpace(parts[1])
+	}
+	return subject, summary
+}
+
+// withDetail appends an event's own summary to an already-rendered sentence.
+// The summary is free text from the actor, so it is never translated.
+func withDetail(sentence, summary, separator string) string {
+	if strings.TrimSpace(summary) == "" {
+		return sentence
+	}
+	return sentence + separator + strings.TrimSpace(summary)
+}
+
 func (s *Service) localizeSystemText(locale, key, actorID, title string, userIDs []string) string {
 	actor := s.userDisplayName(actorID)
 	targets := s.userDisplayNames(userIDs)
+	title, summary := narrativeSubject(title)
 	switch normalizeLocale(locale) {
 	case "en":
 		switch key {
 		case bootstrapNoticeKey:
 			return fmt.Sprintf("Conversation with %s created", actor)
+		case "team:task.planned":
+			return fmt.Sprintf("%s completed planning for %s", actor, title)
+		case "team:task.assigned":
+			return fmt.Sprintf("%s assigned %s to %s", actor, title, strings.Join(targets, ", "))
+		case "team:task.claimed":
+			return fmt.Sprintf("%s claimed %s", actor, title)
+		case "team:task.blocked":
+			return withDetail(fmt.Sprintf("%s blocked %s", actor, title), summary, ": ")
+		case "team:task.completed":
+			return fmt.Sprintf("%s completed %s", actor, title)
+		case "team:task.failed":
+			return withDetail(fmt.Sprintf("%s failed %s", actor, title), summary, ": ")
+		case "team:task.cancelled":
+			return withDetail(fmt.Sprintf("%s cancelled %s", actor, title), summary, ": ")
+		case "team:approval.resolved":
+			return fmt.Sprintf("%s resolved approval %s", actor, title)
+		case "team:approval.requested.prose":
+			return fmt.Sprintf("%s requested approval %s", actor, title)
+		case "team:presence.updated":
+			return fmt.Sprintf("%s is now %s", actor, title)
 		case "room_created":
 			return fmt.Sprintf("%s created the room", actor)
 		case "room_members_added":
@@ -2711,6 +2753,26 @@ func (s *Service) localizeSystemText(locale, key, actorID, title string, userIDs
 		switch key {
 		case bootstrapNoticeKey:
 			return fmt.Sprintf("已创建与 %s 的对话", actor)
+		case "team:task.planned":
+			return fmt.Sprintf("%s 完成了 %s 的计划", actor, title)
+		case "team:task.assigned":
+			return fmt.Sprintf("%s 把 %s 指派给 %s", actor, title, strings.Join(targets, "、"))
+		case "team:task.claimed":
+			return fmt.Sprintf("%s 领取了 %s", actor, title)
+		case "team:task.blocked":
+			return withDetail(fmt.Sprintf("%s 阻塞了 %s", actor, title), summary, "：")
+		case "team:task.completed":
+			return fmt.Sprintf("%s 完成了 %s", actor, title)
+		case "team:task.failed":
+			return withDetail(fmt.Sprintf("%s 执行 %s 失败", actor, title), summary, "：")
+		case "team:task.cancelled":
+			return withDetail(fmt.Sprintf("%s 取消了 %s", actor, title), summary, "：")
+		case "team:approval.resolved":
+			return fmt.Sprintf("%s 处理了审批 %s", actor, title)
+		case "team:approval.requested.prose":
+			return fmt.Sprintf("%s 发起了审批 %s", actor, title)
+		case "team:presence.updated":
+			return fmt.Sprintf("%s 现在的状态是 %s", actor, title)
 		case "room_created":
 			return fmt.Sprintf("%s 创建了房间", actor)
 		case "room_members_added":

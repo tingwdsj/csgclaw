@@ -1872,3 +1872,46 @@ func TestEnsureAdminAgentRoomPrefersBootstrapConversation(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalizeTeamEventProse(t *testing.T) {
+	svc := NewService()
+
+	cases := []struct {
+		name   string
+		locale string
+		key    string
+		title  string
+		want   string
+	}{
+		{"claimed in Chinese", "zh", "team:task.claimed", "task-1", "u-actor 领取了 task-1"},
+		{"claimed in English", "en", "team:task.claimed", "task-1", "u-actor claimed task-1"},
+		{"completed in Chinese", "zh", "team:task.completed", "task-2", "u-actor 完成了 task-2"},
+		// The event's own summary is free text from the actor: it is appended,
+		// never translated.
+		{"blocked keeps its reason", "zh", "team:task.blocked", "task-3\nneed approval", "u-actor 阻塞了 task-3：need approval"},
+		{"blocked keeps its reason (en)", "en", "team:task.blocked", "task-3\nneed approval", "u-actor blocked task-3: need approval"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := svc.localizeSystemText(tc.locale, tc.key, "u-actor", tc.title, nil)
+			if got != tc.want {
+				t.Fatalf("localizeSystemText() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// Instructions an agent has to execute verbatim must never be localized: a
+// dispatch carries a csgclaw-cli command and an approval request carries the
+// approve/reject syntax the command parser matches on. Channels send those with
+// the plain "team_event" key, which has no localized rendering, so the message
+// keeps the text it was stored with.
+func TestLocalizeSystemTextLeavesInstructionsVerbatim(t *testing.T) {
+	svc := NewService()
+
+	for _, locale := range []string{"zh", "en"} {
+		if got := svc.localizeSystemText(locale, "team_event", "u-actor", "anything", nil); got != "" {
+			t.Fatalf("locale %q: localizeSystemText(team_event) = %q, want empty so the stored text is kept", locale, got)
+		}
+	}
+}

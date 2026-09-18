@@ -55,6 +55,7 @@ func (p *Projector) Project(ctx context.Context, meta TeamMeta, events []TeamEve
 				SenderParticipantID: projectionSenderParticipantID(firstNonEmpty(plan.senderID, leadParticipantID), leadParticipantID),
 				MentionID:           strings.TrimSpace(plan.mentionID),
 				Kind:                firstNonEmpty(plan.kind, "team_event"),
+				EventType:           strings.TrimSpace(plan.eventType),
 				EventTitle:          strings.TrimSpace(plan.eventTitle),
 				Content:             plan.content,
 				IdempotencyKey:      projectionIdempotencyKey(meta.ID, plan),
@@ -110,13 +111,14 @@ func buildProjectionPlans(events []TeamEvent, renderer projectionRenderer, meta 
 		}
 		if content := renderSingleEvent(events[i], renderer, meta); strings.TrimSpace(content) != "" {
 			plans = append(plans, projectionPlan{
-				anchorSeq: events[i].Seq,
-				channel:   NormalizeExecutionChannel(events[i].Channel),
-				senderID:  events[i].ActorID,
-				mentionID: projectionMentionID(events[i]),
-				roomID:    strings.TrimSpace(events[i].RoomID),
-				eventType: events[i].Type,
-				content:   content,
+				anchorSeq:  events[i].Seq,
+				channel:    NormalizeExecutionChannel(events[i].Channel),
+				senderID:   events[i].ActorID,
+				mentionID:  projectionMentionID(events[i]),
+				roomID:     strings.TrimSpace(events[i].RoomID),
+				eventType:  projectedNarrativeType(events[i]),
+				eventTitle: renderNarrativeEventTitle(events[i]),
+				content:    content,
 			})
 		}
 		i++
@@ -334,6 +336,64 @@ func renderTaskDispatched(event TeamEvent, renderer projectionRenderer, meta Tea
 		renderer.actor(event.TargetID),
 		claim,
 	)
+}
+
+// narrativeEventTypes are the projected events that read as prose about what
+// happened. Everything else — a dispatch carrying a csgclaw-cli command, an
+// approval request carrying the approve/reject syntax the command parser matches
+// on — is an instruction, and must reach the reader verbatim.
+// approvalProseEventType marks the approval-requested variant that carries no
+// task. The usual request tells the reader to reply with an approve/reject
+// command, which must survive verbatim; this variant is only a statement.
+const approvalProseEventType = "approval.requested.prose"
+
+// projectedNarrativeType narrows an event to the variant a channel should
+// render as prose.
+func projectedNarrativeType(event TeamEvent) string {
+	if event.Type == EventApprovalRequested && strings.TrimSpace(event.TaskID) == "" {
+		return approvalProseEventType
+	}
+	return event.Type
+}
+
+var narrativeEventTypes = map[string]bool{
+	EventTaskPlanned:       true,
+	EventTaskAssigned:      true,
+	EventTaskClaimed:       true,
+	EventTaskBlocked:       true,
+	EventTaskCompleted:     true,
+	EventTaskFailed:        true,
+	EventTaskCancelled:     true,
+	EventApprovalResolved:  true,
+	EventPresenceUpdated:   true,
+	approvalProseEventType: true,
+}
+
+func isNarrativeEvent(eventType string) bool {
+	return narrativeEventTypes[strings.TrimSpace(eventType)]
+}
+
+// renderNarrativeEventTitle returns the structured subject of a prose event
+// (which task, which approval, which presence) for the channel to render in the
+// reader's language. A summary, when the event carries one, follows on its own
+// line so the channel can append it with the right punctuation.
+func renderNarrativeEventTitle(event TeamEvent) string {
+	if !isNarrativeEvent(event.Type) {
+		return ""
+	}
+	var subject string
+	switch event.Type {
+	case EventApprovalResolved:
+		subject = renderApprovalLabel(event.TargetID)
+	case EventPresenceUpdated:
+		return compactProjectionSummary(event.Summary)
+	default:
+		subject = renderTaskLabel(event.TaskID)
+	}
+	if summary := compactProjectionSummary(event.Summary); summary != "" {
+		return subject + "\n" + summary
+	}
+	return subject
 }
 
 func renderTaskLabel(taskID string) string {
