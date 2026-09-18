@@ -1060,7 +1060,6 @@ function TaskActionStrip({
   conversationLabel = undefined,
   conversationShortLabel = undefined,
   onOpenConversation = undefined,
-  onCreateTask = undefined,
   onCreateScheduledTask = undefined,
   onViewParentDetail = undefined,
   onPlanTask = undefined,
@@ -1073,9 +1072,8 @@ function TaskActionStrip({
       aria-label={t("tasksActionsLabel")}
     >
       <TaskToolbarButton label={t("tasksRefreshShort")} title={t("tasksRefresh")} onClick={onRefresh} />
-      {onCreateTask ? (
-        <TaskToolbarButton label={t("taskCreate")} title={t("taskCreate")} onClick={onCreateTask} />
-      ) : null}
+      {/* Creating a task lives with the collaboration task it belongs to, so the
+          board keeps only the actions that act on what it is showing. */}
       {onCreateScheduledTask ? (
         <TaskToolbarButton
           label={t("scheduledTaskCreate")}

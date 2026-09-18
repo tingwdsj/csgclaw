@@ -228,3 +228,42 @@ button.hubSkillRow {
   padding-top: 6px;
   padding-bottom: 6px;
 }
+
+/* Fixed actions pinned above a list (create + board entry in the
+   collaboration tab). */
+.pinnedActions {
+  padding: 8px 12px 4px;
+  border-bottom: 1px solid var(--gray-100, #f2f4f7);
+  display: grid;
+  gap: 6px;
+}
+
+.pinnedPrimaryAction {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px dashed var(--gray-300, #d0d5dd);
+  border-radius: 8px;
+  background: transparent;
+  color: #344054;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.pinnedPrimaryAction:hover,
+.pinnedPrimaryAction:focus-visible {
+  background: #f9fafb;
+  border-color: var(--gray-400, #98a2b3);
+  outline: none;
+}
+
+.pinnedRow {
+  margin-bottom: 0;
+  border-bottom: 0;
+}

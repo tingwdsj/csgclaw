@@ -260,12 +260,11 @@ export function workspaceTabForPane(pane: WorkspacePane | null | undefined): Wor
 }
 
 export function workspaceHasContextSidebar(pane: WorkspacePane | null | undefined): boolean {
-  return (
-    pane?.type !== WorkspacePaneTypes.task &&
-    pane?.type !== WorkspacePaneTypes.settings &&
-    pane?.type !== WorkspacePaneTypes.hub &&
-    pane?.type !== WorkspacePaneTypes.modelProvider
-  );
+  // Only Settings takes the full width, because its area has no list to show.
+  // Everywhere else the list has to stay visible while a detail is open —
+  // otherwise opening the task board (or a resource) collapses the very list
+  // the user just picked from.
+  return pane?.type !== WorkspacePaneTypes.settings;
 }
 
 export function workspaceShowsFloatingChat(pane: WorkspacePane | null | undefined): boolean {

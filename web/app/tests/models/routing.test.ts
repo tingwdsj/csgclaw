@@ -102,9 +102,12 @@ describe("task routing", () => {
     );
   });
 
-  it("hides the contextual sidebar on full-width workspace pages", () => {
+  it("keeps the list visible while a detail is open, except in Settings", () => {
     expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.conversation, id: "" })).toBe(true);
-    expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.task, id: "" })).toBe(false);
+    // Opening the task board must not collapse the list it was opened from.
+    expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.task, id: "" })).toBe(true);
+    expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.hub, id: "hub" })).toBe(true);
+    // Settings has no list of its own, so it takes the full width.
     expect(workspaceHasContextSidebar({ type: WorkspacePaneTypes.settings, id: "" })).toBe(false);
   });
 

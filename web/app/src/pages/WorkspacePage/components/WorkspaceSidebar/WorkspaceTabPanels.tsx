@@ -1064,36 +1064,41 @@ export function WorkspaceTabPanels({
   }
 
   /**
-   * The task board is a fixed entry, not a collapsible node: it is one of the
-   * two things this tab is about, so it stays pinned above the list rather than
-   * pretending to be a sibling tree of the collaboration tasks.
+   * Two fixed entries pinned above the collaboration list: creating a
+   * collaboration task, and opening the task board. Neither is a collapsible
+   * group — the tab is about these two things plus the list below.
    */
-  function renderTaskBoardEntry() {
-    if (!matchesSearch(normalizedContextQuery, t("normalTasksTab"))) {
-      return null;
-    }
+  function renderCollaborationActions() {
     return (
-      <button
-        type="button"
-        className={classNames(
-          rowStyles.row,
-          styles.pinnedRow,
-          activeTaskBoardView === "tasks" && rowStyles.active,
-        )}
-        data-workspace-section="tasks"
-        onClick={() => {
-          onSelectTaskBoardView("tasks");
-          onSelectTask();
-        }}
-      >
-        <span className={rowStyles.icon}>
-          <ListTodo size={16} strokeWidth={2} aria-hidden="true" />
-        </span>
-        <span className={rowStyles.main}>
-          <span className={classNames(rowStyles.title, "truncate")}>{t("normalTasksTab")}</span>
-        </span>
-        <span className={rowStyles.rowCount}>{taskCount}</span>
-      </button>
+      <div className={styles.pinnedActions}>
+        <button
+          type="button"
+          className={styles.pinnedPrimaryAction}
+          onClick={() => onCreateRoom()}
+        >
+          <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
+          <span className="truncate">{t("createRoom")}</span>
+        </button>
+        {matchesSearch(normalizedContextQuery, t("normalTasksTab")) ? (
+          <button
+            type="button"
+            className={classNames(styles.pinnedRow, activeTaskBoardView === "tasks" && rowStyles.active)}
+            data-workspace-section="tasks"
+            onClick={() => {
+              onSelectTaskBoardView("tasks");
+              onSelectTask();
+            }}
+          >
+            <span className={rowStyles.icon}>
+              <ListTodo size={16} strokeWidth={2} aria-hidden="true" />
+            </span>
+            <span className={rowStyles.main}>
+              <span className={classNames(rowStyles.title, "truncate")}>{t("normalTasksTab")}</span>
+            </span>
+            <span className={rowStyles.rowCount}>{taskCount}</span>
+          </button>
+        ) : null}
+      </div>
     );
   }
 
@@ -1252,7 +1257,7 @@ export function WorkspaceTabPanels({
         contextPanel
       ) : workspaceTab === WorkspaceTabs.messages ? (
         <div className={styles.panel} role="tabpanel" aria-label={t(conversationAreaTab === "collaboration" ? "conversationAreaCollaboration" : "conversationAreaDialogs")}>
-          {conversationAreaTab === "collaboration" ? renderTaskBoardEntry() : null}
+          {conversationAreaTab === "collaboration" ? renderCollaborationActions() : null}
           {conversationAreaTab === "collaboration" ? renderCollaborationRows() : renderDialogRows()}
         </div>
       ) : workspaceTab === WorkspaceTabs.threads ? (

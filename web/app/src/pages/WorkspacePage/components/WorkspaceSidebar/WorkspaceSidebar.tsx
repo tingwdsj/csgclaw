@@ -836,11 +836,11 @@ function contextCreateActionForSection({
   openKnowledgeBaseDiscovery: () => void;
   setSkillUploadOpen: (open: boolean) => void;
 }) {
-  // The conversations area lost its per-group create buttons when the lists
-  // were flattened, so the header carries the only create entry it has.
+  // The collaboration tab carries its own fixed "create" button inside the
+  // list, so the header must not offer a second one for the same action.
   if (activeContextSectionId === WorkspaceContextSectionIds.messages) {
     return conversationAreaTab === "collaboration"
-      ? { label: t("createRoom"), onClick: onCreateRoom }
+      ? null
       : { label: t("conversationAreaNewDialog"), onClick: onCreateRoom };
   }
   if (activeContextSectionId === WorkspaceContextSectionIds.agents) {

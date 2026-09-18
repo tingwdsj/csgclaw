@@ -471,7 +471,7 @@ describe("TasksView", () => {
     expect(screen.queryByText("tasksEmpty")).not.toBeInTheDocument();
   });
 
-  it("uses the active task view for the toolbar create action", () => {
+  it("keeps the board free of create actions", () => {
     const onOpenCreateTaskModal = vi.fn();
     const onOpenCreateScheduledTaskModal = vi.fn();
 
@@ -483,11 +483,12 @@ describe("TasksView", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "New task" }));
+    // Creating a task happens with the collaboration task it belongs to, so the
+    // board itself only offers refresh plus the selected task's own actions.
+    expect(screen.queryByRole("button", { name: "New task" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh tasks" })).toBeInTheDocument();
 
-    expect(onOpenCreateTaskModal).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "New scheduled task" })).not.toBeInTheDocument();
-
+    // The scheduled board keeps its own create action.
     rerender(
       <TasksView
         activeView="scheduled"

@@ -205,9 +205,9 @@ describe("WorkspaceSidebar", () => {
       workspaceTab: WorkspaceTabs.messages,
     });
 
+    // The create action is the tab's own fixed button, not a header "+".
     const createRoomButtons = screen.getAllByRole("button", { name: "Create room" });
     expect(createRoomButtons).toHaveLength(1);
-    expect(createRoomButtons[0]).toHaveAttribute("data-tooltip", "Create room");
 
     fireEvent.click(createRoomButtons[0]);
     expect(onCreateRoom).toHaveBeenCalledTimes(1);
