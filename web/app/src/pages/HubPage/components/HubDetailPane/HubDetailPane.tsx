@@ -263,12 +263,20 @@ function skillMatchesFilter(skill: SkillSummary, filter: SkillFilterTabID): bool
   return source !== "local";
 }
 
-function skillFilterLabel(filter: SkillFilterTabID, t: TranslateFn): string {
+/**
+ * The two lists that share these tabs hold different things, so the same word
+ * means different things in them.
+ *
+ * Installed skills are all *here* — "remote" there would read as "not
+ * downloaded yet", which is exactly the wrong idea. On the MCP page the split
+ * really is local versus remote servers, and there the plain words are right.
+ */
+function skillFilterLabel(filter: SkillFilterTabID, t: TranslateFn, scope: "installed" | "servers"): string {
   switch (filter) {
     case "remote":
-      return t("resourcesSkillRemoteFilter");
+      return scope === "installed" ? t("resourcesSkillFromMarketFilter") : t("resourcesSkillRemoteFilter");
     case "local":
-      return t("resourcesSkillLocalFilter");
+      return scope === "installed" ? t("resourcesSkillOnDeviceFilter") : t("resourcesSkillLocalFilter");
     default:
       return t("resourcesSkillAllFilter");
   }
@@ -1193,11 +1201,18 @@ export function HubDetailPane({
     () =>
       (["all", "remote", "local"] as const).map((id) => ({
         id,
-        label: skillFilterLabel(id, t),
+        label: skillFilterLabel(id, t, "installed"),
       })),
     [t],
   );
-  const resourceFilterTabs = skillFilterTabs;
+  const resourceFilterTabs = useMemo(
+    () =>
+      (["all", "remote", "local"] as const).map((id) => ({
+        id,
+        label: skillFilterLabel(id, t, "servers"),
+      })),
+    [t],
+  );
   const templateFilterTabs = useMemo(
     () =>
       (["all", "remote", "local", "builtin"] as const).map((id) => ({
@@ -2462,7 +2477,7 @@ export function HubDetailPane({
                           </span>
                           <span className={moduleClassNames("hub-template-source-badge")} aria-hidden="true">
                             <span className={moduleClassNames("hub-template-source-badge-dot")}></span>
-                            {skillSourceBadgeName(skill) === "local" ? t("resourcesSkillLocalFilter") : t("resourcesSkillRemoteFilter")}
+                            {skillSourceBadgeName(skill) === "local" ? t("resourcesSkillOnDeviceFilter") : t("resourcesSkillFromMarketFilter")}
                           </span>
                         </button>
                       );
