@@ -122,6 +122,14 @@ export function useWorkspaceNavigation({
     [navigatePane, rooms],
   );
 
+  const selectTaskBoard = useCallback(
+    (options: NavigatePaneOptions = {}) => {
+      const next: WorkspacePane = { type: WorkspacePaneTypes.taskBoard, id: "" };
+      navigatePane(next, rooms, options);
+    },
+    [navigatePane, rooms],
+  );
+
   useEffect(() => {
     const next = paneFromLocation(location.pathname);
     if (next.type === WorkspacePaneTypes.conversation) {
@@ -156,5 +164,6 @@ export function useWorkspaceNavigation({
     selectHub,
     selectSettings,
     selectTasks,
+    selectTaskBoard,
   };
 }

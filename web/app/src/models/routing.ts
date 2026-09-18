@@ -14,6 +14,12 @@ export const WorkspacePaneTypes = {
   modelProvider: "model_provider",
   hub: "hub",
   task: "task",
+  /**
+   * The task board shown on its own, without leaving the conversations area.
+   * It renders the same board as the tasks page, but keeps the rail and the
+   * context list on the collaboration area.
+   */
+  taskBoard: "task_board",
   settings: "settings",
 } as const;
 
@@ -25,6 +31,7 @@ export const WorkspaceTabs = {
   agents: "agents",
   hub: "hub",
   tasks: "tasks",
+  board: "board",
 } as const;
 
 export type WorkspaceTab = ValueOf<typeof WorkspaceTabs>;
@@ -60,6 +67,7 @@ export const WorkspaceRouteSegments = {
   mcpServers: "mcp-servers",
   knowledgeBases: "knowledge-bases",
   tasks: "tasks",
+  board: "board",
   channels: "channels",
   channel: "channel",
   dms: "dms",
@@ -161,6 +169,9 @@ export function paneFromLocation(pathname = window.location.pathname): Workspace
   if (section === WorkspaceRouteSegments.knowledgeBases) {
     return { type: WorkspacePaneTypes.hub, id, resourceType: "knowledge" };
   }
+  if (section === WorkspaceRouteSegments.board) {
+    return { type: WorkspacePaneTypes.taskBoard, id: "" };
+  }
   if (section === WorkspaceRouteSegments.tasks) {
     return { type: WorkspacePaneTypes.task, id };
   }
@@ -214,6 +225,9 @@ export function pathForPane(
     }
     return `/${WorkspaceRouteSegments.resources}`;
   }
+  if (pane.type === WorkspacePaneTypes.taskBoard) {
+    return `/${WorkspaceRouteSegments.board}`;
+  }
   if (pane.type === WorkspacePaneTypes.task) {
     if (pane.id) {
       return `/${WorkspaceRouteSegments.tasks}/${encodeURIComponent(pane.id)}`;
@@ -243,6 +257,11 @@ export function decodePathSegment(value: string): string {
 export function workspaceTabForPane(pane: WorkspacePane | null | undefined): WorkspaceTab {
   if (pane?.type === WorkspacePaneTypes.hub || pane?.type === WorkspacePaneTypes.modelProvider) {
     return WorkspaceTabs.hub;
+  }
+  if (pane?.type === WorkspacePaneTypes.taskBoard) {
+    // Deliberately the conversations area: the board is something you look at
+    // while keeping the collaboration list in view.
+    return WorkspaceTabs.messages;
   }
   if (pane?.type === WorkspacePaneTypes.task) {
     return WorkspaceTabs.tasks;

@@ -139,6 +139,8 @@ export type WorkspaceSidebarProps = {
   onSelectTeam: (item: WorkspaceTeam | null | undefined) => void;
   onSelectTeamSection: () => void;
   onSelectTaskBoardView?: (view: "tasks" | "scheduled") => void;
+  /** Opens the task board without leaving the conversations area. */
+  onSelectTaskBoard?: () => void;
   onSelectTask: (taskID?: string) => void;
   onSelectThread: (conversationID: string, message: IMMessage | null | undefined) => void | Promise<void>;
   onViewTaskDetails: (taskID?: string) => void;

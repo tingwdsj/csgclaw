@@ -275,7 +275,32 @@ button.hubSkillRow {
   outline: none;
 }
 
+/* The board entry reads as a destination rather than another list row: a bounded
+   card with its own surface, so it is not mistaken for a collaboration task. */
 .pinnedRow {
+  min-height: 38px;
   margin-bottom: 0;
-  border-bottom: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--gray-200, #eaecf0);
+  border-radius: 8px;
+  background: var(--gray-25, #fcfcfd);
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.pinnedRow:hover,
+.pinnedRow:focus-visible {
+  border-color: var(--gray-300, #d0d5dd);
+  background: var(--gray-50, #f9fafb);
+}
+
+:global(:root[data-theme="dark"]) .pinnedRow {
+  border-color: var(--gray-700);
+  background: rgb(255 255 255 / 4%);
+}
+
+:global(:root[data-theme="dark"]) .pinnedRow:hover,
+:global(:root[data-theme="dark"]) .pinnedRow:focus-visible {
+  border-color: var(--gray-600);
+  background: rgb(255 255 255 / 8%);
 }

@@ -51,6 +51,7 @@ export type WorkspaceNavigationController = {
   selectTeam: (item: { id?: string | null } | null | undefined, options?: NavigatePaneOptions) => void;
   selectTeamSection: (options?: NavigatePaneOptions) => void;
   selectTasks: (taskID?: string, options?: NavigatePaneOptions) => void;
+  selectTaskBoard: (options?: NavigatePaneOptions) => void;
 };
 
 export type UseWorkspaceShellControllerArgs = {

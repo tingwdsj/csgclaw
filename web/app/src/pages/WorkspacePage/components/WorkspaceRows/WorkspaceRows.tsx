@@ -481,6 +481,71 @@ export function WorkspaceSessionRow({
   );
 }
 
+export type WorkspaceCollaborationRowProps = {
+  active: boolean;
+  conversation: IMConversation;
+  currentUserID: string;
+  locale: LocaleCode;
+  onDelete: () => void;
+  onSelect: (id: string) => void;
+  taskProgress?: { done: number; total: number };
+  t: TranslateFn;
+  taskCount: number;
+  usersById: UsersById;
+};
+
+/**
+ * One collaboration task in the list. It mirrors the conversation rows — same
+ * height, same hover-revealed delete — but keeps its own avatar, because unlike
+ * a conversation it has no agent header above it to carry that.
+ */
+export function WorkspaceCollaborationRow({
+  active,
+  conversation,
+  currentUserID,
+  locale,
+  onDelete,
+  onSelect,
+  taskProgress,
+  t,
+  taskCount,
+  usersById,
+}: WorkspaceCollaborationRowProps) {
+  const lastMessage = conversation.messages[conversation.messages.length - 1];
+  const roomAvatarMembers = resolveRoomAvatarMembers(conversation, usersById, currentUserID);
+  const title = conversation.title || conversation.id;
+  return (
+    <div className={classNames(styles.row, styles.collaborationRow, active && styles.active)}>
+      <button type="button" className={styles.collaborationMain} onClick={() => onSelect(conversation.id)}>
+        <span className={classNames(styles.icon, styles.avatarIcon)} aria-hidden="true">
+          <RoomAvatar members={roomAvatarMembers} count={conversation.members.length} />
+        </span>
+        <span className={classNames(styles.title, "truncate")}>{title}</span>
+      </button>
+      <span className={styles.collaborationTail}>
+        {taskCount > 0 && taskProgress ? (
+          <Tooltip content={t("roomTaskProgressBadge", { done: taskProgress.done, total: taskProgress.total })}>
+            <span className={styles.roomTaskProgress}>
+              {taskProgress.done}/{taskProgress.total}
+            </span>
+          </Tooltip>
+        ) : null}
+        <span className={styles.time}>{formatSidebarTime(lastMessage?.created_at, locale, t)}</span>
+        <Tooltip content={t("deleteRoom")}>
+          <button
+            type="button"
+            className={styles.sessionDelete}
+            aria-label={t("deleteRoom")}
+            onClick={onDelete}
+          >
+            <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      </span>
+    </div>
+  );
+}
+
 export type WorkspaceAgentConversationsRowProps = {
   activeConversationID: string;
   agent: AgentLike | null;

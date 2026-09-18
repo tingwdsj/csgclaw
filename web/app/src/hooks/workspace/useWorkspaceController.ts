@@ -249,6 +249,7 @@ export function useWorkspaceController() {
     selectHub,
     selectSettings,
     selectTasks,
+    selectTaskBoard,
   } = useWorkspaceNavigation({
     location,
     navigate,
@@ -1056,6 +1057,7 @@ export function useWorkspaceController() {
       onSelectTeamSection: selectTeamSection,
       onSelectTask: selectTasks,
       onSelectTaskBoardView: task.setTaskBoardView,
+      onSelectTaskBoard: selectTaskBoard,
       onOpenCreateTask: () => conversation.openCreateRoomModal(),
       onOpenCreateScheduledTask: task.openCreateScheduledTaskModal,
       onViewTaskDetails: task.openParentTaskDetail,

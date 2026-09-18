@@ -71,6 +71,7 @@ const routes: RouteObject[] = [
       { path: "mcp-servers/:mcpName", element: routeElement(HubPage) },
       { path: "knowledge-bases", element: routeElement(HubPage) },
       { path: "knowledge-bases/:knowledgeBaseId", element: routeElement(HubPage) },
+      { path: "board", element: routeElement(TasksPage) },
       { path: "tasks", element: routeElement(TasksPage) },
       { path: "tasks/:taskId", element: routeElement(TasksPage) },
       { path: "settings", element: routeElement(SettingsPage) },

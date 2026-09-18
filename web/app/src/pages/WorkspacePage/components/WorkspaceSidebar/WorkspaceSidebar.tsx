@@ -97,6 +97,7 @@ export function WorkspaceSidebar({
   onSelectHubSkill,
   onSelectHubTemplate,
   onSelectTask,
+  onSelectTaskBoard,
   onSelectTaskBoardView,
   onViewTaskDetails,
   onSelectTeam,
@@ -185,6 +186,14 @@ export function WorkspaceSidebar({
   const activeConversationID =
     activePane.type === WorkspacePaneTypes.conversation ? String(activePane.id ?? "") : "";
   const syncedConversationRef = useRef("");
+  // The board belongs to the collaboration tab, so opening it directly (a fresh
+  // load of /#/board) lands on the list it was opened from.
+  useEffect(() => {
+    if (activePane.type === WorkspacePaneTypes.taskBoard) {
+      setConversationAreaTab((current) => (current === "collaboration" ? current : "collaboration"));
+    }
+  }, [activePane.type]);
+
   useEffect(() => {
     if (!activeConversationID || syncedConversationRef.current === activeConversationID) {
       return;
@@ -512,6 +521,7 @@ export function WorkspaceSidebar({
               onSelectHubSkill={onSelectHubSkill}
               onSelectHubTemplate={onSelectHubTemplate}
               onSelectTask={onSelectTask}
+              onSelectTaskBoard={onSelectTaskBoard}
               onSelectTaskBoardView={onSelectTaskBoardView}
               onViewTaskDetails={onViewTaskDetails}
               onSelectTeam={onSelectTeam}
@@ -604,6 +614,9 @@ function contextSectionIdForPane({
   }
   if (activePane.type === WorkspacePaneTypes.task) {
     return WorkspaceContextSectionIds.tasks;
+  }
+  if (activePane.type === WorkspacePaneTypes.taskBoard) {
+    return WorkspaceContextSectionIds.messages;
   }
   if (activePane.type === WorkspacePaneTypes.modelProvider) {
     return WorkspaceContextSectionIds.models;

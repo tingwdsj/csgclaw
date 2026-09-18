@@ -26,8 +26,8 @@ import styles from "./WorkspaceTabPanels.module.css";
 import rowStyles from "../WorkspaceRows/WorkspaceRows.module.css";
 import {
   WorkspaceAgentRow,
+  WorkspaceCollaborationRow,
   WorkspaceComputerRow,
-  WorkspaceConversationRow,
   WorkspaceGroup,
   WorkspaceHumanRow,
   WorkspaceThreadRow,
@@ -109,6 +109,7 @@ type WorkspaceTabPanelsProps = Pick<
   | "onSelectHubTemplate"
   | "onSelectModelProvider"
   | "onSelectTask"
+  | "onSelectTaskBoard"
   | "onSelectTaskBoardView"
   | "onSelectTeam"
   | "onSelectThread"
@@ -318,6 +319,7 @@ export function WorkspaceTabPanels({
   onSelectComputer,
   onCreateModelProvider,
   onSelectTaskBoardView = () => {},
+  onSelectTaskBoard,
   onSelectTask,
   onOpenCreateScheduledTask,
   onSkillUploadOpenChange,
@@ -1135,6 +1137,11 @@ export function WorkspaceTabPanels({
             data-workspace-section="tasks"
             onClick={() => {
               onSelectTaskBoardView("tasks");
+              // Opens the board in place: the rail and this list stay put.
+              if (onSelectTaskBoard) {
+                onSelectTaskBoard();
+                return;
+              }
               onSelectTask();
             }}
           >
@@ -1246,7 +1253,7 @@ export function WorkspaceTabPanels({
     const visibleChannels = channels.filter(conversationMatchesQuery);
     return visibleChannels.length ? (
       visibleChannels.map((conversation) => (
-        <WorkspaceConversationRow
+        <WorkspaceCollaborationRow
           key={conversation.id}
           conversation={conversation}
           active={activePane.type === WorkspacePaneTypes.conversation && activePane.id === conversation.id}
@@ -1254,7 +1261,12 @@ export function WorkspaceTabPanels({
           usersById={usersById}
           locale={locale}
           taskProgress={taskProgressByRoom.get(conversation.id)}
+          taskCount={taskCount}
           t={t}
+          onDelete={() => {
+            setDeleteError("");
+            setPendingDelete(conversation);
+          }}
           onSelect={onSelectConversation}
         />
       ))
@@ -1446,10 +1458,16 @@ export function WorkspaceTabPanels({
       >
         <DialogContent className="workspace-confirm-dialog">
           <DialogHeader>
-            <DialogTitle>{t("deleteConversation")}</DialogTitle>
+            <DialogTitle>
+              {t(pendingDelete && isDirectConversation(pendingDelete) ? "deleteConversation" : "deleteRoom")}
+            </DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <p>{t("deleteConversationConfirmBody", { title: pendingDelete?.title ?? "" })}</p>
+            <p>
+              {t(pendingDelete && isDirectConversation(pendingDelete) ? "deleteConversationConfirmBody" : "deleteRoomConfirmBody", {
+                title: pendingDelete?.title ?? "",
+              })}
+            </p>
             {deleteError ? <div className="form-error" role="alert">{deleteError}</div> : null}
           </DialogBody>
           <DialogFooter>

@@ -909,3 +909,49 @@
   border-color: var(--gray-700);
   color: var(--gray-400);
 }
+
+/* A collaboration task row: same language as the conversation rows, but it owns
+   its avatar (nothing sits above it) and carries a delete action. */
+.collaborationRow {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding-right: 4px;
+}
+
+.collaborationMain {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: inherit;
+  text-align: left;
+}
+
+.collaborationMain .icon {
+  flex: 0 0 32px;
+}
+
+.collaborationMain:focus-visible {
+  outline: none;
+}
+
+.collaborationTail {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+
+
+.collaborationRow:hover .sessionDelete,
+.collaborationRow:focus-within .sessionDelete {
+  opacity: 1;
+}

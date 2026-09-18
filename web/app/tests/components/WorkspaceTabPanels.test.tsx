@@ -592,7 +592,11 @@ describe("WorkspaceTabPanels", () => {
     // Two countable subtasks (one completed); cancelled ones are not counted.
     const badge = screen.getByText("1/2");
     expect(badge).toBeInTheDocument();
-    expect(badge.closest("button")).toHaveTextContent("Launch room");
+    // Title and progress share one row: the title is the row's main button and
+    // the badge sits in the row's tail.
+    const row = badge.closest("div");
+    expect(row).not.toBeNull();
+    expect(row as HTMLElement).toHaveTextContent("Launch room");
   });
 
   it("shows remote skills in the upload dialog remote mode", () => {
