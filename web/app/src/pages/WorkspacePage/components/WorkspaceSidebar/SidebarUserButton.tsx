@@ -224,7 +224,7 @@ export function SidebarUserButton({
         </button>
         </PopoverTrigger>
       </Tooltip>
-      <PopoverContent align="start" className={styles.menu} role="menu" side="right" sideOffset={10} aria-label={t("sidebarAccountMenu")}>
+      <PopoverContent align="start" className={styles.menu} role="menu" side="top" sideOffset={10} aria-label={t("sidebarAccountMenu")}>
           <div className={styles.group}>
             <span className={styles.menuLabel}>{t("appearanceSettings")}</span>
             <div className={styles.segmented} role="group" aria-label={t("themeSwitcher")}>
