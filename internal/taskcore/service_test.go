@@ -409,3 +409,79 @@ func TestServiceRejectsInvalidTransitions(t *testing.T) {
 		t.Fatalf("Complete() error = %v, want ErrTransitionInvalid", err)
 	}
 }
+
+func TestDeleteByRoomRemovesItsTasksAndLeavesOthers(t *testing.T) {
+	store, err := NewStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("NewStore() error = %v", err)
+	}
+	now := time.Date(2026, 6, 29, 10, 0, 0, 0, time.UTC)
+	svc := NewService(WithStore(store), WithNowFunc(func() time.Time { return now }))
+
+	bindRoom := func(assignmentType, assignmentID, roomID string) Task {
+		t.Helper()
+		root, err := svc.CreateRoot(CreateRootInput{
+			AssignmentType: assignmentType,
+			AssignmentID:   assignmentID,
+			Title:          "Work in " + roomID,
+			CreatedBy:      "pt-manager",
+		})
+		if err != nil {
+			t.Fatalf("CreateRoot() error = %v", err)
+		}
+		bound, err := svc.BindRoom(BindRoomInput{TaskID: root.ID, ActorID: "pt-manager", RoomID: roomID})
+		if err != nil {
+			t.Fatalf("BindRoom() error = %v", err)
+		}
+		if _, err := svc.CreateChild(CreateChildInput{
+			ParentID:   bound.ID,
+			Title:      "Child",
+			CreatedBy:  "pt-manager",
+			AssignedTo: "pt-writer",
+		}); err != nil {
+			t.Fatalf("CreateChild() error = %v", err)
+		}
+		return bound
+	}
+
+	// Both kinds of task live in a room: the room-assigned ones and the
+	// agent-assigned ones created there.
+	roomTask := bindRoom(AssignmentTypeRoom, "room-1", "room-1")
+	agentTask := bindRoom(AssignmentTypeAgent, "agent-a", "room-1")
+	otherTask := bindRoom(AssignmentTypeRoom, "room-2", "room-2")
+
+	removed, err := svc.DeleteByRoom("room-1")
+	if err != nil {
+		t.Fatalf("DeleteByRoom() error = %v", err)
+	}
+	if removed != 2 {
+		t.Fatalf("DeleteByRoom() removed %d roots, want 2", removed)
+	}
+	for _, id := range []string{roomTask.ID, agentTask.ID} {
+		if _, ok := svc.Get(id); ok {
+			t.Fatalf("Get(%q) ok = true, want the task gone with its room", id)
+		}
+	}
+	if _, ok := svc.Get(otherTask.ID); !ok {
+		t.Fatal("Get() for another room's task ok = false, want it untouched")
+	}
+
+	// The removal has to survive a reload, or the tasks come back on restart.
+	reloaded := NewService(WithStore(store), WithNowFunc(func() time.Time { return now }))
+	if err := reloaded.loadStoreState(); err != nil {
+		t.Fatalf("loadStoreState() error = %v", err)
+	}
+	if _, ok := reloaded.Get(roomTask.ID); ok {
+		t.Fatal("reloaded Get() ok = true, want the room's tasks still gone")
+	}
+	if _, ok := reloaded.Get(otherTask.ID); !ok {
+		t.Fatal("reloaded Get() for another room's task ok = false, want it back")
+	}
+}
+
+func TestDeleteByRoomRequiresARoom(t *testing.T) {
+	svc := NewService()
+	if _, err := svc.DeleteByRoom("  "); err == nil {
+		t.Fatal("DeleteByRoom(\"\") error = nil, want an error")
+	}
+}

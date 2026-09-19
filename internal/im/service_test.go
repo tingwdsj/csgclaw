@@ -934,8 +934,8 @@ func TestListRoomsUsersAndMessages(t *testing.T) {
 	if len(users) != 4 {
 		t.Fatalf("len(ListUsers()) = %d, want 4 including ensured admin/manager", len(users))
 	}
-	if users[0].Name != "admin" || users[1].Name != "Alice" || users[2].Name != "manager" || users[3].Name != "Zed" {
-		t.Fatalf("ListUsers() order = [%s, %s, %s, %s], want admin, Alice, manager, Zed", users[0].Name, users[1].Name, users[2].Name, users[3].Name)
+	if users[0].Name != "admin" || users[1].Name != "Alice" || users[2].Name != ManagerName || users[3].Name != "Zed" {
+		t.Fatalf("ListUsers() order = [%s, %s, %s, %s], want admin, Alice, %s, Zed", users[0].Name, users[1].Name, users[2].Name, users[3].Name, ManagerName)
 	}
 
 	gotMessages, err := svc.ListMessages("room-1")
@@ -1820,7 +1820,7 @@ func TestCreateRoomDirectConversation(t *testing.T) {
 	}
 	// A conversation with one agent replies without an @mention, so it has to be
 	// direct and titled after the other member.
-	if room.Title != "manager" {
+	if room.Title != ManagerName {
 		t.Fatalf("CreateRoom() title = %q, want the other member's name", room.Title)
 	}
 }

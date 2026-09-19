@@ -50,14 +50,18 @@ function createWrapper(queryClient: QueryClient) {
   };
 }
 
-function renderTaskController(queryClient: QueryClient, activePane: WorkspacePane) {
-  return renderHook(
+function renderTaskController(
+  queryClient: QueryClient,
+  activePane: WorkspacePane,
+  onSelectTask: (taskID?: string) => void = vi.fn(),
+) {
+  const view = renderHook(
     ({ pane }: { pane: WorkspacePane }) =>
       useTaskController({
         activePane: pane,
         agents: [],
         onSelectConversation: vi.fn(),
-        onSelectTask: vi.fn(),
+        onSelectTask,
         t,
       }),
     {
@@ -65,6 +69,7 @@ function renderTaskController(queryClient: QueryClient, activePane: WorkspacePan
       wrapper: createWrapper(queryClient),
     },
   );
+  return { ...view, onSelectTask };
 }
 
 function task(overrides: Partial<WorkspaceTask> = {}): WorkspaceTask {
@@ -576,5 +581,36 @@ describe("useTaskController", () => {
     });
 
     expect(result.current.taskViewProps.scheduledTaskActionError).toBe("scheduledTaskAlreadyTriggered");
+  });
+});
+
+describe("closing a task's detail", () => {
+  it("stays on the board when the dialog was opened there", () => {
+    // The dialog is local state on the board, so there is no route selection to
+    // clear. Clearing it anyway sent the user to the scheduled-task page — a
+    // different feature that happens to share the route prefix.
+    const { result, onSelectTask } = renderTaskController(createQueryClient(), {
+      type: WorkspacePaneTypes.taskBoard,
+      id: "",
+    });
+
+    act(() => {
+      result.current.taskViewProps.onCloseTaskDetails?.();
+    });
+
+    expect(onSelectTask).not.toHaveBeenCalled();
+  });
+
+  it("clears the selection when the route is what opened it", () => {
+    const { result, onSelectTask } = renderTaskController(createQueryClient(), {
+      type: WorkspacePaneTypes.task,
+      id: "task-1",
+    });
+
+    act(() => {
+      result.current.taskViewProps.onCloseTaskDetails?.();
+    });
+
+    expect(onSelectTask).toHaveBeenCalled();
   });
 });

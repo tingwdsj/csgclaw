@@ -41,7 +41,7 @@ export type TaskBoardView = "tasks" | "scheduled";
 type UseTaskControllerArgs = {
   activePane: { type?: string; id?: string };
   agents: AgentLike[];
-  rooms?: readonly Pick<IMConversation, "id">[];
+  rooms?: readonly Pick<IMConversation, "id" | "title">[];
   t: TranslateFn;
   onSelectConversation: (id: string) => void;
   onSelectTask: (taskID?: string, options?: NavigatePaneOptions) => void;
@@ -647,7 +647,15 @@ export function useTaskController({
         }
       },
       onSelectTask,
-      onCloseTaskDetails: () => onSelectTask(),
+      // The dialog is the route's when the route is `#/tasks/<id>`, and local
+      // state when it was opened from the board. Only the first has a route to
+      // clear — clearing it from the board sent the user to the scheduled-task
+      // page, which is a different feature entirely.
+      onCloseTaskDetails: () => {
+        if (activePane.type === WorkspacePaneTypes.task) {
+          onSelectTask();
+        }
+      },
       onOpenConversation: onSelectConversation,
       onViewParentDetail: openParentTaskDetail,
     },

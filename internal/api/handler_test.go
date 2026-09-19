@@ -3591,7 +3591,7 @@ func TestHandleAgentsCreateManagerUsesBootstrapManager(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if got.ID != agent.ManagerUserID || got.Name != agent.ManagerName || got.Role != agent.RoleManager {
+	if got.ID != agent.ManagerUserID || got.Name != agent.ManagerDisplayName || got.Role != agent.RoleManager {
 		t.Fatalf("agent = %+v, want bootstrapped manager", got)
 	}
 }
@@ -6091,7 +6091,7 @@ func TestHandleAgentsCreateReplaceManagerUsesUnifiedServiceEntry(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if got.ID != agent.ManagerUserID || got.Name != agent.ManagerName || got.Role != agent.RoleManager {
+	if got.ID != agent.ManagerUserID || got.Name != agent.ManagerDisplayName || got.Role != agent.RoleManager {
 		t.Fatalf("agent = %+v, want replaced manager", got)
 	}
 }
@@ -6467,8 +6467,8 @@ func TestHandleUsersReturnsUserList(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if len(got) != 4 || got[0].Name != "admin" || got[1].Name != "Alice" || got[2].Name != "manager" || got[3].Name != "Zed" {
-		t.Fatalf("users = %+v, want admin/Alice/manager/Zed", got)
+	if len(got) != 4 || got[0].Name != "admin" || got[1].Name != "Alice" || got[2].Name != im.ManagerName || got[3].Name != "Zed" {
+		t.Fatalf("users = %+v, want admin/Alice/%s/Zed", got, im.ManagerName)
 	}
 }
 
@@ -6678,7 +6678,7 @@ func TestHandleUsersCreateManagerAgentIDReturnsParticipantUser(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if got.ID != im.ManagerUserID || got.Name != agent.ManagerName {
+	if got.ID != im.ManagerUserID || got.Name != im.ManagerName {
 		t.Fatalf("user = %+v, want existing manager participant user", got)
 	}
 	if _, ok := imSvc.User(im.ManagerUserID); !ok {
@@ -6843,8 +6843,8 @@ func TestHandleMessagesPostCreatesMessage(t *testing.T) {
 	if got.SenderID != "user-admin" || got.Content != "hello @manager" {
 		t.Fatalf("message = %+v, want sender/content populated", got)
 	}
-	if len(got.Mentions) != 1 || got.Mentions[0].ID != "user-manager" || got.Mentions[0].Name != "manager" {
-		t.Fatalf("mentions = %+v, want manager", got.Mentions)
+	if len(got.Mentions) != 1 || got.Mentions[0].ID != "user-manager" || got.Mentions[0].Name != im.ManagerName {
+		t.Fatalf("mentions = %+v, want the Manager", got.Mentions)
 	}
 }
 

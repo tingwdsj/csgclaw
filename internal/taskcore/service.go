@@ -517,6 +517,58 @@ func (s *Service) ListByAssignment(assignmentType, assignmentID string) []Task {
 	return out
 }
 
+// DeleteByRoom removes every task that lives in a room: the room-assigned ones
+// and the agent-assigned ones created there. A room is the tasks' container —
+// the collaboration task is what the board groups them under — so deleting it
+// takes them with it, rather than leaving them on the board with no room to
+// show them under.
+//
+// Returns how many roots were removed. Callers are expected to have already
+// refused the deletion while any of them is still running.
+func (s *Service) DeleteByRoom(roomID string) (int, error) {
+	roomID = strings.TrimSpace(roomID)
+	if roomID == "" {
+		return 0, fmt.Errorf("room id is required")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	rootIDs := make([]string, 0)
+	for id, root := range s.roots {
+		if taskBelongsToRoom(*root, s.childrenForRootLocked(id), roomID) {
+			rootIDs = append(rootIDs, id)
+		}
+	}
+	sort.Strings(rootIDs)
+	for _, id := range rootIDs {
+		if s.store != nil {
+			if err := s.store.DeleteRoot(id); err != nil {
+				return 0, err
+			}
+		}
+		delete(s.roots, id)
+		delete(s.children, id)
+		delete(s.approvals, id)
+		delete(s.presence, id)
+		delete(s.events, id)
+	}
+	return len(rootIDs), nil
+}
+
+// taskBelongsToRoom reads the room off the root, falling back to its children:
+// a root created before it was bound to a room may only carry it below.
+func taskBelongsToRoom(root Task, children map[string]*Task, roomID string) bool {
+	if strings.TrimSpace(root.RoomID) == roomID {
+		return true
+	}
+	for _, child := range children {
+		if strings.TrimSpace(child.RoomID) == roomID {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) Events(rootID string) []TaskEvent {
 	s.mu.Lock()
 	defer s.mu.Unlock()

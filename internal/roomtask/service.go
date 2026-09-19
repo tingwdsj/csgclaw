@@ -44,6 +44,15 @@ func NewService(core *taskcore.Service, roster func(string) (Roster, bool), send
 	return &Service{core: core, roster: roster, send: send, closingRooms: make(map[string]bool)}
 }
 
+// Core is the task store this service reads. Both room- and agent-assigned
+// tasks live in it, so it is what a room's deletion needs to reach.
+func (s *Service) Core() *taskcore.Service {
+	if s == nil {
+		return nil
+	}
+	return s.core
+}
+
 func (s *Service) List(roomID string) []taskcore.Task {
 	out := []taskcore.Task{}
 	for _, t := range s.core.ListGlobal() {

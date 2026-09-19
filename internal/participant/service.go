@@ -202,7 +202,7 @@ func (s *Service) EnsureBootstrapManager(ctx context.Context) (apitypes.Particip
 		manager, err = s.agents.Create(ctx, agentengine.AgentCreateRequest{
 			ID: agent.ManagerUserID,
 			Spec: agentengine.AgentSpec{
-				Name: agent.ManagerName,
+				Name: agent.ManagerDisplayName,
 				Role: agentengine.AgentRoleManager,
 			},
 		})
@@ -233,8 +233,8 @@ func (s *Service) EnsureBootstrapManager(ctx context.Context) (apitypes.Particip
 	}
 
 	name := strings.TrimSpace(manager.Spec.Name)
-	if name == "" {
-		name = agent.ManagerName
+	if name == "" || strings.EqualFold(name, agent.ManagerName) {
+		name = agent.ManagerDisplayName
 	}
 	metadata := map[string]any(nil)
 	if ok || hasLegacySource {

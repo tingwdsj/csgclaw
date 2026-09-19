@@ -35,7 +35,11 @@ import (
 )
 
 const (
-	ManagerName          = "manager"
+	// ManagerName is the Manager's identity, not its display name: ids resolve
+	// against it, so it is not the thing to change to rename it in the UI.
+	ManagerName = "manager"
+	// ManagerDisplayName is what the Manager is called wherever it is shown.
+	ManagerDisplayName = "Manager"
 	ManagerParticipantID = "pt-manager"
 	ManagerUserID        = "agent-manager"
 	managerHostPort      = 18790
@@ -614,7 +618,7 @@ func (s *Controller) ensureCodexManager(ctx context.Context, forceRecreate bool)
 }
 
 func (s *Controller) managerMetadata() (name, description, instructions, avatar string, createdAt time.Time) {
-	name = ManagerName
+	name = ManagerDisplayName
 	avatar = assets.DefaultManagerAvatar
 	if s == nil {
 		return name, "", "", avatar, time.Time{}
@@ -634,8 +638,11 @@ func (s *Controller) managerMetadata() (name, description, instructions, avatar 
 
 func managerMetadataFromAgent(existing Agent) (name, description, instructions, avatar string, createdAt time.Time) {
 	name = strings.TrimSpace(existing.Name)
-	if name == "" {
-		name = ManagerName
+	// Empty, or the lowercase name the Manager was seeded with before it was
+	// capitalised: both are upgraded, so an install that predates the change
+	// gets the new name rather than keeping the old one forever.
+	if name == "" || strings.EqualFold(name, ManagerName) {
+		name = ManagerDisplayName
 	}
 	avatar = strings.TrimSpace(existing.Avatar)
 	avatar = assets.NormalizeManagerAvatar(avatar)
@@ -713,8 +720,8 @@ func (s *Controller) persistManagerAgent(ctx context.Context, manager Agent, run
 	manager.SandboxEnabled = false
 	manager.Image = ""
 	manager.RuntimeOptions = utils.CloneAnyMap(manager.RuntimeOptions)
-	if strings.TrimSpace(manager.Name) == "" {
-		manager.Name = ManagerName
+	if existing := strings.TrimSpace(manager.Name); existing == "" || strings.EqualFold(existing, ManagerName) {
+		manager.Name = ManagerDisplayName
 	}
 	now := time.Now().UTC()
 	if manager.CreatedAt.IsZero() {

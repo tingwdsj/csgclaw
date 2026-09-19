@@ -36,6 +36,7 @@ const labels: Record<string, string> = {
   taskConversationAgentDeleted: "Cannot open history: the corresponding agent was deleted.",
   taskParentDetailTitle: "Task detail",
   taskRoomLabel: "Room",
+  taskRoomDeleted: "Room deleted",
   taskCreate: "New task",
   taskCreateSubmit: "Create",
   taskCreateSubtitle: "Create a task",
@@ -1002,5 +1003,42 @@ describe("TasksView", () => {
     fireEvent.click(deleteButtons[deleteButtons.length - 1]);
 
     await waitFor(() => expect(onDeleteScheduledTask).toHaveBeenCalledWith(item.id));
+  });
+});
+
+describe("the collaboration task a board card belongs to", () => {
+  it("names it on the card", () => {
+    render(
+      <TasksView
+        tasks={[task({ id: "task-1", title: "Build blog", room_id: "room-1" })]}
+        rooms={[{ id: "room-1", title: "按需发言" }]}
+        t={t}
+      />,
+    );
+
+    const card = screen.getByText("Build blog").closest("button");
+    expect(card).toHaveTextContent("按需发言");
+  });
+
+  it("says the room is gone rather than leaving a blank", () => {
+    // A task whose room has been deleted still carries its id, and a blank
+    // there reads as "belongs to nothing" instead of "its room is missing".
+    render(
+      <TasksView
+        tasks={[task({ id: "task-1", title: "Build blog", room_id: "room-gone", room_title: "" })]}
+        rooms={[]}
+        t={t}
+      />,
+    );
+
+    const card = screen.getByText("Build blog").closest("button");
+    expect(card).toHaveTextContent("Room deleted");
+  });
+
+  it("leaves a task with no room alone", () => {
+    render(<TasksView tasks={[task({ id: "task-1", title: "Build blog" })]} rooms={[]} t={t} />);
+
+    const card = screen.getByText("Build blog").closest("button");
+    expect(card).not.toHaveTextContent("Room deleted");
   });
 });

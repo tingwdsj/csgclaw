@@ -3307,7 +3307,7 @@ func TestBoxLiteProviderGatewayLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EnsureManager() error = %v", err)
 	}
-	if manager.RuntimeKind != RuntimeKindCodex || manager.BoxID != "codex-manager" || manager.Status != string(agentruntime.StateRunning) {
+	if manager.RuntimeKind != RuntimeKindCodex || manager.BoxID != "codex-"+ManagerDisplayName || manager.Status != string(agentruntime.StateRunning) {
 		t.Fatalf("EnsureManager() = %+v, want running codex manager", manager)
 	}
 

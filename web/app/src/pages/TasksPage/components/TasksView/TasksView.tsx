@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { ComponentProps, ReactNode } from "react";
-import { Bot, CalendarClock, ChevronDown, Pencil, Play, Trash2, Users } from "lucide-react";
+import { Bot, CalendarClock, ChevronDown, MessagesSquare, Pencil, Play, Trash2, Users } from "lucide-react";
 import {
   Button,
   Tooltip,
@@ -300,7 +300,7 @@ export type TasksViewProps = {
   parentDetailTaskID?: string;
   planTaskBusy?: boolean;
   planningTaskID?: string;
-  rooms?: readonly Pick<IMConversation, "id">[];
+  rooms?: readonly Pick<IMConversation, "id" | "title">[];
   selectedTask?: WorkspaceTask | null;
   selectedScheduledTaskID?: string;
   showCreateTaskModal?: boolean;
@@ -488,6 +488,10 @@ export function TasksView({
   );
   const [conversationOpenError, setConversationOpenError] = useState("");
   const availableRoomIDs = useMemo(() => (rooms ? new Set(rooms.map((room) => room.id)) : null), [rooms]);
+  const roomTitles = useMemo(
+    () => new Map((rooms ?? []).map((room) => [room.id, String(room.title || "").trim()])),
+    [rooms],
+  );
 
   useEffect(() => {
     setConversationOpenError("");
@@ -787,6 +791,8 @@ export function TasksView({
                                     children={children}
                                     agentNames={agentNames}
                                     phase={phase}
+                                    roomTitles={roomTitles}
+                                    knownRoomIDs={availableRoomIDs}
                                     t={t}
                                     onSelect={() => openRootTaskDetail(task)}
                                   />
@@ -1273,9 +1279,35 @@ type ParentTaskBoardCardProps = {
   children: WorkspaceTask[];
   onSelect: () => void;
   phase: TaskSidebarPhase;
+  /** Room id → its title, so a card can name the collaboration task it is in. */
+  roomTitles: ReadonlyMap<string, string>;
+  /** The rooms that exist, or null while that is not yet known. */
+  knownRoomIDs: ReadonlySet<string> | null;
   t: TranslateFn;
   task: WorkspaceTask;
 };
+
+/**
+ * The collaboration task a task belongs to, or "" when it belongs to none —
+ * which is not the same as one that has since been deleted, so the two get
+ * different labels rather than a blank.
+ *
+ * `knownRoomIDs` is the room list when it has loaded and null while it has not:
+ * "this room is gone" is a claim that can only be made once the list is in.
+ */
+function taskRoomLabel(
+  task: WorkspaceTask,
+  roomTitles: ReadonlyMap<string, string>,
+  knownRoomIDs: ReadonlySet<string> | null,
+  t: TranslateFn,
+): string {
+  const roomID = String(task.room_id || "").trim();
+  if (!roomID) {
+    return "";
+  }
+  const title = roomTitles.get(roomID) || String(task.room_title || "").trim();
+  return title || (knownRoomIDs ? t("taskRoomDeleted") : "");
+}
 
 function RoomTaskSummary({ task, t }: { task: WorkspaceTask; t: TranslateFn }) {
   if (task.assignment_type !== "room" || task.parent_id || !["completed", "failed", "cancelled"].includes(task.status))
@@ -1290,12 +1322,22 @@ function RoomTaskSummary({ task, t }: { task: WorkspaceTask; t: TranslateFn }) {
   );
 }
 
-function ParentTaskBoardCard({ task, children, agentNames, phase, t, onSelect }: ParentTaskBoardCardProps) {
+function ParentTaskBoardCard({
+  task,
+  children,
+  agentNames,
+  phase,
+  roomTitles,
+  knownRoomIDs,
+  t,
+  onSelect,
+}: ParentTaskBoardCardProps) {
   const description = task.body || task.plan_summary || task.result || task.error || t("tasksDetailPlaceholder");
   const activeWorker = taskActiveWorker(task, children, t, agentNames);
   const updatedRelative = formatTaskUpdatedRelative(task.updated_at, document.documentElement.lang);
   const updatedLabel = updatedRelative === "-" ? "" : t("taskCardUpdatedAt", { time: updatedRelative });
   const assignmentTarget = displayTaskAssignmentTargetName(task, agentNames);
+  const roomLabel = taskRoomLabel(task, roomTitles, knownRoomIDs, t);
 
   return (
     <Tooltip content={`${task.id} ${task.title}`}>
@@ -1317,6 +1359,16 @@ function ParentTaskBoardCard({ task, children, agentNames, phase, t, onSelect }:
         <strong className={classNames(styles.lineClampText, styles.taskBoardCardTitle)}>{task.title}</strong>
         <span className={classNames(styles.lineClampText, styles.taskBoardCardDescription)}>{description}</span>
         <span className={styles.taskBoardCardFooter}>
+          {roomLabel ? (
+            <Tooltip content={roomLabel}>
+              <span className={styles.taskBoardCardRoom}>
+                <span className={styles.taskBoardCardRoomIcon} aria-hidden="true">
+                  <MessagesSquare size={13} strokeWidth={1.8} />
+                </span>
+                <span>{roomLabel}</span>
+              </span>
+            </Tooltip>
+          ) : null}
           {assignmentTarget ? (
             <Tooltip content={assignmentTarget}>
               <span className={styles.taskBoardCardTeam}>
@@ -1908,6 +1960,9 @@ function displayTaskAssignmentTargetName(task: WorkspaceTask, agentNames: Readon
 }
 
 function isDisplayableWorkerName(name: string): boolean {
+  // The Manager is not a worker, and showing it as the one that did the work
+  // would be wrong; it is named here rather than in the manager's own terms
+  // because task payloads write it either way.
   const normalized = name.trim().toLowerCase();
   return Boolean(normalized) && !["manager", "planner", "u-manager"].includes(normalized);
 }

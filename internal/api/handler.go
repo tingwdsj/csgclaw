@@ -39,6 +39,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	goruntime "runtime"
@@ -946,6 +947,21 @@ func (h *Handler) SetTeamService(svc *team.Service) {
 	if h != nil {
 		h.teamSvc = svc
 	}
+}
+
+// roomTaskCore is the store both task kinds live in. Either service can supply
+// it; which one is wired depends on how the process was assembled.
+func (h *Handler) roomTaskCore() *taskcore.Service {
+	if h == nil {
+		return nil
+	}
+	if h.roomTaskSvc != nil {
+		return h.roomTaskSvc.Core()
+	}
+	if h.agentTaskSvc != nil {
+		return h.agentTaskSvc.Core()
+	}
+	return nil
 }
 
 func (h *Handler) SetAgentTaskService(svc *agenttask.Service) {
@@ -2457,6 +2473,20 @@ func (h *Handler) handleLocalRoomByID(w http.ResponseWriter, r *http.Request, id
 			}
 			writeAPIError(w, err, http.StatusBadRequest)
 			return
+		}
+		// The room's tasks go with it. `BeginRoomDeletion` above already refused
+		// this while any of them was still running, so what is removed here is
+		// history — leaving it behind is what stranded tasks on the board under
+		// a room that no longer exists.
+		//
+		// A failure here is reported, not returned: the room is already gone, so
+		// failing the request would tell the caller the opposite of what
+		// happened. What it leaves is a task pointing at a room that no longer
+		// exists, which the board names as such.
+		if core := h.roomTaskCore(); core != nil {
+			if _, err := core.DeleteByRoom(id); err != nil {
+				slog.Warn("delete the room's tasks after deleting the room failed", "room", id, "error", err)
+			}
 		}
 		if hasDeletedRoom {
 			h.publishRoomEvent(im.EventTypeRoomDeleted, deletedRoom)

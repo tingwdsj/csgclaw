@@ -270,7 +270,7 @@ func newProjectionRenderer(adapter TeamChannelAdapter, leadAgentID string) proje
 		leadName = strings.TrimSpace(resolver.ParticipantDisplayName(leadAgentID))
 	}
 	return projectionRenderer{
-		systemActorName: firstNonEmpty(leadName, "manager"),
+		systemActorName: firstNonEmpty(leadName, defaultManagerName),
 		displayName: func(participantID string) string {
 			if resolver == nil {
 				return ""
@@ -280,13 +280,18 @@ func newProjectionRenderer(adapter TeamChannelAdapter, leadAgentID string) proje
 	}
 }
 
+// defaultManagerName is the Manager's display name, used when the presenter
+// cannot resolve one. It mirrors im.ManagerName, which this package does not
+// import.
+const defaultManagerName = "Manager"
+
 func (r projectionRenderer) actor(actorID string) string {
 	actorID = strings.TrimSpace(actorID)
 	if actorID == "" {
 		return "system"
 	}
 	if actorID == "web" {
-		return firstNonEmpty(strings.TrimSpace(r.systemActorName), "manager")
+		return firstNonEmpty(strings.TrimSpace(r.systemActorName), defaultManagerName)
 	}
 	if r.displayName != nil {
 		if name := strings.TrimSpace(r.displayName(actorID)); name != "" {

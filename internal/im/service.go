@@ -224,6 +224,9 @@ const (
 	managerParticipantID            = "pt-manager"
 	AdminUserID                     = "user-admin"
 	ManagerUserID                   = "user-manager"
+	// ManagerName is the Manager's display name. Matching is case-insensitive
+	// (`hasUserName`, the alias tables), so this is safe to change.
+	ManagerName                     = "Manager"
 	DefaultAdminDescription         = "Human operator. Agents can @admin to ask clarifying questions, request confirmation, and double-check important decisions before continuing."
 	adminUserID                     = AdminUserID
 	legacyBareAdminUserID           = "admin"
@@ -863,10 +866,13 @@ func ensureUsers(users []User) []User {
 			}
 		}
 	}
-	if !hasUserName(result, "manager") {
+	// The canonical name is capitalised: it is what the Manager is called
+	// everywhere it is shown. Matching stays case-insensitive, so users seeded
+	// before the change are renamed rather than duplicated.
+	if !hasUserName(result, ManagerName) {
 		result = append(result, User{
 			ID:        managerParticipantUserID,
-			Name:      "manager",
+			Name:      ManagerName,
 			Role:      "manager",
 			Avatar:    assets.DefaultManagerAvatar,
 			IsOnline:  true,
@@ -874,9 +880,9 @@ func ensureUsers(users []User) []User {
 		})
 	} else {
 		for i := range result {
-			if strings.EqualFold(strings.TrimSpace(result[i].Name), "manager") {
+			if strings.EqualFold(strings.TrimSpace(result[i].Name), ManagerName) {
 				result[i].ID = managerParticipantUserID
-				result[i].Name = "manager"
+				result[i].Name = ManagerName
 				result[i].Role = "manager"
 				result[i].Avatar = assets.NormalizeManagerAvatar(strings.TrimSpace(result[i].Avatar))
 			}

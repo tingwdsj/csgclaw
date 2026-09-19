@@ -321,9 +321,10 @@
 .taskBoardCardFooter {
   display: flex;
   min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   padding-top: 2px;
   color: var(--text-subtle);
   font-size: 12px;
@@ -358,6 +359,38 @@
 }
 
 .taskBoardCardTeam > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The collaboration task a card belongs to. It leads the footer, because on a
+   board that holds several of them it is what the card is grouped by — and the
+   footer wraps so a long room name takes the line rather than the room for the
+   agent name. */
+.taskBoardCardRoom {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-subtle);
+  font-weight: 500;
+}
+
+.taskBoardCardRoomIcon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-100) 60%, var(--surface));
+  color: var(--brand-700, var(--text));
+}
+
+.taskBoardCardRoom > span:last-child {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
