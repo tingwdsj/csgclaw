@@ -823,7 +823,6 @@ export function useWorkspaceController() {
       ready: false,
       loadingText: loadingError || resourceLoadingText,
       activePane,
-      mainPanelHasThread: false,
       modelProviders,
       modelProvidersLoaded,
       refreshWorkspaceModelProviders,
@@ -840,14 +839,12 @@ export function useWorkspaceController() {
           onClose: closeConversationAgentDetail,
         }
       : null;
-  const mainPanelHasThread = Boolean(conversation.activeThreadRootID && conversation.selectedConversation);
 
   return {
     ready: true,
     loadingText: "",
     t,
     shellClassName: shell.shellClassName,
-    mainPanelHasThread,
     activePane,
     modelProviders,
     modelProvidersLoaded,
@@ -1046,6 +1043,9 @@ export function useWorkspaceController() {
     },
     conversationViewProps: {
       ...conversation.conversationViewProps,
+      // Rendered by the conversation pane so the drawer covers that panel
+      // rather than the whole window.
+      inviteMembersModalProps: conversation.inviteMembersModalProps,
       agents: agent.agentItems,
       onOpenAgentDetail: openConversationAgentDetailFromAvatar,
       onOpenThread: openConversationThread,

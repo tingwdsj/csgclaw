@@ -15,6 +15,7 @@ import { Button, DialogCloseButton, DialogContent, DialogRoot, DialogTitle } fro
 import { normalizeAuthProviderName } from "@/models/agents";
 import { getConversationDescription, isDirectConversation, isOnDemandConversation } from "@/models/conversations";
 import type { AgentDetailSidePanelProps } from "@/hooks/workspace/types";
+import { InviteMembersModal } from "@/pages/WorkspacePage/components/WorkspaceModals";
 import { ConversationActivityPanel } from "../ConversationActivityPanel";
 import { RoomTaskDialog, RoomTaskReference } from "../RoomTaskDialog";
 import type { ReactNode } from "react";
@@ -214,6 +215,7 @@ function ConversationPaneContent({
   onDeleteRoom,
   onClearRoomMessages = (_id) => {},
   inviteActionLabel,
+  inviteMembersModalProps,
   onInviteAction,
   mentionCandidates,
   mentionIndex,
@@ -650,6 +652,7 @@ function ConversationPaneContent({
         />
       )}
       {sidePanel}
+      {inviteMembersModalProps ? <InviteMembersModal {...inviteMembersModalProps} /> : null}
       <Conversation.RoomDangerConfirmDialog
         cancelLabel={t("cancel")}
         closeLabel={t("close")}

@@ -107,8 +107,10 @@ export function ConversationAgentLogsDialog({
     <SideDrawer
       className="agent-logs-drawer"
       closeLabel={t("close")}
+      defaultWidth={560}
       label={t("agentLogsTitle")}
       onClose={onClose}
+      resizeKey="agent-logs"
       subtitle={agentName}
       title={t("agentLogsTitle")}
       actions={

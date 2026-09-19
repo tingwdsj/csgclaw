@@ -6,6 +6,9 @@ export const SIDEBAR_WIDTH_STORAGE_KEY = "csgclaw.im.sidebarWidth" as const;
 export const PRIMARY_SIDEBAR_WIDTH_STORAGE_KEY = "csgclaw.im.primarySidebarWidth" as const;
 export const CONVERSATION_ACTIVITY_PANEL_WIDTH_STORAGE_KEY = "csgclaw.im.conversationActivityPanelWidth" as const;
 export const DOCUMENT_PREVIEW_PANEL_WIDTH_STORAGE_KEY = "csgclaw.im.documentPreviewPanelWidth" as const;
+
+/** One remembered width per drawer, suffixed with the drawer's key. */
+export const SIDE_DRAWER_WIDTH_STORAGE_PREFIX = "csgclaw.ui.sideDrawerWidth" as const;
 export const WORKSPACE_GROUPS_COLLAPSED_STORAGE_KEY = "csgclaw.im.workspaceGroupsCollapsed" as const;
 export const WORKSPACE_SECTION_ORDER_STORAGE_KEY = "csgclaw.im.workspaceSectionOrder" as const;
 export const FEISHU_REGISTRATIONS_STORAGE_KEY = "csgclaw.im.feishuRegistrations" as const;

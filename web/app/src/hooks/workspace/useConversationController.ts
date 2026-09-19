@@ -1118,19 +1118,19 @@ export function useConversationController({
       return;
     }
     if (!data.rooms.some((room) => room.id === activeConversationId)) {
-      const nextID = fallbackConversationId;
-      if (nextID) {
-        if (activePane.type === WorkspacePaneTypes.conversation) {
-          selectConversation(nextID, { replace: true });
-        } else {
-          setActiveConversationId(nextID);
+      // The conversation you were reading is gone — deleted here, or by
+      // someone else. On the conversations area that is the Manager's screen,
+      // the same destination as arriving with nothing open and for the same
+      // reason: opening whichever room happens to sort first would decide for
+      // the reader which piece of work they are doing next.
+      if (activePane.type === WorkspacePaneTypes.conversation) {
+        setActiveConversationId("");
+        if (activePane.id) {
+          selectConversationHome({ replace: true });
         }
-      } else if (activePane.type === WorkspacePaneTypes.conversation) {
-        setActiveConversationId("");
-        selectComputer({ replace: true });
-      } else {
-        setActiveConversationId("");
+        return;
       }
+      setActiveConversationId(fallbackConversationId);
     }
   }, [
     data,
@@ -1140,6 +1140,7 @@ export function useConversationController({
     navigatePane,
     selectComputer,
     selectConversation,
+    selectConversationHome,
     setActiveConversationId,
     autoSelectFallbackConversation,
     preferredFallbackConversationId,
@@ -1744,12 +1745,9 @@ export function useConversationController({
     setThreadAttachmentDraftsByKey((current) => clearAttachmentDraftsForConversation(current, roomID));
     setComposerError("", roomID);
     setSubmitError("");
-    // Deleting the conversation you are reading lands on the Manager's own
-    // screen rather than on whichever conversation happened to be next in the
-    // list: picking the work back up is your call, not an alphabetical one.
-    if (activeConversationId === roomID) {
-      selectConversationHome({ replace: true });
-    }
+    // Nothing navigates from here. Removing the room from `data` is what makes
+    // the conversation you were reading vanish, and the effect above answers
+    // exactly that — the same way whether you deleted it or someone else did.
   }
 
   async function clearRoomMessages(roomID: string): Promise<void> {

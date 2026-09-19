@@ -17,6 +17,11 @@ vi.mock("@/shared/realtime/imEvents", () => ({
   subscribeIMEvents: () => () => {},
 }));
 
+vi.mock("@/api/im", async () => {
+  const actual = await vi.importActual<typeof import("@/api/im")>("@/api/im");
+  return { ...actual, deleteRoomRequest: vi.fn().mockResolvedValue(undefined) };
+});
+
 const t: TranslateFn = (key) =>
   ({
     sendFailed: "Failed to send the message. Please retry.",
@@ -85,6 +90,60 @@ function useConversationControllerTestHarness() {
     workingParticipantsForRoom: () => [],
   });
 }
+
+describe("useConversationController conversation deletion", () => {
+  it("lands on the conversations home when the conversation you were reading is deleted", async () => {
+    // Deleting used to open whichever conversation sorted first, which decides
+    // for the reader what they are working on next. The home screen leaves that
+    // choice where it belongs.
+    const selectConversation = vi.fn();
+    const selectConversationHome = vi.fn();
+    function Harness() {
+      // `data` has to move for the room to actually go away — the effect fires
+      // on the room disappearing from it, not on the delete call.
+      const [data, setData] = useState<IMData | null>(testData);
+      return useConversationController({
+        activeConversationId: "room-1",
+        activePane: { type: WorkspacePaneTypes.conversation, id: "room-1" },
+        agents: [],
+        authBusyProvider: "",
+        authStatuses: {},
+        data,
+        locale: "en" as LocaleCode,
+        managerProfile: null,
+        managerProfileIncomplete: false,
+        hasObservedWorkLease: () => false,
+        messageActionBusy: "",
+        messageActionFeedback: {},
+        navigatePane: () => {},
+        onMessageAction: () => {},
+        onProviderLogin: async () => {},
+        openCSGAuthGuard: openCSGAuthGuardStub(),
+        rooms: data?.rooms ?? [],
+        selectComputer: vi.fn(),
+        selectConversation,
+        selectConversationHome,
+        setActiveConversationId: vi.fn(),
+        setBootstrapData: (value) => {
+          setData((current) => (typeof value === "function" ? value(current as IMData) : value));
+        },
+        setShowToolCalls: () => {},
+        showToolCalls: false,
+        t,
+        theme: "light",
+        workingParticipantsForRoom: () => [],
+      });
+    }
+    const { result } = renderHook(() => Harness());
+
+    await act(async () => {
+      await result.current.conversationViewProps.onDeleteRoom("room-1");
+    });
+
+    expect(selectConversationHome).toHaveBeenCalled();
+    expect(selectConversation).not.toHaveBeenCalled();
+  });
+});
 
 describe("useConversationController slash skill helpers", () => {
   it("leaves the empty conversation route on the conversations home", async () => {

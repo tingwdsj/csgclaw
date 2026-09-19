@@ -1,3 +1,12 @@
+/* Sits under the panel and catches the clicks that mean "close this". It
+   paints nothing: the conversation behind is still readable, which is the
+   difference between a drawer and a modal. */
+.side-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+
 .side-drawer {
   /* Absolute rather than docked: the panel covers the right part of whatever
      it is opened over instead of pushing it narrower, so the conversation
@@ -19,6 +28,25 @@
 
 .side-drawer:focus {
   outline: none;
+}
+
+.side-drawer-resize-handle {
+  position: absolute;
+  z-index: 7;
+  inset: 0 auto 0 -5px;
+  width: 10px;
+  cursor: col-resize;
+}
+
+.side-drawer-resize-handle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.side-drawer.is-resizing,
+.side-drawer.is-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 
 .side-drawer-header {
@@ -72,6 +100,16 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
+}
+
+/* For drawers that end in buttons rather than in a scrolling list. It sits
+   inside the body, so a caller opts in by putting it last. */
+.side-drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
 }
 
 @keyframes side-drawer-slide-in {

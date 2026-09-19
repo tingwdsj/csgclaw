@@ -96,8 +96,10 @@ export function RoomTaskDialog({
     <SideDrawer
       className={styles.drawer}
       closeLabel={t("close")}
+      defaultWidth={600}
       label={parent?.title ?? t("roomTasksOpen")}
       onClose={onClose}
+      resizeKey="room-task"
       title={parent?.title ?? t("roomTasksOpen")}
       subtitle={
         <>

@@ -787,43 +787,8 @@
   color: var(--text);
 }
 
-.invite-members-modal {
-  --invite-modal-bg: var(--white);
-  --invite-title-color: var(--gray-900);
-  --invite-subtitle-color: var(--gray-600);
-  width: min(640px, 100%);
-  max-height: min(770px, calc(100dvh - 40px));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-xl);
-  background: var(--invite-modal-bg);
-  box-shadow:
-    0 20px 24px -4px color-mix(in srgb, var(--gray-900) 8%, transparent),
-    0 8px 8px -4px color-mix(in srgb, var(--gray-900) 3%, transparent);
-}
-
-.invite-members-modal .modal-header {
-  flex: 0 0 auto;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  align-items: flex-start;
-  background: var(--invite-modal-bg);
-}
-
-.invite-members-modal .modal-title {
-  color: var(--invite-title-color);
-  font: var(--text-lg-medium);
-}
-
-.invite-members-modal .modal-subtitle {
-  margin-top: var(--space-1);
-  color: var(--invite-subtitle-color);
-  font: var(--text-sm-light);
-}
-
+/* The panel's own chrome — width, border, shadow — belongs to the drawer it is
+   now rendered inside. What is left here is what the two lists inside it need. */
 .invite-members-content {
   flex: 1 1 auto;
   min-height: 0;
@@ -896,12 +861,6 @@
   height: 44px;
   border-radius: var(--radius-md);
   font: var(--text-md-medium);
-}
-
-:root[data-theme="dark"] .invite-members-modal {
-  --invite-modal-bg: var(--panel);
-  --invite-title-color: var(--text);
-  --invite-subtitle-color: var(--muted);
 }
 
 :root[data-theme="dark"] .invite-members-modal .create-room-member-copy strong {

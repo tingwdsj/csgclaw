@@ -3,6 +3,7 @@ import type { CLIProxyAuthStatusMap } from "@/hooks/workspace/useCLIProxyAuthSta
 import type { AgentDetailSidePanelProps } from "@/hooks/workspace/types";
 import type { DocumentPreviewRequest } from "@/components/business/DocumentPreviewPanel";
 import type { AgentLike, AgentProfileLike } from "@/models/agents";
+import type { InviteMembersModalProps } from "@/pages/WorkspacePage/components/WorkspaceModals/InviteMembersModal";
 import type { AttachmentDraft } from "@/models/attachments";
 import type { ComposerMentionUser, ComposerSegment } from "@/models/composer";
 import type { ConnectorConfigDraft, ConnectorStatus, GitLabConnectorConfigDraft } from "@/models/connectors";
@@ -124,6 +125,8 @@ export type ConversationPaneProps = {
   onDeleteRoom: (id: string) => VoidOrPromise;
   onDismissThreadSlashPicker?: () => void;
   onInviteAction: () => void;
+  /** The member drawer, rendered here so it covers this panel. */
+  inviteMembersModalProps?: InviteMembersModalProps | null;
   onMessageAction: (action: MessageAction, message?: MessageLike | null) => VoidOrPromise;
   onPreserveMessageAnchor?: (anchor?: HTMLElement | null) => void;
   onOpenAgentDetail?: (agent: AgentLike, anchor: HTMLElement) => VoidOrPromise;

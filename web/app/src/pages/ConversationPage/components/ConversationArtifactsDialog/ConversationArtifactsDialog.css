@@ -1,9 +1,3 @@
-/* A drawer rather than a window: the file browser is wide, and it is opened
-   about the conversation behind it. */
-.conversation-artifacts-dialog {
-  --side-drawer-width: 860px;
-}
-
 .conversation-artifacts-scope {
   display: flex;
   gap: 6px;

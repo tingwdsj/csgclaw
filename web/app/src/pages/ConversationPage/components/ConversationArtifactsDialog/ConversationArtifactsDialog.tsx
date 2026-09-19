@@ -176,8 +176,10 @@ export function ConversationArtifactsDialog({
     <SideDrawer
       className="conversation-artifacts-dialog"
       closeLabel={t("close")}
+      defaultWidth={860}
       label={t("conversationArtifactsTitle")}
       onClose={() => onOpenChange(false)}
+      resizeKey="artifacts"
       title={t("conversationArtifactsTitle")}
       subtitle={
         !listingsLoading && !listingsError

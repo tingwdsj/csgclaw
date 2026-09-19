@@ -9,20 +9,13 @@
   overflow: hidden;
 }
 
-.chat-panel:has(> .document-preview-panel.is-panel) {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.chat-panel:has(> .document-preview-panel.is-panel) > .chat-header,
-.chat-panel:has(> .document-preview-panel.is-panel) > .messages,
-.chat-panel:has(> .document-preview-panel.is-panel) > .composer {
-  min-width: 0;
-  grid-column: 1;
-}
-
+/* A file opened from a message is another view of the conversation, so it
+   covers the conversation rather than narrowing it — the same treatment every
+   other panel in the header gets. Its own edge still drags. */
 .chat-panel > .document-preview-panel.is-panel {
-  grid-column: 2;
-  grid-row: 1 / 4;
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 6;
 }
 
 .csg-dialog-content.document-preview-dialog-content {
@@ -35,7 +28,7 @@
 }
 
 .document-preview-panel.is-panel {
-  width: min(var(--document-preview-panel-width, 640px), calc(100vw - 360px));
+  width: min(var(--document-preview-panel-width, 640px), calc(100% - 240px));
   border-left: 1px solid var(--line);
   box-shadow: -12px 0 28px color-mix(in srgb, var(--gray-900) 16%, transparent);
   z-index: 3;

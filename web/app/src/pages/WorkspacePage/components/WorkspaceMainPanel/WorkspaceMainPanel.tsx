@@ -1,12 +1,10 @@
 import { Outlet } from "react-router-dom";
-import { useWorkspaceControllerContext } from "@/hooks/workspace";
-import { classNames } from "@/shared/lib/classNames";
 
 export function WorkspaceMainPanel() {
-  const controller = useWorkspaceControllerContext();
-
+  // The panel's overflow is decided by which drawers are inside it, not by a
+  // class on this element.
   return (
-    <main className={classNames("chat-panel", controller.mainPanelHasThread && "has-thread-panel")}>
+    <main className="chat-panel">
       <Outlet />
     </main>
   );

@@ -1,11 +1,10 @@
 import { AgentAvatarContent } from "@/components/business/AgentAvatar";
+import { SideDrawer } from "@/components/business/SideDrawer";
 import { Button as CSGButton } from "@/components/ui/Button";
 import { TrashIcon } from "@/components/ui/Icons";
-import { useEffect } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { IMUser, TranslateFn } from "@/models/conversations";
 import { toggleSelection } from "@/shared/lib/collections";
-import { ModalCloseButton } from "./ModalCloseButton";
 
 function getAvatarInitial(user: IMUser): string {
   if (user?.avatar && typeof user.avatar === "string" && user.avatar.length <= 2) {
@@ -76,33 +75,18 @@ export function InviteMembersModal({
   const allCandidatesSelected = candidateIDs.length > 0 && candidateIDs.every((id) => inviteUserIDs.includes(id));
   const selectedMemberCount = candidateIDs.filter((id) => inviteUserIDs.includes(id)).length;
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
-
   return (
-    <div className="modal-backdrop">
-      <div
-        className="modal-card invite-members-modal member-management-modal"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="modal-header">
-          <div>
-            <div className="modal-title">{t("memberManagementTitle")}</div>
-            <div className="modal-subtitle">{t("memberManagementSubtitle")}</div>
-          </div>
-          <ModalCloseButton label={t("close")} onClose={onClose} />
-        </div>
-        <div className="invite-members-content">
+    <SideDrawer
+      className="invite-members-modal member-management-modal"
+      closeLabel={t("close")}
+      defaultWidth={520}
+      label={t("memberManagementTitle")}
+      onClose={onClose}
+      resizeKey="members"
+      subtitle={t("memberManagementSubtitle")}
+      title={t("memberManagementTitle")}
+    >
+      <div className="invite-members-content">
           <div className="field member-management-section">
             <span>{t("currentMembers")}</span>
             <div className="selection-list create-room-member-list">
@@ -203,23 +187,22 @@ export function InviteMembersModal({
               )}
             </div>
           </div>
-          {submitError ? <div className="form-error">{submitError}</div> : null}
-        </div>
-        <div className="modal-actions">
-          <CSGButton variant="secondaryGray" size="md" onClick={onClose}>
-            {t("cancel")}
-          </CSGButton>
-          {candidates.length > 0 ? (
-            <CSGButton variant="primary" size="md" disabled={inviteUserIDs.length === 0} onClick={onInvite}>
-              {t("inviteSelectedMembers")}
-            </CSGButton>
-          ) : (
-            <CSGButton variant="primary" size="md" onClick={onClose}>
-              {t("done")}
-            </CSGButton>
-          )}
-        </div>
+        {submitError ? <div className="form-error">{submitError}</div> : null}
       </div>
-    </div>
+      <div className="side-drawer-footer">
+        <CSGButton variant="secondaryGray" size="md" onClick={onClose}>
+          {t("cancel")}
+        </CSGButton>
+        {candidates.length > 0 ? (
+          <CSGButton variant="primary" size="md" disabled={inviteUserIDs.length === 0} onClick={onInvite}>
+            {t("inviteSelectedMembers")}
+          </CSGButton>
+        ) : (
+          <CSGButton variant="primary" size="md" onClick={onClose}>
+            {t("done")}
+          </CSGButton>
+        )}
+      </div>
+    </SideDrawer>
   );
 }

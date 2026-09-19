@@ -147,9 +147,11 @@ describe("legacy UI contract", () => {
 
   it("keeps the message timeline from exposing horizontal scroll", () => {
     expect(styles).toMatch(/\.messages\s*\{[\s\S]*overflow-x:\s*hidden;/);
-    expect(styles).toContain(".chat-panel.has-thread-panel > .messages");
-    expect(styles).toMatch(/\.chat-panel\.has-thread-panel > \.messages[\s\S]*min-width:\s*0;/);
     expect(styles).toMatch(/\.message-row\s*\{[\s\S]*max-width:\s*min\(100%, 76%, 840px\);/);
+    // Every panel the header opens covers the conversation rather than taking
+    // a column of it, so the timeline is never re-gridded to make room.
+    expect(styles).toMatch(/\.chat-panel > \.thread-panel\s*\{[\s\S]*position:\s*absolute;/);
+    expect(styles).not.toContain(".chat-panel.has-thread-panel {");
   });
 
   it("uses one transient scrollbar contract across the app", () => {

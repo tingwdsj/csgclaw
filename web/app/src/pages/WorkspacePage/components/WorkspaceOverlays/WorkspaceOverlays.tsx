@@ -7,7 +7,6 @@ import {
   CreateModelProviderModal,
   CreateRoomModal,
   CreateTeamModal,
-  InviteMembersModal,
   UpgradeModal,
   ConfigSettingsModal,
 } from "../WorkspaceModals";
@@ -32,7 +31,6 @@ export function WorkspaceOverlays() {
         <CreateModelProviderModal {...controller.createModelProviderModalProps} />
       ) : null}
       {controller.createTeamModalProps ? <CreateTeamModal {...controller.createTeamModalProps} /> : null}
-      {controller.inviteMembersModalProps ? <InviteMembersModal {...controller.inviteMembersModalProps} /> : null}
       {controller.upgradeModalProps ? <UpgradeModal {...controller.upgradeModalProps} /> : null}
       {controller.configModalProps ? <ConfigSettingsModal {...controller.configModalProps} /> : null}
       {controller.agentProfileModalProps ? <AgentProfileModal {...controller.agentProfileModalProps} /> : null}
