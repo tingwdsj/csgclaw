@@ -117,8 +117,6 @@ function t(key: string, params: Record<string, string | number> = {}) {
     resourcesConnectorApps: "Apps",
     resourcesConnectorAppsDescription: "Sign in once and every agent can use it.",
     resourcesConnectorPageSubtitle: "Manage the apps, MCP servers, and knowledge bases agents can call.",
-    resourcesConnectorAppAdded: "Added",
-    resourcesConnectorAppNotAdded: "Not added",
     resourcesConnectorsSection: "Connectors",
     resourcesMCPLabel: "MCP",
     resourcesMCPEmptyHint: 'Use "Add" above.',

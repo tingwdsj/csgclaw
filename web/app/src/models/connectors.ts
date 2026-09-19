@@ -87,52 +87,33 @@ export function emptyGitLabConnectorStatus(): ConnectorStatus {
 }
 
 /**
- * An app that is nothing but a well-known MCP server people ask for by name.
+ * An app you authorize on the vendor's side, and the server that follows.
  *
- * GitHub and GitLab are connectors CSGClaw owns end to end. 飞书 is not: what
- * "linking Feishu" means here is running Feishu's own MCP server, so the row's
- * only job is to get that server installed. The Hub's remote list is the usual
- * way in, but it is a live OpenCSG catalogue and cannot be relied on to carry
- * any particular vendor, so the ones we can spell out are spelled out here as
- * a configuration to start from rather than a link that leads nowhere.
+ * GitHub and GitLab are connectors CSGClaw owns end to end: it holds the token,
+ * it can disconnect. 飞书 is not. The app is created in Feishu's own developer
+ * console, and what CSGClaw can do is send you there and then notice that the
+ * server it produces is configured. So the row carries a link out and a name to
+ * look for — it cannot carry a token it never sees.
+ *
+ * `aliases` is that name. A Feishu MCP server can be called any of these
+ * depending on who installed it, and the row has to recognise its own.
  */
 export type PresetAppMCP = {
-  /** Names an installed server may go by, so the row can recognise its own. */
   aliases: readonly string[];
-  /** The `mcpServers` document the create dialog opens with. */
-  document: string;
   descriptionKey: string;
   key: string;
   labelKey: string;
+  /** Where the vendor's own authorization starts. */
+  url: string;
 };
-
-/**
- * The placeholders are deliberate. The App ID and App Secret are per-tenant
- * credentials from the Feishu developer console, so the document is a form to
- * fill in, not a working server — installing it unchanged would fail at
- * startup with a message far less clear than two empty fields.
- */
-const FEISHU_MCP_DOCUMENT = JSON.stringify(
-  {
-    mcpServers: {
-      "lark-mcp": {
-        command: "npx",
-        args: ["-y", "@larksuiteoapi/lark-mcp", "mcp", "-a", "<飞书应用 App ID>", "-s", "<飞书应用 App Secret>"],
-        startup_timeout_sec: 60,
-      },
-    },
-  },
-  null,
-  2,
-);
 
 export const PRESET_APP_MCPS: readonly PresetAppMCP[] = [
   {
     key: "feishu",
-    labelKey: "connectorFeishuMCP",
-    descriptionKey: "connectorFeishuMCPDescription",
+    labelKey: "connectorFeishu",
+    descriptionKey: "connectorFeishuDescription",
     aliases: ["lark-mcp", "feishu-mcp", "lark"],
-    document: FEISHU_MCP_DOCUMENT,
+    url: "https://open.feishu.cn/page/launcher?from=onboard",
   },
 ];
 

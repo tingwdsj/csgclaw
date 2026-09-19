@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { HubDetailPane } from "@/pages/HubPage/components/HubDetailPane";
@@ -15,8 +15,6 @@ const labels: Record<string, string> = {
   resourcesConnectorAddRemoteHint: "From OpenCSG Hub",
   resourcesConnectorApps: "Apps",
   resourcesConnectorAppsDescription: "Sign in once and every agent can use it.",
-  resourcesConnectorAppAdded: "Added",
-  resourcesConnectorAppNotAdded: "Not added",
   resourcesConnectorSearchPlaceholder: "Search connectors",
   resourcesConnectorsSection: "Connectors",
   resourcesConnectorPageSubtitle: "Apps, MCP servers, and knowledge bases.",
@@ -28,6 +26,9 @@ const labels: Record<string, string> = {
   resourcesMCPLabel: "MCP",
   resourcesMCPEmpty: "No MCP servers yet",
   resourcesMCPEmptyHint: "Use Add above.",
+  resourcesMCPListHint: "Only servers you configured yourself are listed here.",
+  resourcesMCPListHintWithScoped:
+    "{count} more authorize per OpenCSG account — see Knowledge bases below.",
   resourcesMCPLoading: "Loading MCP servers…",
   resourcesSkillAllFilter: "All",
   resourcesSkillLocalFilter: "Local",
@@ -47,13 +48,11 @@ const labels: Record<string, string> = {
   connectorManage: "Manage",
   connectorDisconnect: "Disconnect",
   connectorEdit: "Edit",
-  connectorAddPresetMCP: "Configure",
-  connectorOpenPresetMCP: "Open",
   connectorGitHubDescription: "Repositories, issues, and pull requests",
   connectorGitLabDescription: "Repositories and merge requests",
   connectorGitHubConnectedAs: "Connected as {user}",
-  connectorFeishuMCP: "Feishu MCP",
-  connectorFeishuMCPDescription: "Read and write Feishu docs and messages",
+  connectorFeishu: "Feishu",
+  connectorFeishuDescription: "Read and write Feishu docs and messages",
 };
 
 const t: TranslateFn = (key, params) => {
@@ -226,6 +225,62 @@ describe("HubDetailPane connector page", () => {
     expect(screen.queryByRole("heading", { name: /^Apps/ })).not.toBeInTheDocument();
   });
 
+  it("keeps knowledge-base servers out of the MCP list", () => {
+    // A knowledge base is an MCP server, but it is not a general one: it
+    // carries its own authorisation and only a signed-in account that has been
+    // granted it can use it. It already has a band of its own, so listing it
+    // here too said the same thing twice.
+    renderPane("mcp", vi.fn(), {}, {
+      mcpServers: [
+        { name: "demo", description: "demo server" },
+        {
+          name: "kb_investment",
+          description: "Investment knowledge base",
+          config: {
+            type: "remote",
+            url: "https://example.test/mcp",
+            _meta: {
+              "com.opencsg/mcp": {
+                auth_type: "csghub_access_token",
+                content_id: "kb-investment",
+                resource_id: "143",
+                type: "llm_wiki",
+              },
+            },
+          },
+        },
+      ],
+    });
+
+    expect(screen.getByText("demo")).toBeInTheDocument();
+    expect(screen.queryByText("kb_investment")).not.toBeInTheDocument();
+    // The count is what is actually there, not what the server happens to hold.
+    expect(screen.getByRole("heading", { name: /^MCP1$/ })).toBeInTheDocument();
+    // And the list says why it is narrower than its name suggests, rather than
+    // letting someone conclude their knowledge base was lost.
+    expect(screen.getByText(/1 more authorize per OpenCSG account/)).toBeInTheDocument();
+  });
+
+  it("treats an OpenCSG gateway server as account-bound too", () => {
+    // Knowledge bases are one kind of account-bound server, not the only one.
+    // The marker is the namespace and auth type, not the type field.
+    renderPane("mcp", vi.fn(), {}, {
+      mcpServers: [
+        {
+          name: "gateway_tool",
+          config: {
+            url: "https://example.test/mcp",
+            _meta: {
+              "com.opencsg/mcp": { auth_type: "csghub_access_token", type: "opencsg_mcp_gateway" },
+            },
+          },
+        },
+      ],
+    });
+
+    expect(screen.queryByText("gateway_tool")).not.toBeInTheDocument();
+  });
+
   it("keeps the connector bands out of the other views", () => {
     // Templates and skills have no apps or knowledge bases, so nothing of the
     // connector page may appear there.
@@ -300,13 +355,23 @@ describe("HubDetailPane app connection state", () => {
     );
   });
 
-  it("offers a vendor MCP preset as a configuration to add, not as a connection", () => {
-    renderPane("mcp");
+  it("sends a preset app out to the vendor to authorize, and says whether that server exists yet", () => {
+    const opened: string[] = [];
+    const open = vi.spyOn(window, "open").mockImplementation((url) => {
+      opened.push(String(url));
+      return null;
+    });
+    try {
+      renderPane("mcp");
 
-    const feishu = screen.getByText("Feishu MCP").closest('[class*="hub-skill-list-card"]') as HTMLElement;
-    expect(feishu).toHaveTextContent("Not added");
-    // Not the header's Add: this one opens the configuration form, because the
-    // App ID and secret are the user's to fill in.
-    expect(within(feishu).getByRole("button", { name: "Configure" })).toBeInTheDocument();
+      const feishu = screen.getByText("Feishu").closest('[class*="hub-skill-list-card"]') as HTMLElement;
+      expect(feishu).toHaveTextContent("Not connected");
+
+      fireEvent.click(within(feishu).getByRole("button", { name: "Connect" }));
+    } finally {
+      open.mockRestore();
+    }
+
+    expect(opened).toEqual(["https://open.feishu.cn/page/launcher?from=onboard"]);
   });
 });

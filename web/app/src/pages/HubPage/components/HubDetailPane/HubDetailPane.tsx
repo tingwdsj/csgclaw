@@ -45,6 +45,7 @@ import {
 import {
   formatMCPServerDocument,
   mcpManagedKnowledgeBaseSource,
+  mcpRequiresOpenCSGAccount,
   mcpServerDescription,
   mcpServerPayloadFromDocument,
   mcpServersFromTemplateDocument,
@@ -1645,6 +1646,14 @@ export function HubDetailPane({
 
   function renderConnectorPage() {
     const knowledgeItems = knowledgeBases?.items ?? [];
+    // An account-bound server is an MCP server, but it is not one of *these*
+    // MCP servers: CSGClaw resolves its credential per signed-in user at
+    // runtime, so it is only usable by an OpenCSG account that has been granted
+    // it, and a knowledge base already has a band of its own on this page.
+    // Leaving it in both lists said the same thing twice and offered a
+    // configuration nobody can use while signed out.
+    const accountBoundMCPServers = mcpServers.filter((server) => mcpRequiresOpenCSGAccount(server.config));
+    const genericMCPServers = mcpServers.filter((server) => !mcpRequiresOpenCSGAccount(server.config));
     // GitHub, GitLab, and the vendor presets. Counted here rather than taken
     // from the arrays because the presets are a constant, not a list.
     const appCount = appConnectors ? PRESET_APP_MCPS.length + 2 : 0;
@@ -1693,7 +1702,7 @@ export function HubDetailPane({
           })),
         ].filter((app) => matchesConnectorQuery(app.title, app.description))
       : [];
-    const matchingMCPs = mcpServers.filter((server) =>
+    const matchingMCPs = genericMCPServers.filter((server) =>
       matchesConnectorQuery(server.name, server.description, mcpServerDescription(server.config)),
     );
     const matchingKnowledgeBases = knowledgeItems.filter((item) =>
@@ -1709,7 +1718,7 @@ export function HubDetailPane({
       <div className={moduleClassNames("hub-skill-list-page hub-connector-page")}>
         <header className={moduleClassNames("hub-skill-list-header")}>
           <div className={moduleClassNames("hub-skill-list-heading")}>
-            <ResourceListTitle count={appCount + mcpServers.length + knowledgeItems.length}>
+            <ResourceListTitle count={appCount + genericMCPServers.length + knowledgeItems.length}>
               {t("resourcesConnectorsSection")}
             </ResourceListTitle>
             <p>{t("resourcesConnectorPageSubtitle")}</p>
@@ -1738,7 +1747,15 @@ export function HubDetailPane({
 
         {matchingMCPs.length || !searching || mcpStateLoading ? (
           <section className={moduleClassNames("hub-connector-section")}>
-            <ConnectorSectionHeading count={mcpServers.length} title={t("resourcesMCPLabel")} />
+            <ConnectorSectionHeading count={genericMCPServers.length} title={t("resourcesMCPLabel")} />
+            {/* The list is narrower than its name suggests, and a reader who
+                added a knowledge base and cannot find it here deserves to be
+                told why rather than left to conclude it was lost. */}
+            <p className={moduleClassNames("hub-connector-section-hint")}>
+              {accountBoundMCPServers.length
+                ? t("resourcesMCPListHintWithScoped", { count: accountBoundMCPServers.length })
+                : t("resourcesMCPListHint")}
+            </p>
 
             {error || mcpMutationError || mcpProbeError ? (
               <DismissibleAlert
@@ -1952,7 +1969,7 @@ export function HubDetailPane({
         description={t(preset.descriptionKey)}
         state={
           <ConnectorStateBadge
-            label={t(installed ? "resourcesConnectorAppAdded" : "resourcesConnectorAppNotAdded")}
+            label={t(installed ? "connectorConnected" : "connectorNotConnected")}
             tone={installed ? "connected" : "idle"}
           />
         }
@@ -1960,11 +1977,9 @@ export function HubDetailPane({
           <Button
             size="sm"
             variant="secondaryGray"
-            onClick={() =>
-              installed ? openMCPDetail(installed) : onOpenMCPCreateDialog?.(preset.document, "manual")
-            }
+            onClick={() => window.open(preset.url, "_blank", "noopener,noreferrer")}
           >
-            {t(installed ? "connectorOpenPresetMCP" : "connectorAddPresetMCP")}
+            {t("connectorConnect")}
           </Button>
         }
       />
@@ -1976,7 +1991,6 @@ export function HubDetailPane({
       .trim()
       .toLocaleLowerCase();
     const isRemote = configType.includes("remote") || Boolean(server.config?.url);
-    const managed = mcpManagedKnowledgeBaseSource(server.config);
     return (
       <button
         key={server.name}
@@ -2001,13 +2015,7 @@ export function HubDetailPane({
             it stays the neutral pill — green here would claim a connection
             that has not been made. */}
         <ConnectorStateBadge
-          label={
-            managed
-              ? t("resourcesKnowledgeBasesLabel")
-              : isRemote
-                ? t("resourcesSkillRemoteFilter")
-                : t("resourcesSkillLocalFilter")
-          }
+          label={isRemote ? t("resourcesSkillRemoteFilter") : t("resourcesSkillLocalFilter")}
           tone="idle"
         />
       </button>

@@ -4,6 +4,7 @@ import {
   hasMCPServerName,
   managedMCPServerSnapshotDiffers,
   mcpManagedKnowledgeBaseSource,
+  mcpRequiresOpenCSGAccount,
   mcpProbeResultFromResponse,
   mcpServersFromCatalogResponse,
   mcpServersFromMap,
@@ -150,6 +151,22 @@ describe("MCP catalog helpers", () => {
       contentID: "kb-investment",
       resourceID: "143",
     });
+  });
+
+  it("marks a server whose access belongs to the signed-in account, whatever kind it is", () => {
+    const managed = (type: string) => ({
+      _meta: { "com.opencsg/mcp": { auth_type: "csghub_access_token", type } },
+    });
+
+    // A knowledge base and a gateway server are different things that answer
+    // the same question the same way: whose account decides whether this works.
+    expect(mcpRequiresOpenCSGAccount(managed("llm_wiki"))).toBe(true);
+    expect(mcpRequiresOpenCSGAccount(managed("opencsg_mcp_gateway"))).toBe(true);
+    // Installed from the Hub, resolved at install time, written down as a URL
+    // — nothing about it changes with who is signed in.
+    expect(mcpRequiresOpenCSGAccount({ url: "https://example.test/mcp" })).toBe(false);
+    expect(mcpRequiresOpenCSGAccount({ command: "npx", args: ["-y", "some-server"] })).toBe(false);
+    expect(mcpRequiresOpenCSGAccount(null)).toBe(false);
   });
 
   it("detects a newer global snapshot only for the same managed knowledge base", () => {

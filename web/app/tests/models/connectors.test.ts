@@ -169,15 +169,12 @@ describe("connector model", () => {
     expect(findPresetAppMCPServer([{ name: "grafana", config: {} }], feishu)).toBeNull();
   });
 
-  it("hands the create dialog a Feishu server document with the credentials left to fill in", () => {
-    const document = JSON.parse(PRESET_APP_MCPS[0].document);
-    const config = document.mcpServers["lark-mcp"];
+  it("sends a preset app to the vendor's own authorization, not to a config form", () => {
+    // CSGClaw never sees the app credentials — the app is created in Feishu's
+    // console — so there is nothing here to fill in, only somewhere to go.
+    const feishu = PRESET_APP_MCPS[0];
 
-    expect(config.command).toBe("npx");
-    expect(config.args).toContain("@larksuiteoapi/lark-mcp");
-    // A real App ID in the preset would be a working credential in a template;
-    // these stay as visibly-empty fields.
-    expect(config.args).toContain("<飞书应用 App ID>");
-    expect(config.args).toContain("<飞书应用 App Secret>");
+    expect(feishu.url).toBe("https://open.feishu.cn/page/launcher?from=onboard");
+    expect(feishu.labelKey).toBe("connectorFeishu");
   });
 });

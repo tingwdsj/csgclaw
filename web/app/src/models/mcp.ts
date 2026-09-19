@@ -126,8 +126,7 @@ export function mcpManagedKnowledgeBaseSource(
   if (!config) {
     return null;
   }
-  const meta = isJSONRecord(config._meta) ? config._meta : null;
-  const managed = meta && isJSONRecord(meta["com.opencsg/mcp"]) ? meta["com.opencsg/mcp"] : null;
+  const managed = mcpManagedMeta(config);
   if (managed && stringFromUnknown(managed.type) === "llm_wiki") {
     const resourceID = stringFromUnknown(managed.resource_id);
     const contentID = stringFromUnknown(managed.content_id);
@@ -136,6 +135,29 @@ export function mcpManagedKnowledgeBaseSource(
     }
   }
   return null;
+}
+
+/**
+ * Whether an MCP server's access is decided by the signed-in OpenCSG account.
+ *
+ * These are not configurations anyone types in: CSGClaw holds the connection
+ * and resolves the credential per user at runtime, so which server you get (or
+ * whether you get one at all) depends on who is signed in and what they have
+ * been granted. A knowledge base is one of these; the OpenCSG MCP Gateway is
+ * another, and the marker is the same namespace with the same auth type.
+ *
+ * A server installed from the Hub's remote list is *not* one of these — it is
+ * resolved at install time and written down as a plain URL, which is why the
+ * check is on the marker rather than on where the server came from.
+ */
+export function mcpRequiresOpenCSGAccount(config: JSONRecord | null | undefined): boolean {
+  const managed = mcpManagedMeta(config);
+  return Boolean(managed && stringFromUnknown(managed.auth_type) === "csghub_access_token");
+}
+
+function mcpManagedMeta(config: JSONRecord | null | undefined): JSONRecord | null {
+  const meta = config && isJSONRecord(config._meta) ? config._meta : null;
+  return meta && isJSONRecord(meta["com.opencsg/mcp"]) ? (meta["com.opencsg/mcp"] as JSONRecord) : null;
 }
 
 export function managedMCPServerSnapshotDiffers(
