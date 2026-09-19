@@ -105,23 +105,6 @@ describe("i18n messages", () => {
     }
   });
 
-  it("localizes the unfinished-room-task deletion conflict", () => {
-    const error = {
-      status: 409,
-      code: "room_has_active_tasks",
-      message: "finish or stop active room tasks before deleting the room",
-    };
-
-    // The user-facing wording uses the product's own vocabulary ("协作任务"),
-    // never the backend's internal "room" term.
-    expect(localizeAPIError(error, createTranslator("zh"))).toBe(
-      "当前协作任务仍有未完成的任务。请先停止或完成任务，再删除协作任务。",
-    );
-    expect(localizeAPIError(error, createTranslator("en"))).toBe(
-      "This room still has unfinished tasks. Stop or complete them before deleting the room.",
-    );
-  });
-
   it("localizes agent cleanup errors without exposing local paths", () => {
     const error = {
       status: 409,

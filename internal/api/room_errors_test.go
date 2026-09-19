@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"csgclaw/internal/im"
-	"csgclaw/internal/roomtask"
 )
 
 func TestWriteAPIErrorUsesStableRoomErrorCodes(t *testing.T) {
@@ -23,7 +22,6 @@ func TestWriteAPIErrorUsesStableRoomErrorCodes(t *testing.T) {
 		{name: "user not found", err: fmt.Errorf("member: %w", im.ErrUserNotFound), wantCode: "user_not_found", wantStatus: http.StatusBadRequest},
 		{name: "room id required", err: im.ErrRoomIDRequired, wantCode: "room_id_required", wantStatus: http.StatusBadRequest},
 		{name: "room not found", err: im.ErrRoomNotFound, wantCode: "room_not_found", wantStatus: http.StatusNotFound},
-		{name: "room has active tasks", err: roomtask.ErrRoomHasActiveTasks, wantCode: "room_has_active_tasks", wantStatus: http.StatusConflict},
 		{name: "inviter id required", err: im.ErrInviterIDRequired, wantCode: "inviter_id_required", wantStatus: http.StatusBadRequest},
 		{name: "inviter not found", err: im.ErrInviterNotFound, wantCode: "inviter_not_found", wantStatus: http.StatusBadRequest},
 		{name: "inviter not room member", err: im.ErrInviterNotRoomMember, wantCode: "inviter_not_room_member", wantStatus: http.StatusBadRequest},

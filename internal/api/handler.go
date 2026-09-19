@@ -949,6 +949,29 @@ func (h *Handler) SetTeamService(svc *team.Service) {
 	}
 }
 
+// stopRoomWork stops every execution running in a room that is being deleted.
+// Failures are logged rather than reported: the deletion goes ahead either way,
+// and a turn that would not stop is still cut off when its room disappears.
+func (h *Handler) stopRoomWork(ctx context.Context, roomID string) {
+	reader, readable := h.participantWork.(roomWorkReader)
+	controller, controllable := h.participantWork.(worklease.ParticipantWorkController)
+	if !readable || !controllable {
+		return
+	}
+	for _, lease := range reader.ActiveWork(roomID) {
+		stopCtx, cancel := context.WithTimeout(ctx, participantTurnStopTimeout)
+		_, err := controller.RequestStop(stopCtx, lease.ParticipantID, apitypes.ParticipantWorkStopRequest{
+			RoomID:    roomID,
+			LeaseID:   lease.LeaseID,
+			RequestID: lease.RequestID,
+		})
+		cancel()
+		if err != nil {
+			slog.Warn("stop work in a room being deleted failed", "room", roomID, "participant", lease.ParticipantID, "error", err)
+		}
+	}
+}
+
 // roomTaskCore is the store both task kinds live in. Either service can supply
 // it; which one is wired depends on how the process was assembled.
 func (h *Handler) roomTaskCore() *taskcore.Service {
@@ -2399,8 +2422,6 @@ func knownAPIError(err error, fallbackStatus int) (string, int) {
 		return "room_id_required", fallbackStatus
 	case errors.Is(err, im.ErrRoomNotFound):
 		return "room_not_found", http.StatusNotFound
-	case errors.Is(err, roomtask.ErrRoomHasActiveTasks):
-		return "room_has_active_tasks", http.StatusConflict
 	case errors.Is(err, im.ErrInviterIDRequired):
 		return "inviter_id_required", fallbackStatus
 	case errors.Is(err, im.ErrInviterNotFound):
@@ -2455,6 +2476,12 @@ func (h *Handler) handleLocalRoomByID(w http.ResponseWriter, r *http.Request, id
 		hasDeletedRoom := false
 		if h.im != nil {
 			deletedRoom, hasDeletedRoom = h.im.Room(id)
+		}
+		// Work still running in the room is stopped first: an execution that
+		// outlives its room has nowhere to report to. The room-task service's
+		// closing flag then keeps new work from landing while it is removed.
+		if hasDeletedRoom {
+			h.stopRoomWork(r.Context(), id)
 		}
 		releaseRoomDeletion := func() {}
 		if hasDeletedRoom && h.roomTaskSvc != nil {

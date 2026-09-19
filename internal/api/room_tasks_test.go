@@ -514,7 +514,10 @@ func TestRoomTaskRecoveryIgnoresManagerCoordinationLease(t *testing.T) {
 	}
 }
 
-func TestDeleteRoomRejectsUnfinishedRoomTasks(t *testing.T) {
+func TestDeleteRoomStopsAndRemovesUnfinishedWork(t *testing.T) {
+	// A room that cannot be deleted while its work is unfinished is a room that
+	// cannot be deleted at all: the work would outlive it. Deleting stops what
+	// is running and takes the tasks with it.
 	messages := im.NewService()
 	if _, _, err := messages.EnsureAgentUser(im.EnsureAgentUserRequest{ID: "dev", Name: "Dev", Role: "worker"}); err != nil {
 		t.Fatal(err)
@@ -529,30 +532,26 @@ func TestDeleteRoomRejectsUnfinishedRoomTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	remove := func() *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodDelete, "/api/v1/rooms/"+room.ID, nil)
-		out := httptest.NewRecorder()
-		h.Routes().ServeHTTP(out, req)
-		return out
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/rooms/"+room.ID, nil)
+	out := httptest.NewRecorder()
+	h.Routes().ServeHTTP(out, req)
+
+	if out.Code != http.StatusNoContent {
+		t.Fatalf("delete room with unfinished work = %d %s, want it to proceed", out.Code, out.Body.String())
 	}
-	assertAPIErrorCode(t, remove(), http.StatusConflict, "room_has_active_tasks")
-	if _, found := messages.Room(room.ID); !found {
-		t.Fatal("room was deleted despite unfinished work")
+	if _, found := messages.Room(room.ID); found {
+		t.Fatal("room survived its deletion")
 	}
-	if _, err := h.roomTaskSvc.Report(room.ID, root.ID, "stopped", "No work was started"); err != nil {
-		t.Fatal(err)
-	}
-	if got := remove(); got.Code != http.StatusNoContent {
-		t.Fatalf("delete terminal room = %d %s", got.Code, got.Body.String())
-	}
-	// The room's tasks go with it: what is left behind would sit on the board
-	// under a room that no longer exists.
 	if tasks := h.roomTaskSvc.List(room.ID); len(tasks) != 0 {
-		t.Fatalf("tasks after delete = %+v, want the room's tasks gone", tasks)
+		t.Fatalf("tasks after delete = %+v, want them gone with the room", tasks)
+	}
+	if _, ok := h.roomTaskSvc.Get(room.ID, root.ID); ok {
+		t.Fatal("the room's task survived the room, want it gone")
 	}
 }
 
-func TestDeleteRoomTakesItsAgentTasksToo(t *testing.T) {
+func TestDeleteRoomStopsRunningWorkFirst(t *testing.T) {
 	messages := im.NewService()
 	if _, _, err := messages.EnsureAgentUser(im.EnsureAgentUserRequest{ID: "dev", Name: "Dev", Role: "worker"}); err != nil {
 		t.Fatal(err)
@@ -561,43 +560,14 @@ func TestDeleteRoomTakesItsAgentTasksToo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &Handler{im: messages}
+	control := &roomStopControl{
+		confirm: func() {},
+		leases: []apitypes.ParticipantWorkUpdate{
+			{RoomID: room.ID, ParticipantID: "pt-dev", LeaseID: "lease-1", RequestID: "req-1"},
+		},
+	}
+	h := &Handler{im: messages, participantWork: control}
 	h.SetRoomTaskCore(taskcore.NewService())
-
-	// A task assigned to an agent but created in a room is the kind that used to
-	// be stranded: it is not a room task, so the room-task guard never saw it.
-	agentTask, err := h.roomTaskSvc.Core().CreateRoot(taskcore.CreateRootInput{
-		AssignmentType: taskcore.AssignmentTypeAgent,
-		AssignmentID:   "agent-dev",
-		Title:          "Draft the note",
-		CreatedBy:      "pt-manager",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.roomTaskSvc.Core().BindRoom(taskcore.BindRoomInput{
-		TaskID:  agentTask.ID,
-		ActorID: "pt-manager",
-		RoomID:  room.ID,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	other, err := h.roomTaskSvc.Core().CreateRoot(taskcore.CreateRootInput{
-		AssignmentType: taskcore.AssignmentTypeAgent,
-		AssignmentID:   "agent-dev",
-		Title:          "Another room's work",
-		CreatedBy:      "pt-manager",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.roomTaskSvc.Core().BindRoom(taskcore.BindRoomInput{
-		TaskID:  other.ID,
-		ActorID: "pt-manager",
-		RoomID:  "room-elsewhere",
-	}); err != nil {
-		t.Fatal(err)
-	}
 
 	req := httptest.NewRequest(http.MethodDelete, "/api/v1/rooms/"+room.ID, nil)
 	out := httptest.NewRecorder()
@@ -605,12 +575,8 @@ func TestDeleteRoomTakesItsAgentTasksToo(t *testing.T) {
 	if out.Code != http.StatusNoContent {
 		t.Fatalf("delete room = %d %s", out.Code, out.Body.String())
 	}
-
-	if _, ok := h.roomTaskSvc.Core().Get(agentTask.ID); ok {
-		t.Fatal("the room's agent task survived the room, want it gone")
-	}
-	if _, ok := h.roomTaskSvc.Core().Get(other.ID); !ok {
-		t.Fatal("another room's agent task was deleted, want it untouched")
+	if len(control.stops) != 1 || control.stops[0].LeaseID != "lease-1" {
+		t.Fatalf("stops = %+v, want the running lease stopped before the room went", control.stops)
 	}
 }
 

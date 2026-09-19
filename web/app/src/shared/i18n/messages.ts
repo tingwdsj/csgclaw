@@ -934,7 +934,7 @@ export const messages = {
     deleteRoom: "删除协作任务",
     deleteRoomConfirm: "确认删除",
     deleteRoomConfirmBody:
-      "将删除“{title}”及其中的消息、话题状态和任务看板上的任务；不会删除各智能体内部的历史、记忆或工作区文件。",
+      "将删除“{title}”及其中的消息、话题状态和任务看板上的任务，仍在执行的工作会先停止；不会删除各智能体内部的历史、记忆或工作区文件。",
     deleteRoomFailed: "删除协作任务失败，请重试。",
     removeMemberTitle: "移除成员",
     removeMemberConfirm: "确认移除",
@@ -1751,7 +1751,6 @@ export const messages = {
       user_not_found: "该用户已不存在，请刷新页面后重试",
       room_id_required: "缺少协作任务 ID，请返回列表重新打开",
       room_not_found: "该协作任务已不存在，请刷新页面后重试",
-      room_has_active_tasks: "当前协作任务仍有未完成的任务。请先停止或完成任务，再删除协作任务。",
       inviter_id_required: "缺少邀请者信息，请刷新页面后重试",
       inviter_not_found: "邀请者已不存在，请刷新页面后重试",
       inviter_not_room_member: "邀请者不在当前协作任务中，请刷新页面后重试",
@@ -2722,7 +2721,7 @@ export const messages = {
     deleteRoom: "Delete collaboration task",
     deleteRoomConfirm: "Delete room",
     deleteRoomConfirmBody:
-      "This deletes \"{title}\" along with its messages, threads and its tasks on the board. Each agent's own history, memory and workspace files are not touched.",
+      "This deletes \"{title}\" along with its messages, threads and its tasks on the board; work still running is stopped first. Each agent's own history, memory and workspace files are not touched.",
     deleteRoomFailed: "Could not delete the collaboration task. Try again.",
     removeMemberTitle: "Remove member",
     removeMemberConfirm: "Remove member",
@@ -3594,7 +3593,6 @@ export const messages = {
       user_not_found: "That user no longer exists. Refresh and try again",
       room_id_required: "Room ID is missing. Reopen it from the list",
       room_not_found: "That room no longer exists. Refresh and try again",
-      room_has_active_tasks: "This room still has unfinished tasks. Stop or complete them before deleting the room.",
       inviter_id_required: "Inviter information is missing. Refresh and try again",
       inviter_not_found: "The inviter no longer exists. Refresh and try again",
       inviter_not_room_member: "The inviter is not in this room. Refresh and try again",

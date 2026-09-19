@@ -3,7 +3,6 @@
 package roomtask
 
 import (
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -12,8 +11,6 @@ import (
 
 	"csgclaw/internal/taskcore"
 )
-
-var ErrRoomHasActiveTasks = errors.New("finish or stop active room tasks before deleting the room")
 
 const (
 	EventDispatched = "task.dispatched"
@@ -230,11 +227,6 @@ func (s *Service) BeginRoomDeletion(room string) (func(), error) {
 	defer s.mu.Unlock()
 	if s.closingRooms[room] {
 		return nil, fmt.Errorf("room is already being deleted")
-	}
-	for _, task := range s.List(room) {
-		if !Terminal(task.Status) || task.RecoveryRequired {
-			return nil, ErrRoomHasActiveTasks
-		}
 	}
 	s.closingRooms[room] = true
 	var once sync.Once

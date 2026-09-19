@@ -281,15 +281,12 @@ func TestFailureStopAndMembership(t *testing.T) {
 	}
 }
 
-func TestRoomDeletionRequiresTerminalTasksAndBlocksMutations(t *testing.T) {
+func TestRoomDeletionBlocksMutationsWhileItRuns(t *testing.T) {
+	// Deleting a room is not refused on unfinished work: the caller stops what
+	// is running instead. What the closing mark still does is keep new work
+	// from landing in a room that is on its way out.
 	s, _, _, _ := fixture(t)
 	root := rootTask(t, s)
-	if release, err := s.BeginRoomDeletion("room-a"); err == nil {
-		release()
-		t.Fatal("BeginRoomDeletion() error = nil, want ErrRoomHasActiveTasks")
-	} else if !errors.Is(err, ErrRoomHasActiveTasks) {
-		t.Fatalf("BeginRoomDeletion() error = %v, want ErrRoomHasActiveTasks", err)
-	}
 	if _, err := s.Report("room-a", root.ID, "stopped", "No work was started"); err != nil {
 		t.Fatal(err)
 	}
@@ -301,6 +298,16 @@ func TestRoomDeletionRequiresTerminalTasksAndBlocksMutations(t *testing.T) {
 	if _, err := s.Create("room-a", "source-2", "manager", "More work", ""); err == nil {
 		t.Fatal("created task while room deletion was in progress")
 	}
+}
+
+func TestRoomDeletionDoesNotWaitForWorkToFinish(t *testing.T) {
+	s, _, _, _ := fixture(t)
+	rootTask(t, s)
+	release, err := s.BeginRoomDeletion("room-a")
+	if err != nil {
+		t.Fatalf("BeginRoomDeletion() with work in flight = %v, want it to proceed", err)
+	}
+	release()
 }
 
 func TestProjectionAndMentionIdentity(t *testing.T) {
