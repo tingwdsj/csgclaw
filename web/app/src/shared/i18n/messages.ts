@@ -397,8 +397,8 @@ export const messages = {
     resourcesMCPEmpty: "当前没有可用 MCP servers。",
     resourcesMCPEmptyHint: "点右上角“添加”，手动配置或从远端安装。",
     resourcesMCPListHint: "这里只列出手动添加或从远端安装的 MCP Server。",
-    resourcesMCPListHintWithScoped:
-      "这里只列出手动添加或从远端安装的 MCP Server。另有 {count} 个接入按 OpenCSG 账号鉴权，需登录后按权限判断能否使用，见下方「知识库」。",
+    resourcesMCPLocalGroup: "本地运行",
+    resourcesMCPRemoteGroup: "远端接入",
     resourcesMCPLoadFailed: "MCP servers 加载失败，请稍后重试。",
     resourcesMCPTemplateLabel: "所属模板",
     resourcesMCPCommandLabel: "启动命令",
@@ -2186,8 +2186,8 @@ export const messages = {
     resourcesMCPEmpty: "No MCP servers available yet.",
     resourcesMCPEmptyHint: 'Use "Add" above to configure one by hand or install one from the Hub.',
     resourcesMCPListHint: "Only servers you added by hand or installed from the Hub are listed here.",
-    resourcesMCPListHintWithScoped:
-      "Only servers you added by hand or installed from the Hub are listed here. {count} more authorize per OpenCSG account, so whether they work depends on who is signed in — see Knowledge bases below.",
+    resourcesMCPLocalGroup: "Runs locally",
+    resourcesMCPRemoteGroup: "Remote endpoint",
     resourcesMCPLoadFailed: "Failed to load MCP servers. Please try again later.",
     resourcesMCPTemplateLabel: "Template",
     resourcesMCPCommandLabel: "Command",

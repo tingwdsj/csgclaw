@@ -120,6 +120,18 @@ export function hasMCPServerName(servers: readonly MCPServer[], name: string | n
   return Boolean(normalizedName && servers.some((server) => server.name === normalizedName));
 }
 
+/**
+ * Whether CSGClaw starts this server as a process, or calls it as an endpoint.
+ *
+ * Every server config declares a command or a url — the schema rejects one that
+ * declares neither — so this is the whole of the distinction. It is where a
+ * server runs, not where it came from: a url typed in by hand and a url
+ * installed from the Hub are the same kind of thing and fail the same way.
+ */
+export function mcpRunsLocally(server: Pick<MCPServer, "config">): boolean {
+  return Boolean(stringFromUnknown(server.config?.command));
+}
+
 export function mcpManagedKnowledgeBaseSource(
   config: JSONRecord | null | undefined,
 ): MCPManagedKnowledgeBaseSource | null {

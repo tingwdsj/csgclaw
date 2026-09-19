@@ -5,6 +5,7 @@ import {
   managedMCPServerSnapshotDiffers,
   mcpManagedKnowledgeBaseSource,
   mcpRequiresOpenCSGAccount,
+  mcpRunsLocally,
   mcpProbeResultFromResponse,
   mcpServersFromCatalogResponse,
   mcpServersFromMap,
@@ -151,6 +152,14 @@ describe("MCP catalog helpers", () => {
       contentID: "kb-investment",
       resourceID: "143",
     });
+  });
+
+  it("tells a server CSGClaw runs from one it only calls", () => {
+    // The schema rejects a config with neither, so there is no third answer.
+    expect(mcpRunsLocally({ config: { command: "npx", args: ["-y", "srv"] } })).toBe(true);
+    expect(mcpRunsLocally({ config: { url: "https://example.test/mcp" } })).toBe(false);
+    // A remote endpoint is a remote endpoint whoever wrote it down.
+    expect(mcpRunsLocally({ config: { url: "https://example.test/mcp", transport: "sse" } })).toBe(false);
   });
 
   it("marks a server whose access belongs to the signed-in account, whatever kind it is", () => {

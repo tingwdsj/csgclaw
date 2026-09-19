@@ -46,6 +46,7 @@ import {
   formatMCPServerDocument,
   mcpManagedKnowledgeBaseSource,
   mcpRequiresOpenCSGAccount,
+  mcpRunsLocally,
   mcpServerDescription,
   mcpServerPayloadFromDocument,
   mcpServersFromTemplateDocument,
@@ -1652,7 +1653,6 @@ export function HubDetailPane({
     // it, and a knowledge base already has a band of its own on this page.
     // Leaving it in both lists said the same thing twice and offered a
     // configuration nobody can use while signed out.
-    const accountBoundMCPServers = mcpServers.filter((server) => mcpRequiresOpenCSGAccount(server.config));
     const genericMCPServers = mcpServers.filter((server) => !mcpRequiresOpenCSGAccount(server.config));
     // GitHub, GitLab, and the vendor presets. Counted here rather than taken
     // from the arrays because the presets are a constant, not a list.
@@ -1705,6 +1705,8 @@ export function HubDetailPane({
     const matchingMCPs = genericMCPServers.filter((server) =>
       matchesConnectorQuery(server.name, server.description, mcpServerDescription(server.config)),
     );
+    const matchingLocalMCPs = matchingMCPs.filter(mcpRunsLocally);
+    const matchingRemoteMCPs = matchingMCPs.filter((server) => !mcpRunsLocally(server));
     const matchingKnowledgeBases = knowledgeItems.filter((item) =>
       matchesConnectorQuery(item.name, item.description),
     );
@@ -1750,12 +1752,10 @@ export function HubDetailPane({
             <ConnectorSectionHeading count={genericMCPServers.length} title={t("resourcesMCPLabel")} />
             {/* The list is narrower than its name suggests, and a reader who
                 added a knowledge base and cannot find it here deserves to be
-                told why rather than left to conclude it was lost. */}
-            <p className={moduleClassNames("hub-connector-section-hint")}>
-              {accountBoundMCPServers.length
-                ? t("resourcesMCPListHintWithScoped", { count: accountBoundMCPServers.length })
-                : t("resourcesMCPListHint")}
-            </p>
+                told where it went. One line is enough for that: the knowledge
+                base band directly below carries its own name, its own count,
+                and the sign-in prompt that explains the rest. */}
+            <p className={moduleClassNames("hub-connector-section-hint")}>{t("resourcesMCPListHint")}</p>
 
             {error || mcpMutationError || mcpProbeError ? (
               <DismissibleAlert
@@ -1769,10 +1769,27 @@ export function HubDetailPane({
               </DismissibleAlert>
             ) : null}
 
+            {/* What a server is, is where it runs. A process CSGClaw starts and
+                an endpoint it calls fail in different ways and are fixed in
+                different places, so they are not one list with a label on each
+                card but two lists. */}
             {matchingMCPs.length ? (
-              <div className={moduleClassNames("hub-skill-card-grid")}>
-                {matchingMCPs.map((server) => renderMCPCard(server))}
-              </div>
+              <>
+                {matchingLocalMCPs.length
+                  ? renderMCPGroup(
+                      "resourcesMCPLocalGroup",
+                      genericMCPServers.filter(mcpRunsLocally).length,
+                      matchingLocalMCPs,
+                    )
+                  : null}
+                {matchingRemoteMCPs.length
+                  ? renderMCPGroup(
+                      "resourcesMCPRemoteGroup",
+                      genericMCPServers.filter((server) => !mcpRunsLocally(server)).length,
+                      matchingRemoteMCPs,
+                    )
+                  : null}
+              </>
             ) : mcpStateLoading ? (
               <div className={moduleClassNames("workspace-empty")}>{t("resourcesMCPLoading")}</div>
             ) : (
@@ -1986,11 +2003,22 @@ export function HubDetailPane({
     );
   }
 
+  /** One kind of MCP server, under the heading that names the kind. */
+  function renderMCPGroup(labelKey: string, count: number, servers: readonly MCPServer[]) {
+    return (
+      <div className={moduleClassNames("hub-connector-group")}>
+        <h3 className={moduleClassNames("hub-connector-group-title")}>
+          {t(labelKey)}
+          <span className={moduleClassNames("hub-connector-section-count")}>{count}</span>
+        </h3>
+        <div className={moduleClassNames("hub-skill-card-grid")}>
+          {servers.map((server) => renderMCPCard(server))}
+        </div>
+      </div>
+    );
+  }
+
   function renderMCPCard(server: MCPServer) {
-    const configType = String(server.config?.type || server.config?.transport || "")
-      .trim()
-      .toLocaleLowerCase();
-    const isRemote = configType.includes("remote") || Boolean(server.config?.url);
     return (
       <button
         key={server.name}
@@ -2011,13 +2039,6 @@ export function HubDetailPane({
             {server.description || mcpServerDescription(server.config) || server.name}
           </span>
         </span>
-        {/* Remote or local is what this server *is*, not what it is doing, so
-            it stays the neutral pill — green here would claim a connection
-            that has not been made. */}
-        <ConnectorStateBadge
-          label={isRemote ? t("resourcesSkillRemoteFilter") : t("resourcesSkillLocalFilter")}
-          tone="idle"
-        />
       </button>
     );
   }

@@ -27,8 +27,8 @@ const labels: Record<string, string> = {
   resourcesMCPEmpty: "No MCP servers yet",
   resourcesMCPEmptyHint: "Use Add above.",
   resourcesMCPListHint: "Only servers you configured yourself are listed here.",
-  resourcesMCPListHintWithScoped:
-    "{count} more authorize per OpenCSG account — see Knowledge bases below.",
+  resourcesMCPLocalGroup: "Runs locally",
+  resourcesMCPRemoteGroup: "Remote endpoint",
   resourcesMCPLoading: "Loading MCP servers…",
   resourcesSkillAllFilter: "All",
   resourcesSkillLocalFilter: "Local",
@@ -118,7 +118,9 @@ function renderPane(
           detailPaneProps: {
             error: "",
             loaded: true,
-            mcpServers: [{ name: "demo", description: "demo server" }],
+            mcpServers: [
+              { name: "demo", description: "demo server", config: { url: "https://example.test/mcp" } },
+            ],
             onOpenMCPCreateDialog: vi.fn(),
             selectedResourceType,
             skills: [],
@@ -256,9 +258,9 @@ describe("HubDetailPane connector page", () => {
     expect(screen.queryByText("kb_investment")).not.toBeInTheDocument();
     // The count is what is actually there, not what the server happens to hold.
     expect(screen.getByRole("heading", { name: /^MCP1$/ })).toBeInTheDocument();
-    // And the list says why it is narrower than its name suggests, rather than
-    // letting someone conclude their knowledge base was lost.
-    expect(screen.getByText(/1 more authorize per OpenCSG account/)).toBeInTheDocument();
+    // And the list says what it holds, rather than letting someone conclude
+    // their knowledge base was lost.
+    expect(screen.getByText(/Only servers you configured yourself/)).toBeInTheDocument();
   });
 
   it("treats an OpenCSG gateway server as account-bound too", () => {
@@ -279,6 +281,29 @@ describe("HubDetailPane connector page", () => {
     });
 
     expect(screen.queryByText("gateway_tool")).not.toBeInTheDocument();
+  });
+
+  it("separates the servers CSGClaw runs from the endpoints it calls", () => {
+    renderPane("mcp", vi.fn(), {}, {
+      mcpServers: [
+        { name: "filesystem", description: "local files", config: { command: "npx", args: ["-y", "srv"] } },
+        { name: "demo", description: "demo server", config: { url: "https://example.test/mcp" } },
+      ],
+    });
+
+    expect(screen.getByRole("heading", { name: /^Runs locally/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Remote endpoint/ })).toBeInTheDocument();
+    expect(screen.getByText("filesystem")).toBeInTheDocument();
+    expect(screen.getByText("demo")).toBeInTheDocument();
+  });
+
+  it("leaves out a group that has nothing in it", () => {
+    // An empty heading is a heading about nothing. When every server runs the
+    // same way, saying so once per card was already one time too many.
+    renderPane("mcp");
+
+    expect(screen.queryByRole("heading", { name: /^Runs locally/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Remote endpoint/ })).toBeInTheDocument();
   });
 
   it("keeps the connector bands out of the other views", () => {

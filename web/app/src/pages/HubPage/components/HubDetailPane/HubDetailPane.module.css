@@ -3166,6 +3166,26 @@
   text-align: center;
 }
 
+/* A kind of MCP server inside the MCP band. Lighter than the band heading
+   above it, so the page still reads as three bands and not five. */
+.hub-connector-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hub-connector-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
 .hub-connector-section-hint {
   margin: -6px 0 0;
   color: var(--muted);
