@@ -87,6 +87,16 @@ export function emptyGitLabConnectorStatus(): ConnectorStatus {
 }
 
 /**
+ * Where the workspace's app connections stand. Just the state: an app is
+ * connected once for the whole workspace and every agent can then call it, so
+ * a page that only reports the fact has no business carrying the actions.
+ */
+export type WorkspaceAppConnections = {
+  github: ConnectorStatus;
+  gitlab: ConnectorStatus;
+};
+
+/**
  * An app you authorize on the vendor's side, and the server that follows.
  *
  * GitHub and GitLab are connectors CSGClaw owns end to end: it holds the token,

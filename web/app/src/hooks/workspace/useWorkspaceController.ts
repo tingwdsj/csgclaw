@@ -1191,7 +1191,11 @@ export function useWorkspaceController() {
     agentViewProps: {
       ...agent.agentViewProps,
       activeRoom: conversation.activeChannel,
+      // An agent's connector tab reports on connections this workspace owns, so
+      // it reads them from here rather than from the agent's own record.
+      openCSGAuthenticated: openCSGAuthGuard.authenticated,
       sandboxStatus: sandboxStatus.status,
+      workspaceApps: { github: connectors.github, gitlab: connectors.gitlab },
     },
     computerViewProps: {
       ...agent.computerViewProps,

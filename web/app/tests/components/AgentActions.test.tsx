@@ -39,7 +39,7 @@ const labels: Record<string, string> = {
   agentProfileSectionNavLabel: "Profile sections",
   agentProfileTab: "Profile",
   agentProfileSkillsTab: "Skills",
-  agentProfileMCPTab: "MCP",
+  agentConnectorsTab: "Connectors",
   agentSaved: "Saved",
   agentSaveChanges: "Save changes",
   agentUpdateSave: "Save",
@@ -54,6 +54,21 @@ const labels: Record<string, string> = {
   agentMCPAddSubtitle: "Candidates come from Hub.",
   agentMCPAddEmpty: "No MCP servers are available to add.",
   agentMCPEmpty: "No MCP servers installed yet.",
+  agentConnectorsMCPEmpty: "No MCP servers enabled on this agent yet.",
+  agentConnectorsKnowledgeEmpty: "No knowledge bases enabled on this agent yet.",
+  agentConnectorsKnowledgeHint: "Authorized per OpenCSG account.",
+  agentConnectorsSignedOut: "Sign in to OpenCSG to use knowledge bases.",
+  agentConnectorsSignIn: "Sign in to OpenCSG",
+  resourcesMCPLabel: "MCP",
+  resourcesKnowledgeBasesLabel: "Knowledge bases",
+  resourcesConnectorApps: "Apps",
+  resourcesConnectorAppsDescription: "Connected once for the workspace.",
+  connectorGitHub: "GitHub",
+  connectorGitLab: "GitLab",
+  connectorConnected: "Connected",
+  connectorNotConnected: "Not connected",
+  connectorGitHubDescription: "Repositories and pull requests",
+  connectorGitLabDescription: "Repositories and merge requests",
   agentDeleteMCP: "Delete",
   agentDeleteMCPConfirmMessage: 'Delete MCP server "{name}" from this agent?',
   feishuChannelName: "Feishu",
@@ -1365,9 +1380,9 @@ describe("agent action visibility", () => {
       within(navigation)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["Profile", "Instructions", "Skills0", "MCP", "Channels"]);
+    ).toEqual(["Profile", "Instructions", "Skills0", "Connectors", "Channels"]);
 
-    await user.click(within(navigation).getByRole("button", { name: "MCP" }));
+    await user.click(within(navigation).getByRole("button", { name: "Connectors" }));
 
     expect(screen.getByText("existing")).toBeInTheDocument();
     expect(screen.getByText("node")).toBeInTheDocument();
@@ -1432,16 +1447,17 @@ describe("agent action visibility", () => {
     );
 
     const navigation = screen.getByRole("navigation", { name: "Profile sections" });
-    await user.click(within(navigation).getByRole("button", { name: "MCP" }));
+    await user.click(within(navigation).getByRole("button", { name: "Connectors" }));
 
     expect(screen.queryByLabelText("MCP Servers")).not.toBeInTheDocument();
-    expect(screen.getByText("No MCP servers installed yet.")).toBeInTheDocument();
+    // The tab is one page of three groups, so emptiness is per group.
+    expect(screen.getByText("No MCP servers enabled on this agent yet.")).toBeInTheDocument();
     expect(screen.queryByText("Enter a valid JSON object.")).not.toBeInTheDocument();
 
     await user.click(within(navigation).getByRole("button", { name: "Profile" }));
     expect(screen.getByText("Saved")).toBeInTheDocument();
 
-    await user.click(within(navigation).getByRole("button", { name: "MCP" }));
+    await user.click(within(navigation).getByRole("button", { name: "Connectors" }));
     expect(screen.queryByLabelText("MCP Servers")).not.toBeInTheDocument();
   });
 
@@ -1792,7 +1808,13 @@ describe("agent action visibility", () => {
 
     const navigation = screen.getByRole("navigation", { name: "Profile sections" });
     const tabs = within(navigation).getAllByRole("button");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Profile", "Instructions", "Skills0", "MCP", "Channels"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Profile",
+      "Instructions",
+      "Skills0",
+      "Connectors",
+      "Channels",
+    ]);
     expect(tabs[0]).toHaveAttribute("aria-current", "location");
     expect(screen.getByText("Request options")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Channels" })).not.toBeInTheDocument();

@@ -1355,6 +1355,137 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A kind of connector inside the tab. The section is one grid of rows; these
+   groups are what keeps three kinds of thing from reading as one list. */
+.agent-connector-group {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.agent-connector-group + .agent-connector-group {
+  padding-top: 4px;
+}
+
+.agent-connector-group-heading {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.agent-connector-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gray-700);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.agent-connector-group-count {
+  min-width: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-500);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.agent-connector-group-hint {
+  margin: 0;
+  color: var(--gray-500);
+  font-size: 12px;
+  line-height: 18px;
+  text-wrap: pretty;
+}
+
+.agent-connector-group-empty p {
+  margin: 0;
+  color: var(--gray-500);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.agent-connector-group-locked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px dashed var(--gray-300);
+  border-radius: var(--radius-md);
+  color: var(--gray-500);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* The same state pill the connectors page uses, in the row's action column. */
+.agent-connector-state {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border: 1px solid var(--gray-200);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--gray-700);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.agent-connector-state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gray-400);
+  flex: 0 0 auto;
+}
+
+.agent-connector-state.is-connected .agent-connector-state-dot {
+  background: var(--success-600);
+}
+
+.agent-connector-state-spinner {
+  color: var(--warning-600);
+  animation: agent-connector-state-spin 800ms linear infinite;
+}
+
+/* Declared here rather than borrowed: the connector page's spinner keyframes
+   live in a CSS module, and those names are scoped to that module. */
+@keyframes agent-connector-state-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+:root[data-theme="dark"] .agent-connector-group-title {
+  color: var(--gray-300);
+}
+
+:root[data-theme="dark"] .agent-connector-group-count {
+  background: var(--gray-800);
+  color: var(--gray-400);
+}
+
+:root[data-theme="dark"] .agent-connector-group-locked {
+  border-color: var(--gray-700);
+  color: var(--gray-400);
+}
+
+:root[data-theme="dark"] .agent-connector-state {
+  border-color: var(--gray-700);
+  background: var(--panel-strong);
+  color: var(--gray-300);
+}
+
 .agent-skills-summary-list {
   display: grid;
 }
