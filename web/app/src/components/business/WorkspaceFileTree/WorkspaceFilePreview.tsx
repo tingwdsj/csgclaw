@@ -1,27 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { FileSearch, X } from "lucide-react";
 import { renderMarkdown } from "@/components/business/MessageContent/markdown";
-import {
-  Button,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogRoot,
-  DialogTitle,
-  Tooltip,
-} from "@/components/ui";
+import { Button } from "@/components/ui";
 import type { WorkspaceFile } from "@/models/workspace";
 import "./WorkspaceFilePreview.css";
 
-type WorkspaceFileDialogMode = "code" | "preview";
+type WorkspaceFilePreviewMode = "code" | "preview";
 
 type WorkspaceFilePreviewProps = {
   binaryText: string;
   className?: string;
-  closeText: string;
   codeText: string;
   emptyFileText: string;
   emptyHint: string;
@@ -39,7 +27,6 @@ type WorkspaceFilePreviewProps = {
 export function WorkspaceFilePreview({
   binaryText,
   className = "",
-  closeText,
   codeText,
   emptyFileText,
   emptyHint,
@@ -53,18 +40,18 @@ export function WorkspaceFilePreview({
   truncatedText,
   viewToggleLabel,
 }: WorkspaceFilePreviewProps) {
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [dialogMode, setDialogMode] = useState<WorkspaceFileDialogMode>("preview");
+  const [mode, setMode] = useState<WorkspaceFilePreviewMode>("preview");
   const fileText = file && !file.binary ? file.content || emptyFileText : "";
   const lineCount = fileText ? fileText.split(/\r\n|\r|\n/).length : 0;
   const fileMeta = file?.binary ? binaryText : `${file?.size || 0} B${file?.truncated ? ` - ${truncatedText}` : ""}`;
   const markdownFile = Boolean(file && !file.binary && isMarkdownPath(file.path));
-  const activeDialogMode: WorkspaceFileDialogMode = markdownFile ? dialogMode : "code";
+  // A file that cannot be rendered has nothing to preview, so it opens as
+  // source and the switch is not offered.
+  const activeMode: WorkspaceFilePreviewMode = markdownFile ? mode : "code";
   const renderedMarkdown = useMemo(() => (markdownFile ? renderMarkdown(fileText) : ""), [fileText, markdownFile]);
 
   useEffect(() => {
-    setDialogOpen(false);
-    setDialogMode(markdownFile ? "preview" : "code");
+    setMode(markdownFile ? "preview" : "code");
   }, [file?.path, markdownFile]);
 
   return (
@@ -85,94 +72,50 @@ export function WorkspaceFilePreview({
             <strong>{file.path}</strong>
             <div className="workspace-preview-file-actions">
               <span className="workspace-preview-file-meta">{fileMeta}</span>
-              {!file.binary ? (
-                <Tooltip content={previewText}>
+              {/* The switch sits in the file's own header rather than behind a
+                  second window: the rendered form is what you usually want, and
+                  opening a modal to see it meant the source moved out of sight
+                  to show you the same file a different way. */}
+              {markdownFile ? (
+                <div className="workspace-preview-mode-switch" role="tablist" aria-label={viewToggleLabel}>
                   <Button
-                    iconOnly
-                    aria-label={previewText}
-                    className="workspace-preview-open-button"
+                    role="tab"
+                    aria-selected={activeMode === "preview"}
+                    active={activeMode === "preview"}
+                    className="workspace-preview-mode-button"
                     size="sm"
                     variant="tertiaryGray"
-                    onClick={() => setDialogOpen(true)}
+                    onClick={() => setMode("preview")}
                   >
-                    <FileSearch size={16} strokeWidth={2} aria-hidden="true" />
+                    {previewText}
                   </Button>
-                </Tooltip>
+                  <Button
+                    role="tab"
+                    aria-selected={activeMode === "code"}
+                    active={activeMode === "code"}
+                    className="workspace-preview-mode-button"
+                    size="sm"
+                    variant="tertiaryGray"
+                    onClick={() => setMode("code")}
+                  >
+                    {codeText}
+                  </Button>
+                </div>
               ) : null}
             </div>
           </div>
           <div className="workspace-preview-body">
             {file.binary ? (
               <div className="workspace-empty">{binaryText}</div>
+            ) : activeMode === "preview" ? (
+              <div
+                className="workspace-preview-markdown"
+                dangerouslySetInnerHTML={{ __html: renderedMarkdown }}
+              />
             ) : (
               <WorkspaceFileCodeView text={fileText} lineCount={lineCount} />
             )}
           </div>
-          {!file.binary ? (
-            <DialogRoot open={dialogOpen} onOpenChange={setDialogOpen}>
-              <DialogContent className="workspace-preview-dialog">
-                <DialogHeader className="workspace-preview-dialog-header">
-                  <div className="workspace-preview-dialog-heading">
-                    <DialogTitle>{file.path}</DialogTitle>
-                    <DialogDescription className="sr-only">{file.path}</DialogDescription>
-                  </div>
-                  <div className="workspace-preview-dialog-actions">
-                    {markdownFile ? (
-                      <div className="workspace-preview-mode-switch" role="tablist" aria-label={viewToggleLabel}>
-                        <Tooltip content={previewText}>
-                          <Button
-                            role="tab"
-                            aria-selected={activeDialogMode === "preview"}
-                            active={activeDialogMode === "preview"}
-                            className="workspace-preview-mode-button"
-                            size="sm"
-                            variant="tertiaryGray"
-                            onClick={() => setDialogMode("preview")}
-                          >
-                            {previewText}
-                          </Button>
-                        </Tooltip>
-                        <Tooltip content={codeText}>
-                          <Button
-                            role="tab"
-                            aria-selected={activeDialogMode === "code"}
-                            active={activeDialogMode === "code"}
-                            className="workspace-preview-mode-button"
-                            size="sm"
-                            variant="tertiaryGray"
-                            onClick={() => setDialogMode("code")}
-                          >
-                            {codeText}
-                          </Button>
-                        </Tooltip>
-                      </div>
-                    ) : null}
-                    <Tooltip content={closeText}>
-                      <DialogClose asChild>
-                        <button type="button" className="workspace-preview-close-button" aria-label={closeText}>
-                          <X size={18} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                      </DialogClose>
-                    </Tooltip>
-                  </div>
-                </DialogHeader>
-                <DialogBody className="workspace-preview-dialog-body">
-                  {activeDialogMode === "preview" ? (
-                    <div
-                      className="workspace-preview-markdown"
-                      dangerouslySetInnerHTML={{ __html: renderedMarkdown }}
-                    />
-                  ) : (
-                    <WorkspaceFileCodeView
-                      className="workspace-preview-dialog-code-view"
-                      text={fileText}
-                      lineCount={lineCount}
-                    />
-                  )}
-                </DialogBody>
-              </DialogContent>
-            </DialogRoot>
-          ) : null}
         </>
       )}
     </div>

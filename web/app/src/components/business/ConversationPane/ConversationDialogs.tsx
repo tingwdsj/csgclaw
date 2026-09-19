@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { RefreshCw } from "lucide-react";
+import { SideDrawer } from "@/components/business/SideDrawer";
 import {
   Button,
-  DialogBody,
   DialogCloseButton,
   DialogContent,
   DialogDescription,
@@ -104,46 +104,37 @@ export function ConversationAgentLogsDialog({
   }, [content, error, loading]);
 
   return (
-    <DialogRoot
-      open={true}
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
-    >
-      <DialogContent className="agent-logs-modal" overlayClassName="agent-logs-backdrop">
-        <DialogHeader className="agent-logs-header">
-          <div>
-            <DialogTitle>{t("agentLogsTitle")}</DialogTitle>
-            <DialogDescription>{agentName}</DialogDescription>
-          </div>
-          <div className="agent-logs-header-actions">
-            <Tooltip content={t("refreshLogs")}>
-              <span>
-                <Button
-                  className="icon-button agent-logs-refresh"
-                  aria-label={t("refreshLogs")}
-                  loading={loading}
-                  loadingLabel={t("agentLogsLoading")}
-                  onClick={onRefresh}
-                >
-                  <span className="icon-button-mark" aria-hidden="true">
-                    <RefreshCw size={18} strokeWidth={2} />
-                  </span>
-                </Button>
+    <SideDrawer
+      className="agent-logs-drawer"
+      closeLabel={t("close")}
+      label={t("agentLogsTitle")}
+      onClose={onClose}
+      subtitle={agentName}
+      title={t("agentLogsTitle")}
+      actions={
+        <Tooltip content={t("refreshLogs")}>
+          <span>
+            <Button
+              className="icon-button agent-logs-refresh"
+              aria-label={t("refreshLogs")}
+              loading={loading}
+              loadingLabel={t("agentLogsLoading")}
+              onClick={onRefresh}
+            >
+              <span className="icon-button-mark" aria-hidden="true">
+                <RefreshCw size={18} strokeWidth={2} />
               </span>
-            </Tooltip>
-            <DialogCloseButton className="icon-button" label={t("close")} />
-          </div>
-        </DialogHeader>
-        <DialogBody className="agent-logs-body">
-          {error ? <div className="form-error agent-logs-error">{error}</div> : null}
-          <pre ref={logsViewerRef} className="agent-logs-viewer">
-            {displayContent}
-          </pre>
-        </DialogBody>
-      </DialogContent>
-    </DialogRoot>
+            </Button>
+          </span>
+        </Tooltip>
+      }
+    >
+      <div className="agent-logs-body">
+        {error ? <div className="form-error agent-logs-error">{error}</div> : null}
+        <pre ref={logsViewerRef} className="agent-logs-viewer">
+          {displayContent}
+        </pre>
+      </div>
+    </SideDrawer>
   );
 }

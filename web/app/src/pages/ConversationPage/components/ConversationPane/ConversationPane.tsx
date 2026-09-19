@@ -184,7 +184,6 @@ function RoomTaskConversation(props: ConversationPaneProps) {
           loading={query.isLoading}
           error={query.isError ? errorMessage(query.error, t("tasksLoadFailed")) : ""}
           onClose={close}
-          onRestoreFocus={() => trigger.current?.focus({ preventScroll: true })}
           t={t}
         />
       }

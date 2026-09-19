@@ -1,19 +1,5 @@
-.dialog {
-  width: min(600px, calc(100vw - 32px));
-  max-height: min(820px, calc(100dvh - 48px));
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-  border-radius: var(--radius-xl);
-}
-.header {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px 18px 14px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
+.drawer {
+  --side-drawer-width: 600px;
 }
 .body {
   overflow: auto;

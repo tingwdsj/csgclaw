@@ -247,6 +247,7 @@ export type UseConversationControllerArgs = {
   rooms: IMConversation[];
   selectComputer: WorkspaceNavigationController["selectComputer"];
   selectConversation: WorkspaceNavigationController["selectConversation"];
+  selectConversationHome: WorkspaceNavigationController["selectConversationHome"];
   setActiveConversationId: (id: string) => void;
   setBootstrapData: WorkspaceQuerySetter<IMData | null>;
   setShowToolCalls: WorkspaceUiState["setShowToolCalls"];

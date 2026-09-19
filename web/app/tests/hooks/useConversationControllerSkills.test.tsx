@@ -6,7 +6,7 @@ import { useConversationController } from "@/hooks/workspace/useConversationCont
 import type { AgentLike } from "@/models/agents";
 import type { IMConversation, IMData, IMUser, TranslateFn } from "@/models/conversations";
 import { WorkspacePaneTypes } from "@/models/routing";
-import { FloatingChat } from "@/pages/WorkspacePage/components/FloatingChat";
+import { ConversationPane } from "@/pages/ConversationPage/components/ConversationPane";
 import { openCSGAuthGuardStub } from "../helpers/openCSGAuthGuard";
 
 vi.mock("@/api/agents", async () => {
@@ -117,6 +117,7 @@ function useConversationControllerHarness(fixture: SkillHarnessFixture = default
     rooms: [fixture.conversation],
     selectComputer: vi.fn(),
     selectConversation: vi.fn(),
+    selectConversationHome: vi.fn(),
     setActiveConversationId: vi.fn(),
     setBootstrapData: vi.fn(),
     setShowToolCalls: vi.fn(),
@@ -207,27 +208,16 @@ describe("useConversationController skill loading", () => {
 
     function Harness() {
       const controller = useConversationControllerHarness(floatingFixture);
-      return (
-        <FloatingChat
-          avatarFallback="FS"
-          chatProps={{
-            ...controller.conversationViewProps,
-            conversation: floatingFixture.conversation,
-            onPreviewUser: () => {},
-          }}
-          locale="en"
-          open={true}
-          t={t}
-          title="floating-skill-worker"
-          onOpenChange={() => {}}
-        />
-      );
+      const { conversation, ...paneProps } = controller.conversationViewProps;
+      return conversation ? (
+        <ConversationPane {...paneProps} conversation={conversation} onPreviewUser={() => {}} />
+      ) : null;
     }
 
     render(<Harness />);
     await waitFor(() => expect(fetchAgentSkills).toHaveBeenCalledTimes(1));
 
-    const editor = screen.getByLabelText("floatingChatInputPlaceholder");
+    const editor = screen.getByLabelText("inputPlaceholder");
     await user.click(editor);
     await user.type(editor, "/");
 
@@ -254,25 +244,14 @@ describe("useConversationController skill loading", () => {
 
     function Harness() {
       const controller = useConversationControllerHarness(floatingFixture);
-      return (
-        <FloatingChat
-          avatarFallback="FS"
-          chatProps={{
-            ...controller.conversationViewProps,
-            conversation: floatingFixture.conversation,
-            onPreviewUser: () => {},
-          }}
-          locale="en"
-          open={true}
-          t={t}
-          title="floating-skill-worker"
-          onOpenChange={() => {}}
-        />
-      );
+      const { conversation, ...paneProps } = controller.conversationViewProps;
+      return conversation ? (
+        <ConversationPane {...paneProps} conversation={conversation} onPreviewUser={() => {}} />
+      ) : null;
     }
 
     render(<Harness />);
-    const editor = screen.getByLabelText("floatingChatInputPlaceholder");
+    const editor = screen.getByLabelText("inputPlaceholder");
     await user.type(editor, "existing prompt");
 
     const existingText = editor.firstChild;

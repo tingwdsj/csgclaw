@@ -1,13 +1,6 @@
 import { ListTodo, CheckCircle2, Circle, Eye } from "lucide-react";
-import {
-  Button,
-  DialogRoot,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogCloseButton,
-  Tooltip,
-} from "@/components/ui";
+import { SideDrawer } from "@/components/business/SideDrawer";
+import { Button, Tooltip } from "@/components/ui";
 import type { TranslateFn } from "@/models/conversations";
 import type { WorkspaceTask } from "@/models/tasks";
 import { roomTaskGroups, roomTaskParent, roomTaskState } from "@/models/roomTasks";
@@ -80,7 +73,6 @@ type Props = Shared & {
   loading: boolean;
   error: string;
   onClose: () => void;
-  onRestoreFocus: () => void;
 };
 export function RoomTaskDialog({
   roomID,
@@ -90,45 +82,36 @@ export function RoomTaskDialog({
   loading,
   error,
   onClose,
-  onRestoreFocus,
   t,
 }: Props) {
   const groups = roomTaskGroups(tasks, roomID);
   const scoped = groups.flatMap((group) => [group.task, ...group.children]);
   const parent = roomTaskParent(scoped, taskID);
   const visibleGroups = taskID === "list" ? groups : groups.filter((group) => group.task.id === parent?.id);
+  if (!taskID) {
+    return null;
+  }
+
   return (
-    <DialogRoot
-      open={Boolean(taskID)}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <SideDrawer
+      className={styles.drawer}
+      closeLabel={t("close")}
+      label={parent?.title ?? t("roomTasksOpen")}
+      onClose={onClose}
+      title={parent?.title ?? t("roomTasksOpen")}
+      subtitle={
+        <>
+          {parent ? (
+            <span className={styles.taskNumber} title={parent.id}>
+              {taskNumber(parent.id)}
+            </span>
+          ) : null}
+          <span>{roomTitle}</span>
+        </>
+      }
+      actions={parent ? <Status task={parent} tasks={scoped} t={t} /> : null}
     >
-      <DialogContent
-        className={styles.dialog}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          onRestoreFocus();
-        }}
-      >
-        <div className={styles.header}>
-          <div className={styles.heading}>
-            <div className={styles.headingRow}>
-              <DialogTitle>{parent?.title ?? t("roomTasksOpen")}</DialogTitle>
-              {parent ? <Status task={parent} tasks={scoped} t={t} /> : null}
-            </div>
-            <DialogDescription className={styles.description}>
-              {parent ? (
-                <span className={styles.taskNumber} title={parent.id}>
-                  {taskNumber(parent.id)}
-                </span>
-              ) : null}
-              <span>{roomTitle}</span>
-            </DialogDescription>
-          </div>
-          <DialogCloseButton label={t("close")} size="sm" variant="tertiaryGray" iconOnly />
-        </div>
-        <div className={styles.body}>
+      <div className={styles.body}>
           {loading ? <p role="status">{t("roomPlanLoading")}</p> : null}
           {error ? (
             <p role="alert">
@@ -175,7 +158,6 @@ export function RoomTaskDialog({
             </section>
           ))}
         </div>
-      </DialogContent>
-    </DialogRoot>
+    </SideDrawer>
   );
 }

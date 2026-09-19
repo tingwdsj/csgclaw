@@ -73,6 +73,7 @@ function useConversationControllerTestHarness() {
     rooms: data?.rooms ?? [],
     selectComputer: () => {},
     selectConversation: () => {},
+    selectConversationHome: () => {},
     setActiveConversationId: () => {},
     setBootstrapData: (value) => {
       setData((current) => (typeof value === "function" ? value(current) : value));
@@ -134,6 +135,7 @@ describe("useConversationController slash skill helpers", () => {
         rooms: managerData.rooms,
         selectComputer: () => {},
         selectConversation: () => {},
+    selectConversationHome: () => {},
         setActiveConversationId,
         setBootstrapData: () => {},
         setShowToolCalls: () => {},

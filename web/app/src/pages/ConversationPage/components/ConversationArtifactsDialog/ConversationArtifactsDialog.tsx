@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchAgentWorkspace, fetchAgentWorkspaceFile } from "@/api/agents";
 import { errorMessage } from "@/api/client";
 import { WorkspaceFilePreview, WorkspaceFileTree } from "@/components/business/WorkspaceFileTree";
-import { Button, DialogContent, DialogRoot, DialogTitle } from "@/components/ui";
+import { Button } from "@/components/ui";
+import { SideDrawer } from "@/components/business/SideDrawer";
 import { artifactAgeLabel, recentArtifactEntries } from "@/models/conversationArtifacts";
 import type { TranslateFn } from "@/models/conversations";
 import { classNames } from "@/shared/lib/classNames";
@@ -167,53 +168,44 @@ export function ConversationArtifactsDialog({
     setSelectedPath(path);
   }
 
+  if (!open) {
+    return null;
+  }
+
   return (
-    <DialogRoot open={open} onOpenChange={onOpenChange}>
-      {open ? (
-        <DialogContent className="conversation-artifacts-dialog" aria-describedby={undefined}>
-          <DialogTitle className="sr-only">{t("conversationArtifactsTitle")}</DialogTitle>
-          <header className="conversation-artifacts-head">
-            <div className="conversation-artifacts-heading">
-              <h2>{t("conversationArtifactsTitle")}</h2>
-              {!listingsLoading && !listingsError ? (
-                <span className="conversation-artifacts-count">
-                  {t("conversationArtifactsCount", { count: totalFiles })}
-                </span>
-              ) : null}
-            </div>
-            <div className="conversation-artifacts-scope" role="group" aria-label={t("conversationArtifactsScopeLabel")}>
-              <Button
-                size="md"
-                variant={scope === "recent" ? "primary" : "secondaryGray"}
-                aria-pressed={scope === "recent"}
-                onClick={() => setScope("recent")}
-              >
-                {t("conversationArtifactsScopeRecent")}
-              </Button>
-              <Button
-                size="md"
-                variant={scope === "all" ? "primary" : "secondaryGray"}
-                aria-pressed={scope === "all"}
-                onClick={() => setScope("all")}
-              >
-                {t("conversationArtifactsScopeAll")}
-              </Button>
-            </div>
-            <Button
-              className="icon-button"
-              iconOnly
-              size="lg"
-              variant="secondaryGray"
-              aria-label={t("close")}
-              data-tooltip={t("close")}
-              onClick={() => onOpenChange(false)}
-            >
-              <span className="icon-button-mark" aria-hidden="true">
-                ×
-              </span>
-            </Button>
-          </header>
-          <div className="conversation-artifacts-body">
+    <SideDrawer
+      className="conversation-artifacts-dialog"
+      closeLabel={t("close")}
+      label={t("conversationArtifactsTitle")}
+      onClose={() => onOpenChange(false)}
+      title={t("conversationArtifactsTitle")}
+      subtitle={
+        !listingsLoading && !listingsError
+          ? t("conversationArtifactsCount", { count: totalFiles })
+          : undefined
+      }
+      actions={
+        <div className="conversation-artifacts-scope" role="group" aria-label={t("conversationArtifactsScopeLabel")}>
+          <Button
+            size="sm"
+            variant={scope === "recent" ? "primary" : "secondaryGray"}
+            aria-pressed={scope === "recent"}
+            onClick={() => setScope("recent")}
+          >
+            {t("conversationArtifactsScopeRecent")}
+          </Button>
+          <Button
+            size="sm"
+            variant={scope === "all" ? "primary" : "secondaryGray"}
+            aria-pressed={scope === "all"}
+            onClick={() => setScope("all")}
+          >
+            {t("conversationArtifactsScopeAll")}
+          </Button>
+        </div>
+      }
+    >
+      <div className="conversation-artifacts-body">
             <div className="conversation-artifacts-list" role="listbox" aria-label={t("conversationArtifactsList")}>
               {listingsLoading ? (
                 <p className="conversation-artifacts-note">{t("resourcesWorkspaceFileLoading")}</p>
@@ -287,7 +279,6 @@ export function ConversationArtifactsDialog({
             <div className="conversation-artifacts-preview">
               <WorkspaceFilePreview
                 binaryText={t("resourcesWorkspaceBinary")}
-                closeText={t("close")}
                 codeText={t("workspacePreviewCodeTab")}
                 emptyFileText={t("resourcesWorkspaceEmptyFile")}
                 emptyHint={t("resourcesWorkspacePreviewHint")}
@@ -301,9 +292,7 @@ export function ConversationArtifactsDialog({
                 viewToggleLabel={t("workspacePreviewViewMode")}
               />
             </div>
-          </div>
-        </DialogContent>
-      ) : null}
-    </DialogRoot>
+      </div>
+    </SideDrawer>
   );
 }

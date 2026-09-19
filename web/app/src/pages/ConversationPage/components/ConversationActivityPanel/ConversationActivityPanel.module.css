@@ -1,6 +1,8 @@
 .panel {
-  position: relative;
-  width: min(var(--conversation-activity-panel-width, 640px), calc(100vw - 360px));
+  /* Sized against the panel it covers, not the viewport: it is absolutely
+     positioned inside the conversation now, so the conversation's width is the
+     only bound that means anything. */
+  width: min(var(--conversation-activity-panel-width, 640px), calc(100% - 96px));
   min-width: 0;
   min-height: 0;
   display: grid;

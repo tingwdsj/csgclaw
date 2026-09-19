@@ -5,18 +5,13 @@ import { checkModelProvider, createModelProvider, type ModelProviderPayload } fr
 import { patchCsgclawUserRequest } from "@/api/participants";
 import { createTranslator } from "@/shared/i18n";
 import {
-  agentMatchesUser,
-  isDirectConversation,
-  resolveConversationUser,
   upsertUserInData,
 } from "@/models/conversations";
 import {
-  isAgentRunning,
-  resolveAgentAvatarFallback,
   resolveAgentAvatarSource,
   resolveAgentChannelUserID,
 } from "@/models/agents";
-import { MANAGER_AGENT_ID, MANAGER_AGENT_NAME, MANAGER_PARTICIPANT_ID } from "@/shared/constants/agents";
+import { MANAGER_PARTICIPANT_ID } from "@/shared/constants/agents";
 import { WorkspacePaneTypes, WorkspaceTabs, paneFromLocation } from "@/models/routing";
 import { MODEL_PROVIDER_IDS, modelProviderCatalogForOpenCSGState } from "@/models/modelProviders";
 import { useWorkspaceUiStore } from "./workspaceUiStore";
@@ -44,7 +39,7 @@ import type { HubTemplate } from "@/models/hubWorkspace";
 import type { MCPServer, MCPServerPayload } from "@/models/mcp";
 import type { RemoteKnowledgeBase } from "@/models/knowledgeBases";
 import type { ModelProvider } from "@/models/modelProviders";
-import type { IMConversation, IMData, IMUser } from "@/models/conversations";
+import type { IMData, IMUser } from "@/models/conversations";
 import type { SkillSummary } from "@/models/skillhub";
 import { TurnNotificationModes } from "@/models/turnNotifications";
 import type { TurnNotificationMode } from "@/models/turnNotifications";
@@ -76,63 +71,6 @@ function initialsForIdentity(name: string) {
     return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
   }
   return trimmed.slice(0, 2).toUpperCase();
-}
-
-function resolveManagerDirectConversation(
-  rooms: readonly IMConversation[],
-  currentUserID: string,
-  managerAgent: AgentLike | null | undefined,
-  preferredConversationID = "",
-): IMConversation | null {
-  if (!currentUserID) {
-    return null;
-  }
-  const managerUserIDs = new Set(
-    [
-      resolveAgentChannelUserID(managerAgent),
-      managerAgent?.id,
-      managerAgent?.user_id,
-      MANAGER_PARTICIPANT_ID,
-      MANAGER_AGENT_ID,
-    ]
-      .map((value) => String(value ?? "").trim())
-      .filter(Boolean),
-  );
-  const candidates = rooms.filter(
-    (room) =>
-      isDirectConversation(room) &&
-      room.members.includes(currentUserID) &&
-      room.members.some((memberID) => memberID !== currentUserID && managerUserIDs.has(memberID)),
-  );
-  if (!candidates.length) {
-    return null;
-  }
-  // A user may hold several conversations with the same agent. Prefer the one
-  // they are reading (the floating chat follows it) and fall back to the first.
-  return candidates.find((room) => room.id === preferredConversationID) ?? candidates[0];
-}
-
-function resolveDirectConversationAgent(
-  conversation: IMConversation | null | undefined,
-  currentUserID: string,
-  usersById: Map<string, IMUser>,
-  agents: readonly AgentLike[],
-): AgentLike | null {
-  if (!conversation || !currentUserID || !isDirectConversation(conversation)) {
-    return null;
-  }
-  const otherMemberID = conversation.members.find((id) => id && id !== currentUserID) ?? "";
-  const directUser = resolveConversationUser(conversation, currentUserID, usersById);
-  return (
-    agents.find((item) => {
-      const channelUserID = resolveAgentChannelUserID(item);
-      return (
-        Boolean(otherMemberID && (item.id === otherMemberID || item.user_id === otherMemberID)) ||
-        Boolean(channelUserID && channelUserID === otherMemberID) ||
-        agentMatchesUser(item, directUser)
-      );
-    }) ?? null
-  );
 }
 
 function withLocalIdentity(data: IMData | null, fallbackName: string): IMData | null {
@@ -175,9 +113,7 @@ export function useWorkspaceController() {
   const setTurnNotificationMode = useWorkspaceUiStore((state) => state.setTurnNotificationMode);
   const showToolCalls = useWorkspaceUiStore((state) => state.showToolCalls);
   const setShowToolCalls = useWorkspaceUiStore((state) => state.setShowToolCalls);
-  const floatingChatOpen = useWorkspaceUiStore((state) => state.floatingChatOpen);
   const storedHubResourceType = useWorkspaceUiStore((state) => state.selectedHubResourceType);
-  const setFloatingChatOpen = useWorkspaceUiStore((state) => state.setFloatingChatOpen);
   const isSidebarCollapsed = useWorkspaceUiStore((state) => state.isSidebarCollapsed);
   const setIsSidebarCollapsed = useWorkspaceUiStore((state) => state.setIsSidebarCollapsed);
   const collapsedWorkspaceGroups = useWorkspaceUiStore((state) => state.collapsedWorkspaceGroups);
@@ -265,7 +201,6 @@ export function useWorkspaceController() {
     setActiveConversationId,
     rooms,
   });
-  const ignoreFloatingChatNavigation = useCallback(() => {}, []);
   const shell = useWorkspaceShellController({
     activePane,
     collapsedWorkspaceGroups,
@@ -410,16 +345,6 @@ export function useWorkspaceController() {
     },
     [agent.agentViewProps.hasUnsavedChanges, conversationProfileDetailAgentID, t],
   );
-  const managerDirectConversation = useMemo(
-    () =>
-      resolveManagerDirectConversation(
-        rooms,
-        displayData?.current_user_id ?? "",
-        agent.managerAgent,
-        activeConversationId,
-      ),
-    [activeConversationId, agent.managerAgent, displayData?.current_user_id, rooms],
-  );
   const participantWork = useParticipantWorkStatus({ agents, users: displayData?.users ?? [] });
   const conversation = useConversationController({
     activeConversationId,
@@ -455,8 +380,8 @@ export function useWorkspaceController() {
     onMessageAction: agent.handleMessageAction,
     onProviderLogin: agent.loginCLIProxyProvider,
     openCSGAuthGuard,
-    preferredFallbackConversationId: managerDirectConversation?.id ?? "",
     rooms,
+    selectConversationHome,
     selectComputer,
     selectConversation,
     setActiveConversationId,
@@ -498,61 +423,6 @@ export function useWorkspaceController() {
     },
     [requestTurnNotificationPermission, setTurnNotificationMode, turnNotificationPermission],
   );
-  const floatingChatTargetConversation = managerDirectConversation;
-  const floatingChatConversationID = floatingChatTargetConversation?.id ?? "";
-  const floatingChatRooms = useMemo(
-    () => (floatingChatTargetConversation ? [floatingChatTargetConversation] : []),
-    [floatingChatTargetConversation],
-  );
-  const floatingChatPane = useMemo(
-    () => ({ type: WorkspacePaneTypes.conversation, id: floatingChatConversationID }),
-    [floatingChatConversationID],
-  );
-  const floatingConversation = useConversationController({
-    activeConversationId: floatingChatConversationID,
-    activePane: floatingChatPane,
-    agents,
-    autoSelectFallbackConversation: false,
-    authBusyProvider: agent.cliproxyAuthBusy,
-    authStatuses: agent.cliproxyAuthStatuses,
-    connectorStatus: connectors.github,
-    gitlabConnectorStatus: connectors.gitlab,
-    connectorBusyAction: connectors.busyAction,
-    connectorBusyProvider: connectors.busyProvider,
-    connectorError: connectors.error,
-    connectorPending: connectors.pending,
-    onSaveConnectorConfig: connectors.saveGitHubConfig,
-    onConnectConnector: connectors.connectGitHub,
-    onDisconnectConnector: connectors.disconnectGitHub,
-    onDisconnectGitLabConnector: connectors.disconnectGitLab,
-    onManageConnector: connectors.manageGitHub,
-    onSaveGitLabConnectorConfig: connectors.saveGitLabConfig,
-    data: displayData,
-    locale,
-    managerProfile,
-    managerProfileIncomplete: agent.managerProfileIncomplete,
-    managerRuntimeUnavailable: agent.managerRuntimeUnavailable,
-    managerRuntimeWarning: agent.managerRuntimeWarning,
-    messageActionBusy: agent.messageActionBusy,
-    messageActionFeedback: agent.messageActionFeedback,
-    hasObservedWorkLease: participantWork.hasObservedWorkLease,
-    stopWorkingTurn: participantWork.stopWorkingTurn,
-    workingParticipantsForRoom: participantWork.workingParticipantsForRoom,
-    messageListActive: floatingChatOpen,
-    navigatePane: ignoreFloatingChatNavigation,
-    onMessageAction: agent.handleMessageAction,
-    onProviderLogin: agent.loginCLIProxyProvider,
-    openCSGAuthGuard,
-    rooms: floatingChatRooms,
-    selectComputer: ignoreFloatingChatNavigation,
-    selectConversation: ignoreFloatingChatNavigation,
-    setActiveConversationId: ignoreFloatingChatNavigation,
-    setBootstrapData,
-    showToolCalls,
-    setShowToolCalls,
-    t,
-    theme,
-  });
   const closeThreadPanel = conversation.conversationViewProps.onCloseThread;
   const openConversationAgentDetail = useCallback(
     (item: AgentLike | null | undefined, trigger?: HTMLElement | null) => {
@@ -578,7 +448,6 @@ export function useWorkspaceController() {
     agents,
     onAgentTurnNotificationEvent: handleTurnNotificationEvent,
     onConversationEvent: conversation.handleRealtimeEvent,
-    onFloatingConversationEvent: floatingConversation.handleRealtimeEvent,
     onParticipantWorkEvent: participantWork.handleRealtimeEvent,
     onRefreshAgentState: agent.refreshAgentState,
     onUpgradeStatusChange: upgrade.handleUpgradeStatusChange,
@@ -589,10 +458,7 @@ export function useWorkspaceController() {
   });
   const profilePreview = useProfilePreviewController({
     agentItems: agent.agentItems,
-    closeConversationTools: () => {
-      conversation.closeConversationTools();
-      floatingConversation.closeConversationTools();
-    },
+    closeConversationTools: conversation.closeConversationTools,
     openAgentDirectMessage: agent.openAgentDirectMessage,
     selectAgent,
     t,
@@ -737,39 +603,6 @@ export function useWorkspaceController() {
     [selectedHuman, setBootstrapData, t],
   );
   const humanDescriptionBusy = Boolean(selectedHuman?.id && humanDescriptionBusyID === selectedHuman.id);
-  const floatingChatAgent = useMemo(
-    () =>
-      resolveDirectConversationAgent(
-        floatingChatTargetConversation,
-        displayData?.current_user_id ?? "",
-        conversation.usersById,
-        agent.agentItems,
-      ),
-    [agent.agentItems, conversation.usersById, displayData?.current_user_id, floatingChatTargetConversation],
-  );
-  const floatingChatUser =
-    floatingChatTargetConversation && displayData?.current_user_id
-      ? (resolveConversationUser(floatingChatTargetConversation, displayData.current_user_id, conversation.usersById) ??
-        null)
-      : null;
-  const floatingChatTitle =
-    floatingChatUser?.name || floatingChatAgent?.name || agent.managerAgent?.name || MANAGER_AGENT_NAME;
-  const floatingChatAvatar = floatingChatUser?.avatar || floatingChatAgent?.avatar || null;
-  const floatingChatAvatarFallback = floatingChatAgent
-    ? resolveAgentAvatarFallback(floatingChatAgent, conversation.usersById)
-    : initialsForIdentity(floatingChatTitle);
-  const floatingChatConversation = floatingConversation.conversationViewProps.conversation;
-  const floatingChatConversationProps = floatingChatConversation
-    ? {
-        ...floatingConversation.conversationViewProps,
-        agents: agent.agentItems,
-        conversation: floatingChatConversation,
-        onPreviewUser: profilePreview.openParticipantPreview,
-        showInviteAction: false,
-        threadDisplay: "dialog" as const,
-      }
-    : null;
-
   const selectHubTemplate = useCallback(
     (item: HubTemplate | null | undefined) => {
       if (!item?.id) {
@@ -1019,17 +852,6 @@ export function useWorkspaceController() {
     modelProviders,
     modelProvidersLoaded,
     refreshWorkspaceModelProviders,
-    floatingChatProps: {
-      avatar: floatingChatAvatar,
-      avatarFallback: floatingChatAvatarFallback,
-      chatProps: floatingChatConversationProps,
-      locale,
-      online: floatingChatAgent ? isAgentRunning(floatingChatAgent) : Boolean(floatingChatUser?.is_online),
-      open: floatingChatOpen,
-      t,
-      title: floatingChatTitle,
-      onOpenChange: setFloatingChatOpen,
-    },
     sidebarProps: {
       isSidebarCollapsed,
       onCollapseSidebar: () => setIsSidebarCollapsed(true),

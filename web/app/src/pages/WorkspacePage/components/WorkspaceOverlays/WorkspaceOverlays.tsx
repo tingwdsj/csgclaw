@@ -1,8 +1,6 @@
 import { OpenCSGConnectionDialog } from "@/components/business/OpenCSGConnectionDialog";
 import { useWorkspaceControllerContext } from "@/hooks/workspace";
-import { workspaceShowsFloatingChat } from "@/models/routing";
 import { AuthLoginNotice } from "../AuthLoginNotice";
-import { FloatingChat } from "../FloatingChat";
 import { ProfilePreviewPopover } from "../ProfilePreviewPopover";
 import {
   AgentProfileModal,
@@ -17,7 +15,6 @@ import {
 export function WorkspaceOverlays() {
   const controller = useWorkspaceControllerContext();
   const closeLabel = controller.sidebarProps?.t?.("close") || "Close";
-  const showFloatingChat = workspaceShowsFloatingChat(controller.activePane);
 
   return (
     <>
@@ -29,7 +26,6 @@ export function WorkspaceOverlays() {
       {controller.openCSGLoginRequiredDialogProps ? (
         <OpenCSGConnectionDialog {...controller.openCSGLoginRequiredDialogProps} />
       ) : null}
-      {showFloatingChat && controller.floatingChatProps ? <FloatingChat {...controller.floatingChatProps} /> : null}
       {controller.profilePreviewProps ? <ProfilePreviewPopover {...controller.profilePreviewProps} /> : null}
       {controller.createRoomModalProps ? <CreateRoomModal {...controller.createRoomModalProps} /> : null}
       {controller.createModelProviderModalProps ? (

@@ -2754,8 +2754,14 @@ button.message-file-attachment {
   background: var(--white);
 }
 
+/* The reader's own messages stay narrow: they are short, and they sit on the
+   side they were sent from. An agent's answer is the thing being read, and it
+   was stopping at 840px inside a panel twice that wide — wrapping early while
+   half the width went unused. It runs to the far edge of the message column
+   now, which is where the reader's own avatar sits. */
 .message-row:not(.own) {
   align-self: flex-start;
+  max-width: 100%;
 }
 
 .message-row > .avatar.avatar-button {
@@ -2790,7 +2796,7 @@ button.message-file-attachment {
 .message-row:not(.own) .message-card {
   flex: 0 1 auto;
   width: fit-content;
-  max-width: min(760px, calc(100% - 52px));
+  max-width: min(1240px, calc(100% - 52px));
 }
 
 .message-row:not(.own) .message-meta {

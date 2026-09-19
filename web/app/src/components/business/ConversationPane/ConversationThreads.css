@@ -10,20 +10,9 @@
   grid-template-columns: minmax(0, 1fr) minmax(320px, 29vw);
 }
 
-.chat-panel:has(> .conversation-activity-panel) {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
 .chat-panel.has-thread-panel > .chat-header,
 .chat-panel.has-thread-panel > .messages,
 .chat-panel.has-thread-panel > .composer {
-  grid-column: 1;
-  min-width: 0;
-}
-
-.chat-panel:has(> .conversation-activity-panel) > .chat-header,
-.chat-panel:has(> .conversation-activity-panel) > .messages,
-.chat-panel:has(> .conversation-activity-panel) > .composer {
   grid-column: 1;
   min-width: 0;
 }
@@ -33,13 +22,29 @@
   grid-row: 1 / 4;
 }
 
+/* Covers the conversation rather than docking beside it. Docking narrowed the
+   messages every time it opened, so looking something up reflowed the thing
+   you were reading — and the panel is a view *of* that conversation, not a
+   second column of it. */
 .chat-panel > .conversation-activity-panel {
-  grid-column: 2;
-  grid-row: 1 / 4;
+  position: absolute;
+  inset: 0 0 0 auto;
 }
 
 .message-row {
   max-width: min(100%, 76%, 840px);
+}
+
+/* Scoped to the panel so it outranks the base row rule wherever that one is
+   written: several files size `.message-row`, and one of them sets a `width`
+   rather than a `max-width`, so a plain override loses on order. */
+.chat-panel .message-row:not(.own) {
+  width: auto;
+  max-width: 100%;
+}
+
+.chat-panel .message-row:not(.own) .message-card {
+  max-width: min(1240px, calc(100% - 52px));
 }
 
 .message-card {

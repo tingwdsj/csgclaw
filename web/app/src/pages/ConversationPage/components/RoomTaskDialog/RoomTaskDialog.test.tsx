@@ -64,19 +64,18 @@ function Fixture({ initial = "", error = "" }: { initial?: string; error?: strin
         loading={false}
         error={error}
         onClose={() => select("")}
-        onRestoreFocus={() => anchor.current?.focus()}
       />
     </>
   );
 }
 describe("RoomTaskDialog", () => {
-  it("opens from a small reference, keeps the draft, closes with Escape and restores focus", async () => {
+  it("opens from a small reference as a drawer, keeps the draft, closes with Escape and restores focus", async () => {
     const user = userEvent.setup();
     render(<Fixture />);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
     const reference = screen.getByRole("button", { name: /roomTaskView.*Portal.*0\/2/ });
     await user.click(reference);
-    const dialog = screen.getByRole("dialog", { name: "Portal" });
+    const dialog = screen.getByRole("complementary", { name: "Portal" });
     expect(within(dialog).getByText("#old")).toBeVisible();
     expect(within(dialog).getByText("#dev")).toBeVisible();
     expect(within(dialog).getByText("#qa")).toBeVisible();
@@ -85,28 +84,29 @@ describe("RoomTaskDialog", () => {
     expect(within(dialog).queryByText("Build artifact")).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "roomTasksAll" })).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Chat draft" })).toHaveValue("Keep my draft");
     expect(reference).toHaveFocus();
   });
   it("resolves child links to the parent checklist without nested details or back navigation", () => {
     render(<Fixture initial="dev" />);
-    const dialog = screen.getByRole("dialog", { name: "Portal" });
+    const dialog = screen.getByRole("complementary", { name: "Portal" });
     expect(within(dialog).getByText("Build")).toBeVisible();
     expect(within(dialog).getByText("Test")).toBeVisible();
     expect(within(dialog).queryByText("Build artifact")).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "roomTasksAll" })).not.toBeInTheDocument();
   });
-  it("uses a compact close button without a redundant refresh action", () => {
+  it("closes from the header without a redundant refresh action", () => {
     render(<Fixture initial="old" />);
-    const dialog = screen.getByRole("dialog", { name: "Portal" });
-    const close = within(dialog).getByRole("button", { name: "close" });
-    expect(close).toHaveClass("btn-sm", "csg-icon-button");
+    const dialog = screen.getByRole("complementary", { name: "Portal" });
+    // The same close button every drawer and dialog wears, so the two are not
+    // each inventing their own.
+    expect(within(dialog).getByRole("button", { name: "close" })).toHaveClass("csg-dialog-close");
     expect(within(dialog).queryByRole("button", { name: "tasksRefreshShort" })).not.toBeInTheDocument();
   });
   it("shows room parents and their child states directly in the room overview", () => {
     render(<Fixture initial="list" />);
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("complementary");
     expect(within(dialog).getByText("Portal")).toBeVisible();
     expect(within(dialog).getByText("Second goal")).toBeVisible();
     expect(within(dialog).getByText("Build")).toBeVisible();
@@ -114,7 +114,7 @@ describe("RoomTaskDialog", () => {
   });
   it("shows an unavailable reference without opening an unrelated task", () => {
     render(<Fixture initial="missing" error="Offline" />);
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("complementary");
     expect(within(dialog).getByText("roomTaskNotFound")).toBeVisible();
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Offline");
     expect(within(dialog).queryByText("Portal")).not.toBeInTheDocument();
@@ -137,7 +137,6 @@ it("shows a partial outcome in the header while leaving reports out of the check
       loading={false}
       error=""
       onClose={() => {}}
-      onRestoreFocus={() => {}}
     />,
   );
   expect(screen.getByText("已结束（有遗留）")).toBeVisible();

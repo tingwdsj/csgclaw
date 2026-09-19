@@ -1,53 +1,19 @@
+/* A drawer rather than a window: the file browser is wide, and it is opened
+   about the conversation behind it. */
 .conversation-artifacts-dialog {
-  display: flex;
-  flex-direction: column;
-  width: min(1080px, calc(100vw - 88px));
-  height: min(700px, calc(100vh - 88px));
-  padding: 0;
-  overflow: hidden;
+  --side-drawer-width: 860px;
 }
 
-.conversation-artifacts-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex: none;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-.conversation-artifacts-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-}
-
-.conversation-artifacts-heading h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.conversation-artifacts-count {
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Push the scope switch and the close button to the right edge. */
 .conversation-artifacts-scope {
   display: flex;
   gap: 6px;
-  margin-left: auto;
 }
 
 .conversation-artifacts-body {
   display: grid;
-  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
-  flex: 1 1 auto;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
   min-height: 0;
+  overflow: hidden;
 }
 
 /* Grid children default to `min-width: auto`, so one long path would widen the

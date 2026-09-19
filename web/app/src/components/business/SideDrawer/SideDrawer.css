@@ -1,0 +1,100 @@
+.side-drawer {
+  /* Absolute rather than docked: the panel covers the right part of whatever
+     it is opened over instead of pushing it narrower, so the conversation
+     keeps its width and its scroll position while you look something up. */
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 6;
+  width: min(var(--side-drawer-width, 520px), calc(100% - 96px));
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: -16px 0 40px color-mix(in srgb, var(--gray-900) 18%, transparent);
+  animation: side-drawer-slide-in 160ms ease;
+}
+
+.side-drawer:focus {
+  outline: none;
+}
+
+.side-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding: 14px 16px 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.side-drawer-heading {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.side-drawer-heading h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-drawer-heading p {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-drawer-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.side-drawer-body {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+@keyframes side-drawer-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-drawer {
+    animation: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .side-drawer {
+    width: 100%;
+    border-left: 0;
+  }
+}

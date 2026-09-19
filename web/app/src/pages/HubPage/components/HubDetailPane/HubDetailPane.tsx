@@ -2654,7 +2654,6 @@ export function HubDetailPane({
                       previewText={t("workspacePreviewPreviewTab")}
                       codeText={t("workspacePreviewCodeTab")}
                       viewToggleLabel={t("workspacePreviewViewMode")}
-                      closeText={t("close")}
                       truncatedText={t("workspacePreviewTruncated")}
                     />
                   </div>
@@ -2797,7 +2796,6 @@ export function HubDetailPane({
                     previewText={t("workspacePreviewPreviewTab")}
                     codeText={t("workspacePreviewCodeTab")}
                     viewToggleLabel={t("workspacePreviewViewMode")}
-                    closeText={t("close")}
                     truncatedText={t("workspacePreviewTruncated")}
                   />
                 </div>

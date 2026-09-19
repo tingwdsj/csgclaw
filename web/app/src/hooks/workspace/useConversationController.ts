@@ -455,6 +455,7 @@ export function useConversationController({
   preferredFallbackConversationId = "",
   rooms,
   selectComputer,
+  selectConversationHome,
   selectConversation,
   setActiveConversationId,
   setBootstrapData,
@@ -1730,7 +1731,6 @@ export function useConversationController({
 
     await deleteRoomRequest(roomID);
 
-    const remainingRooms = rooms.filter((item) => item.id !== roomID);
     setBootstrapData((current) => removeConversationFromData(current, roomID));
     setDraftsByConversationId((current) => {
       if (!current[roomID]) {
@@ -1744,14 +1744,11 @@ export function useConversationController({
     setThreadAttachmentDraftsByKey((current) => clearAttachmentDraftsForConversation(current, roomID));
     setComposerError("", roomID);
     setSubmitError("");
+    // Deleting the conversation you are reading lands on the Manager's own
+    // screen rather than on whichever conversation happened to be next in the
+    // list: picking the work back up is your call, not an alphabetical one.
     if (activeConversationId === roomID) {
-      const nextID = remainingRooms[0]?.id ?? "";
-      if (nextID) {
-        selectConversation(nextID, { replace: true });
-      } else {
-        setActiveConversationId("");
-        selectComputer({ replace: true });
-      }
+      selectConversationHome({ replace: true });
     }
   }
 
