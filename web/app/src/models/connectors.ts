@@ -2,6 +2,13 @@ export const GITHUB_CONNECTOR_PROVIDER = "github";
 export const GITLAB_CONNECTOR_PROVIDER = "gitlab";
 export const DEFAULT_GITHUB_CONNECTOR_SCOPES = ["repo", "read:user", "user:email"] as const;
 
+/**
+ * What a connector is doing right now. Lives with the model because both the
+ * controller that performs the request and the surfaces that render its state
+ * need to name it.
+ */
+export type ConnectorBusyAction = "connect" | "disconnect" | "manage" | "save" | "";
+
 export type ConnectorAccount = {
   avatar_url: string;
   email: string;

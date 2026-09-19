@@ -17,6 +17,7 @@ const labels: Record<string, string> = {
   resourcesConnectorAppsDescription: "Sign in once and every agent can use it.",
   resourcesConnectorAppAdded: "Added",
   resourcesConnectorAppNotAdded: "Not added",
+  resourcesConnectorSearchPlaceholder: "Search connectors",
   resourcesConnectorsSection: "Connectors",
   resourcesConnectorPageSubtitle: "Apps, MCP servers, and knowledge bases.",
   resourcesKnowledgeBasesLabel: "Knowledge bases",
@@ -24,23 +25,33 @@ const labels: Record<string, string> = {
   resourcesKnowledgeBasesEmptyHint: "Only knowledge bases you can use appear here.",
   resourcesKnowledgeBaseAdded: "Added to MCP",
   resourcesKnowledgeBaseAvailable: "Available",
-  resourcesKnowledgeBaseSearchPlaceholder: "Search knowledge bases",
   resourcesMCPLabel: "MCP",
   resourcesMCPEmpty: "No MCP servers yet",
   resourcesMCPEmptyHint: "Use Add above.",
   resourcesMCPLoading: "Loading MCP servers…",
-  resourcesMCPSearchPlaceholder: "Search MCP servers",
   resourcesSkillAllFilter: "All",
   resourcesSkillLocalFilter: "Local",
   resourcesSkillRemoteFilter: "Remote",
   resourcesSkillsLabel: "Skills",
   resourcesTemplatesSection: "Templates",
   resourcesLoading: "Loading…",
+  workspaceSearchNoResults: "No results",
   connectorGitHub: "GitHub",
   connectorGitLab: "GitLab",
+  connectorConnected: "Connected",
+  connectorConnecting: "Connecting",
+  connectorDisconnecting: "Disconnecting",
   connectorNotConnected: "Not connected",
+  connectorConnect: "Connect",
+  connectorCancelConnect: "Cancel",
+  connectorManage: "Manage",
+  connectorDisconnect: "Disconnect",
+  connectorEdit: "Edit",
+  connectorAddPresetMCP: "Configure",
+  connectorOpenPresetMCP: "Open",
   connectorGitHubDescription: "Repositories, issues, and pull requests",
   connectorGitLabDescription: "Repositories and merge requests",
+  connectorGitHubConnectedAs: "Connected as {user}",
   connectorFeishuMCP: "Feishu MCP",
   connectorFeishuMCPDescription: "Read and write Feishu docs and messages",
 };
@@ -66,19 +77,40 @@ const disconnected = {
   updated_at: "",
 };
 
-function renderPane(selectedResourceType?: string, onSelectResourceType = vi.fn()) {
+type ConnectorOverrides = {
+  busyAction?: string;
+  busyProvider?: string;
+  github?: Record<string, unknown>;
+  gitlab?: Record<string, unknown>;
+  pending?: boolean;
+};
+
+function renderPane(
+  selectedResourceType?: string,
+  onSelectResourceType = vi.fn(),
+  connectors: ConnectorOverrides = {},
+  detailPaneProps: Record<string, unknown> = {},
+) {
+  const onDisconnectGitHub = vi.fn();
+  const onDisconnectGitLab = vi.fn();
   render(
     <HubDetailPane
       t={t}
       appConnectors={
         {
-          github: { ...disconnected, name: "GitHub", provider: "github" },
-          gitlab: { ...disconnected, name: "GitLab", provider: "gitlab" },
+          busyAction: "",
+          busyProvider: "",
+          github: { ...disconnected, name: "GitHub", provider: "github", ...connectors.github },
+          gitlab: { ...disconnected, name: "GitLab", provider: "gitlab", ...connectors.gitlab },
           gitlabError: "",
           gitlabSaving: false,
           onConnectGitHub: vi.fn(),
+          onDisconnectGitHub,
+          onDisconnectGitLab,
           onManageGitHub: vi.fn(),
           onSaveGitLab: vi.fn(),
+          pending: false,
+          ...connectors,
         } as never
       }
       hub={
@@ -92,16 +124,17 @@ function renderPane(selectedResourceType?: string, onSelectResourceType = vi.fn(
             selectedResourceType,
             skills: [],
             templates: [],
+            ...detailPaneProps,
           },
         } as never
       }
       onSelectResourceType={onSelectResourceType}
     />,
   );
-  return onSelectResourceType;
+  return { onDisconnectGitHub, onDisconnectGitLab, onSelectResourceType };
 }
 
-describe("HubDetailPane resource tabs", () => {
+describe("HubDetailPane connector page", () => {
   it("offers the area's three views as peers of one another", () => {
     renderPane("template");
 
@@ -123,11 +156,11 @@ describe("HubDetailPane resource tabs", () => {
   });
 
   it("opens connectors on apps when you arrive from another view", async () => {
-    const onSelect = renderPane("template");
+    const { onSelectResourceType } = renderPane("template");
 
     await userEvent.click(screen.getByRole("tab", { name: "Connectors" }));
 
-    expect(onSelect).toHaveBeenCalledWith("mcp");
+    expect(onSelectResourceType).toHaveBeenCalledWith("mcp");
   });
 
   it("shows the same page whichever connector resource type the route names", () => {
@@ -160,6 +193,39 @@ describe("HubDetailPane resource tabs", () => {
     expect(screen.getByRole("menuitem", { name: /Add knowledge base/ })).toBeInTheDocument();
   });
 
+  it("narrows every list through the one search on the page", async () => {
+    const user = userEvent.setup();
+    renderPane(
+      "mcp",
+      vi.fn(),
+      {},
+      {
+        knowledgeBases: {
+          items: [{ id: "kb", name: "Investment handbook", description: "Research notes" }],
+        },
+      },
+    );
+
+    await user.type(screen.getByRole("searchbox", { name: "Search connectors" }), "investment");
+
+    // The two lists with nothing matching are gone rather than left standing
+    // there empty; the one that matched is what is left.
+    expect(screen.queryByRole("heading", { name: /^Apps/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^MCP/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Knowledge bases/ })).toBeInTheDocument();
+    expect(screen.getByText("Investment handbook")).toBeInTheDocument();
+  });
+
+  it("says nothing matched rather than showing three empty lists", async () => {
+    const user = userEvent.setup();
+    renderPane("mcp");
+
+    await user.type(screen.getByRole("searchbox", { name: "Search connectors" }), "nothing-like-this");
+
+    expect(screen.getByText("No results")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Apps/ })).not.toBeInTheDocument();
+  });
+
   it("keeps the connector bands out of the other views", () => {
     // Templates and skills have no apps or knowledge bases, so nothing of the
     // connector page may appear there.
@@ -168,10 +234,79 @@ describe("HubDetailPane resource tabs", () => {
     expect(screen.queryByRole("heading", { name: /^Knowledge bases/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /^Apps/ })).not.toBeInTheDocument();
   });
+});
 
-  it("counts a vendor MCP preset it does not have yet, and links it to the server once it does", () => {
+/**
+ * An app is a connection CSGClaw holds with an outside service, so what the
+ * card offers depends on where that connection is: nothing yet, a round trip
+ * through the vendor, or live. "Not connected" alone collapsed the first two
+ * into one, which is exactly when the reader most needs to tell them apart.
+ */
+describe("HubDetailPane app connection state", () => {
+  it("offers to connect an app that has never been connected", () => {
     renderPane("mcp");
 
-    expect(screen.getByRole("button", { name: /Feishu MCP/ })).toHaveTextContent("Not added");
+    const github = screen.getByText("GitHub").closest('[class*="hub-skill-list-card"]') as HTMLElement;
+    expect(github).toHaveTextContent("Not connected");
+    expect(within(github).getByRole("button", { name: "Connect" })).toBeInTheDocument();
+  });
+
+  it("says it is connecting, and offers to call the round trip off", () => {
+    renderPane("mcp", vi.fn(), { pending: true });
+
+    const github = screen.getByText("GitHub").closest('[class*="hub-skill-list-card"]') as HTMLElement;
+    expect(github).toHaveTextContent("Connecting");
+    expect(within(github).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(within(github).queryByRole("button", { name: "Connect" })).not.toBeInTheDocument();
+  });
+
+  it("shows who a connected app is connected as, and both ways out", () => {
+    renderPane("mcp", vi.fn(), {
+      github: { connected: true, account: { login: "octocat" } },
+    });
+
+    const github = screen.getByText("GitHub").closest('[class*="hub-skill-list-card"]') as HTMLElement;
+    expect(github).toHaveTextContent("Connected as octocat");
+    expect(within(github).getByRole("button", { name: "Manage" })).toBeInTheDocument();
+    expect(within(github).getByRole("button", { name: "Disconnect" })).toBeInTheDocument();
+  });
+
+  it("cancels a connect by disconnecting, which is what clears the pending authorization", async () => {
+    const { onDisconnectGitHub } = renderPane("mcp", vi.fn(), { pending: true });
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(onDisconnectGitHub).toHaveBeenCalledOnce();
+  });
+
+  it("tells a connecting app apart from a disconnecting one", () => {
+    renderPane("mcp", vi.fn(), { busyAction: "disconnect" });
+
+    expect(screen.getByText("GitHub").closest('[class*="hub-skill-list-card"]') as HTMLElement).toHaveTextContent(
+      "Disconnecting",
+    );
+  });
+
+  it("keeps GitLab's busy state on GitLab", () => {
+    // GitLab is the only provider that names itself while it works, so this is
+    // also the check that GitHub is not swept up by it.
+    renderPane("mcp", vi.fn(), { busyAction: "disconnect", busyProvider: "gitlab" });
+
+    expect(screen.getByText("GitHub").closest('[class*="hub-skill-list-card"]') as HTMLElement).toHaveTextContent(
+      "Not connected",
+    );
+    expect(screen.getByText("GitLab").closest('[class*="hub-skill-list-card"]') as HTMLElement).toHaveTextContent(
+      "Disconnecting",
+    );
+  });
+
+  it("offers a vendor MCP preset as a configuration to add, not as a connection", () => {
+    renderPane("mcp");
+
+    const feishu = screen.getByText("Feishu MCP").closest('[class*="hub-skill-list-card"]') as HTMLElement;
+    expect(feishu).toHaveTextContent("Not added");
+    // Not the header's Add: this one opens the configuration form, because the
+    // App ID and secret are the user's to fill in.
+    expect(within(feishu).getByRole("button", { name: "Configure" })).toBeInTheDocument();
   });
 });

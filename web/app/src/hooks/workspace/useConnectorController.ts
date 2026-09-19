@@ -20,7 +20,12 @@ import {
   normalizeConnectorStatus,
   normalizeOAuthStartResponse,
 } from "@/models/connectors";
-import type { ConnectorConfigDraft, ConnectorStatus, GitLabConnectorConfigDraft } from "@/models/connectors";
+import type {
+  ConnectorBusyAction,
+  ConnectorConfigDraft,
+  ConnectorStatus,
+  GitLabConnectorConfigDraft,
+} from "@/models/connectors";
 import type { TranslateFn } from "@/models/conversations";
 import { prepareOAuthNavigation } from "@/shared/platform/externalNavigation";
 import { workspaceQueryKeys } from "./workspaceQueries";
@@ -29,7 +34,7 @@ const GITHUB_CONNECTOR_LOGIN_PENDING_STORAGE_KEY = "csgclaw.connectors.github.lo
 const LOGIN_POLL_INTERVAL_MS = 2000;
 const LOGIN_POLL_TIMEOUT_MS = 120000;
 
-export type ConnectorBusyAction = "connect" | "disconnect" | "manage" | "save" | "";
+export type { ConnectorBusyAction };
 
 export type ConnectorController = {
   busy: boolean;

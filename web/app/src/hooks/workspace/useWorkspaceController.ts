@@ -1174,13 +1174,18 @@ export function useWorkspaceController() {
       onCreateFromTemplate: openCreateAgentFromTemplate,
       onSelectResourceType: selectResourceArea,
       appConnectors: {
+        busyAction: connectors.busyAction,
+        busyProvider: connectors.busyProvider,
         github: connectors.github,
         gitlab: connectors.gitlab,
         gitlabError: connectors.error,
         gitlabSaving: connectors.busy && connectors.busyAction === "save",
         onConnectGitHub: connectors.connectGitHub,
+        onDisconnectGitHub: connectors.disconnectGitHub,
+        onDisconnectGitLab: connectors.disconnectGitLab,
         onManageGitHub: connectors.manageGitHub,
         onSaveGitLab: connectors.saveGitLabConfig,
+        pending: connectors.pending,
       },
     },
     agentViewProps: {

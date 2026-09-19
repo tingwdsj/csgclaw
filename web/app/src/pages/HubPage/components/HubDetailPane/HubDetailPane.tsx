@@ -23,10 +23,15 @@ import {
   Server,
   Trash2,
 } from "lucide-react";
-import { SidebarMcpIcon, SidebarPuzzlePiece02Icon } from "@/components/ui/Icons";
+import { ConnectorGitLabIcon, IconImage, SidebarKnowledgeBaseIcon, SidebarMcpIcon, SidebarPuzzlePiece02Icon } from "@/components/ui/Icons";
 import { GitLabConnectorDialog } from "@/components/business/ConnectorConfig";
-import type { ConnectorStatus, GitLabConnectorConfigDraft, PresetAppMCP } from "@/models/connectors";
-import { PRESET_APP_MCPS, findPresetAppMCPServer } from "@/models/connectors";
+import type {
+  ConnectorBusyAction,
+  ConnectorStatus,
+  GitLabConnectorConfigDraft,
+  PresetAppMCP,
+} from "@/models/connectors";
+import { GITLAB_CONNECTOR_PROVIDER, PRESET_APP_MCPS, findPresetAppMCPServer } from "@/models/connectors";
 import { KnowledgeBaseDiscoveryDialog } from "@/pages/WorkspacePage/components/WorkspaceSidebar/KnowledgeBaseDiscoveryDialog";
 import { formatRuntimeKindLabel, isBuiltinOpenClawWorkerTemplate } from "@/models/agents";
 import {
@@ -98,7 +103,6 @@ const EMPTY_WORKSPACE_ENTRIES: readonly WorkspaceEntry[] = [];
 type TemplateDetailTabID = "profile" | "instructions" | "memory" | "skills" | "mcp";
 type SkillFilterTabID = "all" | "remote" | "local";
 type TemplateFilterTabID = SkillFilterTabID | "builtin";
-type KnowledgeFilterTabID = "all" | "available" | "added";
 
 type TemplateSkillSummary = {
   description: string;
@@ -342,63 +346,6 @@ function templateMatchesFilter(template: HubTemplate, filter: TemplateFilterTabI
   return sourceKind === "remote";
 }
 
-function mcpMatchesQuery(server: MCPServer, query: string): boolean {
-  const normalizedQuery = query.trim().toLocaleLowerCase();
-  if (!normalizedQuery) {
-    return true;
-  }
-  return [server.name, server.description, mcpServerDescription(server.config), JSON.stringify(server.config)].some(
-    (value) =>
-      String(value || "")
-        .toLocaleLowerCase()
-        .includes(normalizedQuery),
-  );
-}
-
-function mcpMatchesFilter(server: MCPServer, filter: SkillFilterTabID): boolean {
-  if (filter === "all") {
-    return true;
-  }
-  const configType = String(server.config?.type || server.config?.transport || "")
-    .trim()
-    .toLocaleLowerCase();
-  const isRemote = configType.includes("remote") || Boolean(server.config?.url);
-  return filter === "remote" ? isRemote : !isRemote;
-}
-
-function knowledgeBaseMatchesQuery(item: RemoteKnowledgeBase, query: string): boolean {
-  const normalizedQuery = query.trim().toLocaleLowerCase();
-  if (!normalizedQuery) {
-    return true;
-  }
-  return [item.id, item.name, item.description, item.configuredMCPName, item.contentID].some((value) =>
-    String(value || "")
-      .toLocaleLowerCase()
-      .includes(normalizedQuery),
-  );
-}
-
-function knowledgeBaseMatchesFilter(item: RemoteKnowledgeBase, filter: KnowledgeFilterTabID): boolean {
-  if (filter === "all") {
-    return true;
-  }
-  if (filter === "added") {
-    return Boolean(item.configuredMCPName);
-  }
-  return item.availability === "available";
-}
-
-function knowledgeFilterLabel(filter: KnowledgeFilterTabID, t: TranslateFn): string {
-  switch (filter) {
-    case "available":
-      return t("resourcesKnowledgeBaseAvailable");
-    case "added":
-      return t("resourcesKnowledgeBaseAdded");
-    default:
-      return t("resourcesSkillAllFilter");
-  }
-}
-
 function ResourceFeaturedIcon({ children }: { children: ReactNode }) {
   return (
     <span className={moduleClassNames("hub-skill-featured-icon")} aria-hidden="true">
@@ -446,22 +393,13 @@ function ResourceSearchField({
  * their headings — a second row of tabs above them read as a peer of the area
  * tabs, which is what made "Apps / Knowledge bases" so hard to place.
  */
-function ConnectorSectionHeading({
-  children,
-  count,
-  title,
-}: {
-  children?: ReactNode;
-  count: number;
-  title: string;
-}) {
+function ConnectorSectionHeading({ count, title }: { count: number; title: string }) {
   return (
     <div className={moduleClassNames("hub-connector-section-head")}>
       <h2 className={moduleClassNames("hub-connector-section-title")}>
         {title}
         <span className={moduleClassNames("hub-connector-section-count")}>{count}</span>
       </h2>
-      {children}
     </div>
   );
 }
@@ -475,38 +413,77 @@ type ConnectorAddChoice = {
 };
 
 /**
- * An app row whose app is really an MCP server. Before it is installed the row
- * opens the create dialog seeded with that vendor's configuration; afterwards
- * it opens the server's own detail, because at that point there is nothing left
- * for the row to do but show you what you already have.
+ * A badge carrying a connector's state, in the same pill every card uses.
+ *
+ * The dot is the whole difference: green when a connection is live, amber and
+ * spinning while something is in flight, grey when there is nothing yet. An app
+ * that is mid-authorisation and an app that has never been touched are not the
+ * same thing to look at, and a bare "not connected" made them the same.
  */
-function PresetAppMCPRow({
-  installed,
-  onOpenDetail,
-  onStartFromPreset,
-  preset,
-  t,
+function ConnectorStateBadge({
+  label,
+  tone,
 }: {
-  installed: MCPServer | null;
-  onOpenDetail: (server: MCPServer) => void;
-  onStartFromPreset: (preset: PresetAppMCP) => void;
-  preset: PresetAppMCP;
-  t: TranslateFn;
+  label: string;
+  tone: "connected" | "idle" | "pending";
 }) {
   return (
-    <button
-      type="button"
-      className={moduleClassNames("hub-connector-app-row")}
-      onClick={() => (installed ? onOpenDetail(installed) : onStartFromPreset(preset))}
+    <span
+      className={moduleClassNames("hub-template-source-badge", "hub-connector-state-badge", `is-${tone}`)}
     >
-      <span className={moduleClassNames("hub-connector-app-copy")}>
-        <span className={moduleClassNames("hub-connector-app-name")}>{t(preset.labelKey)}</span>
-        <span className={moduleClassNames("hub-connector-app-description")}>{t(preset.descriptionKey)}</span>
+      {tone === "pending" ? (
+        <LoaderCircle
+          className={moduleClassNames("hub-loading-spinner", "hub-connector-state-spinner")}
+          size={11}
+          strokeWidth={2.6}
+          aria-hidden="true"
+        />
+      ) : (
+        <span className={moduleClassNames("hub-template-source-badge-dot")} aria-hidden="true"></span>
+      )}
+      {label}
+    </span>
+  );
+}
+
+/**
+ * An app card. Apps sit in the same grid as everything else on the page, but
+ * unlike an MCP server or a knowledge base the card is not itself a button:
+ * these are connections CSGClaw holds for you with an outside service, and
+ * "clicking the card disconnects it" is not something anyone should be able to
+ * do by accident. The state picks the actions; the actions are the only way in.
+ */
+function ConnectorAppCard({
+  actions,
+  description,
+  icon,
+  state,
+  title,
+}: {
+  actions: ReactNode;
+  description: string;
+  icon: ReactNode;
+  state: ReactNode;
+  title: string;
+}) {
+  return (
+    <div
+      className={moduleClassNames(
+        "hub-skill-list-card",
+        "hub-skill-list-card--no-check",
+        "hub-connector-app-card",
+      )}
+    >
+      <ResourceFeaturedIcon>{icon}</ResourceFeaturedIcon>
+      <span className={moduleClassNames("hub-skill-card-copy")}>
+        <span className={moduleClassNames("hub-skill-card-title")}>{title}</span>
+        <span className={moduleClassNames("hub-skill-card-description")}>{description}</span>
       </span>
-      <span className={moduleClassNames("hub-connector-app-status")}>
-        {t(installed ? "resourcesConnectorAppAdded" : "resourcesConnectorAppNotAdded")}
+      <span className={moduleClassNames("hub-connector-app-actions")}>
+        {state}
+        {actions}
       </span>
-    </button>
+    </div>
   );
 }
 
@@ -1134,14 +1111,24 @@ export type HubDetailPaneProps = {
 };
 
 export type HubConnectorApps = {
+  /** What is in flight, and for which provider. Drives every card's state. */
+  busyAction: ConnectorBusyAction;
+  busyProvider: string;
   github: ConnectorStatus;
   gitlab: ConnectorStatus;
   /** Mirrors the sidebar's spinner condition for the dialog's save button. */
   gitlabSaving: boolean;
   gitlabError: string;
   onConnectGitHub: () => void | Promise<void>;
+  onDisconnectGitHub: () => void | Promise<void>;
+  onDisconnectGitLab: () => void | Promise<void>;
   onManageGitHub: () => void | Promise<void>;
   onSaveGitLab: (draft: GitLabConnectorConfigDraft) => void | Promise<void>;
+  /**
+   * GitHub's OAuth round trip is open in another window and being polled for.
+   * Nothing is "busy" on this side — the wait is on the vendor.
+   */
+  pending: boolean;
 };
 
 export function HubDetailPane({
@@ -1294,12 +1281,9 @@ export function HubDetailPane({
   const [templateFilter, setTemplateFilter] = useState<TemplateFilterTabID>("all");
   const [templateSearch, setTemplateSearch] = useState("");
   const [mcpDetailDialogOpen, setMCPDetailDialogOpen] = useState(false);
-  const [mcpFilter, setMCPFilter] = useState<SkillFilterTabID>("all");
-  const [mcpSearch, setMCPSearch] = useState("");
   const [gitLabDialogOpen, setGitLabDialogOpen] = useState(false);
   const [knowledgeBaseDetailDialogOpen, setKnowledgeBaseDetailDialogOpen] = useState(false);
-  const [knowledgeBaseFilter, setKnowledgeBaseFilter] = useState<KnowledgeFilterTabID>("all");
-  const [knowledgeBaseSearch, setKnowledgeBaseSearch] = useState("");
+  const [connectorSearch, setConnectorSearch] = useState("");
 
   // Restore detail dialog visibility from route-driven selection on initial load / refresh
   useEffect(() => {
@@ -1326,27 +1310,11 @@ export function HubDetailPane({
       })),
     [t],
   );
-  const resourceFilterTabs = useMemo(
-    () =>
-      (["all", "remote", "local"] as const).map((id) => ({
-        id,
-        label: skillFilterLabel(id, t, "servers"),
-      })),
-    [t],
-  );
   const templateFilterTabs = useMemo(
     () =>
       (["all", "remote", "local", "builtin"] as const).map((id) => ({
         id,
         label: templateFilterLabel(id, t),
-      })),
-    [t],
-  );
-  const knowledgeBaseFilterTabs = useMemo(
-    () =>
-      (["all", "available", "added"] as const).map((id) => ({
-        id,
-        label: knowledgeFilterLabel(id, t),
       })),
     [t],
   );
@@ -1366,18 +1334,6 @@ export function HubDetailPane({
           templateMatchesFilter(template, templateFilter) && templateMatchesQuery(template, templateSearch),
       ),
     [templateFilter, templateSearch, usableTemplates],
-  );
-  const filteredMCPServers = useMemo(
-    () => mcpServers.filter((server) => mcpMatchesFilter(server, mcpFilter) && mcpMatchesQuery(server, mcpSearch)),
-    [mcpFilter, mcpSearch, mcpServers],
-  );
-  const filteredKnowledgeBases = useMemo(
-    () =>
-      (knowledgeBases?.items ?? []).filter(
-        (item) =>
-          knowledgeBaseMatchesFilter(item, knowledgeBaseFilter) && knowledgeBaseMatchesQuery(item, knowledgeBaseSearch),
-      ),
-    [knowledgeBaseFilter, knowledgeBaseSearch, knowledgeBases?.items],
   );
   const configuredKnowledgeBaseMCP = useMemo(() => {
     const name = knowledgeBases?.selected?.configuredMCPName;
@@ -1667,81 +1623,26 @@ export function HubDetailPane({
     setKnowledgeBaseDetailDialogOpen(true);
   }
 
-  function renderFilterTabs<T extends string>(
-    label: string,
-    tabs: readonly { id: T; label: string }[],
-    activeID: T,
-    onSelect: (id: T) => void,
-  ) {
-    return (
-      <div className={moduleClassNames("hub-skill-filter-tabs")} role="tablist" aria-label={label}>
-        {tabs.map((tab) => {
-          const active = tab.id === activeID;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              className={moduleClassNames("hub-skill-filter-tab", active && "active")}
-              onClick={() => onSelect(tab.id)}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-
-  function renderMCPRow(server: MCPServer) {
-    const configType = String(server.config?.type || server.config?.transport || "")
-      .trim()
-      .toLocaleLowerCase();
-    const isRemote = configType.includes("remote") || Boolean(server.config?.url);
-    const managed = mcpManagedKnowledgeBaseSource(server.config);
-    return (
-      <button
-        key={server.name}
-        type="button"
-        className={moduleClassNames(
-          "hub-skill-list-card",
-          "hub-skill-list-card--no-check",
-          selectedMCPServer?.name === server.name && "active",
-        )}
-        onClick={() => openMCPDetail(server)}
-      >
-        <ResourceFeaturedIcon>
-          <SidebarMcpIcon size={16} aria-hidden="true" />
-        </ResourceFeaturedIcon>
-        <span className={moduleClassNames("hub-skill-card-copy")}>
-          <span className={moduleClassNames("hub-skill-card-title")}>{server.name}</span>
-          <span className={moduleClassNames("hub-skill-card-description")}>
-            {server.description || mcpServerDescription(server.config) || server.name}
-          </span>
-        </span>
-        <span className={moduleClassNames("hub-template-source-badge")} aria-hidden="true">
-          <span className={moduleClassNames("hub-template-source-badge-dot")}></span>
-          {managed
-            ? t("resourcesKnowledgeBasesLabel")
-            : isRemote
-              ? t("resourcesSkillRemoteFilter")
-              : t("resourcesSkillLocalFilter")}
-        </span>
-      </button>
-    );
-  }
-
   /**
    * Connectors are one page, not two halves behind a split. An app you sign in
    * to, an MCP server you configure, and a knowledge base you add are three
    * lists of different things — the reader can see all three at once instead of
    * discovering that a tab they had not noticed was deciding what they saw.
    *
-   * Everything on it grows through the one add button in the header, because
-   * three same-looking buttons that each did something different depending on
-   * the tab underneath them was the other half of that confusion.
+   * All three are the same card in the same two-column grid, and the whole page
+   * is narrowed by the one search in the header rather than by a filter and a
+   * search box per list. Three lists of five things do not each need their own
+   * query box; one box that everything goes through is the thing you can
+   * actually form a habit around.
    */
+  function matchesConnectorQuery(...values: (string | undefined)[]): boolean {
+    const query = connectorSearch.trim().toLocaleLowerCase();
+    if (!query) {
+      return true;
+    }
+    return values.some((value) => String(value || "").toLocaleLowerCase().includes(query));
+  }
+
   function renderConnectorPage() {
     const knowledgeItems = knowledgeBases?.items ?? [];
     // GitHub, GitLab, and the vendor presets. Counted here rather than taken
@@ -1770,6 +1671,39 @@ export function HubDetailPane({
         onSelect: openKnowledgeBaseDiscovery,
       },
     ];
+    const matchingApps = appConnectors
+      ? [
+          {
+            key: "github",
+            title: t("connectorGitHub"),
+            description: t("connectorGitHubDescription"),
+            node: renderGitHubAppCard(),
+          },
+          {
+            key: "gitlab",
+            title: t("connectorGitLab"),
+            description: t("connectorGitLabDescription"),
+            node: renderGitLabAppCard(),
+          },
+          ...PRESET_APP_MCPS.map((preset) => ({
+            key: preset.key,
+            title: t(preset.labelKey),
+            description: t(preset.descriptionKey),
+            node: renderPresetAppCard(preset),
+          })),
+        ].filter((app) => matchesConnectorQuery(app.title, app.description))
+      : [];
+    const matchingMCPs = mcpServers.filter((server) =>
+      matchesConnectorQuery(server.name, server.description, mcpServerDescription(server.config)),
+    );
+    const matchingKnowledgeBases = knowledgeItems.filter((item) =>
+      matchesConnectorQuery(item.name, item.description),
+    );
+    // Nothing anywhere is not the same answer as nothing here: the first is a
+    // search that found nothing, the second is a page with nothing on it yet.
+    const searching = Boolean(connectorSearch.trim());
+    const stillLoading = mcpStateLoading || Boolean(knowledgeBases?.loading);
+    const anythingLeft = matchingApps.length + matchingMCPs.length + matchingKnowledgeBases.length > 0;
 
     return (
       <div className={moduleClassNames("hub-skill-list-page hub-connector-page")}>
@@ -1780,178 +1714,334 @@ export function HubDetailPane({
             </ResourceListTitle>
             <p>{t("resourcesConnectorPageSubtitle")}</p>
           </div>
-          <ConnectorAddMenu choices={choices} label={t("resourcesConnectorAdd")} />
+          <div className={moduleClassNames("hub-skill-list-actions")}>
+            <ResourceSearchField
+              value={connectorSearch}
+              placeholder={t("resourcesConnectorSearchPlaceholder")}
+              onChange={setConnectorSearch}
+            />
+            <ConnectorAddMenu choices={choices} label={t("resourcesConnectorAdd")} />
+          </div>
         </header>
 
-        {appConnectors ? (
+        {matchingApps.length ? (
           <section className={moduleClassNames("hub-connector-section")}>
             <ConnectorSectionHeading count={appCount} title={t("resourcesConnectorApps")} />
             <p className={moduleClassNames("hub-connector-section-hint")}>
               {t("resourcesConnectorAppsDescription")}
             </p>
-            <div className={moduleClassNames("hub-connector-apps-rows")}>
-              <button
-                type="button"
-                className={moduleClassNames("hub-connector-app-row")}
-                onClick={() =>
-                  void (appConnectors.github.connected
-                    ? appConnectors.onManageGitHub()
-                    : appConnectors.onConnectGitHub())
-                }
-              >
-                <span className={moduleClassNames("hub-connector-app-copy")}>
-                  <span className={moduleClassNames("hub-connector-app-name")}>{t("connectorGitHub")}</span>
-                  <span className={moduleClassNames("hub-connector-app-description")}>
-                    {t("connectorGitHubDescription")}
-                  </span>
-                </span>
-                <span className={moduleClassNames("hub-connector-app-status")}>
-                  {appConnectors.github.account?.login ||
-                    appConnectors.github.account?.name ||
-                    t(appConnectors.github.connected ? "connectorConnected" : "connectorNotConnected")}
-                </span>
-              </button>
-              <button
-                type="button"
-                className={moduleClassNames("hub-connector-app-row")}
-                onClick={() => setGitLabDialogOpen(true)}
-              >
-                <span className={moduleClassNames("hub-connector-app-copy")}>
-                  <span className={moduleClassNames("hub-connector-app-name")}>{t("connectorGitLab")}</span>
-                  <span className={moduleClassNames("hub-connector-app-description")}>
-                    {t("connectorGitLabDescription")}
-                  </span>
-                </span>
-                <span className={moduleClassNames("hub-connector-app-status")}>
-                  {appConnectors.gitlab.account?.login ||
-                    t(appConnectors.gitlab.connected ? "connectorConnected" : "connectorNotConnected")}
-                </span>
-              </button>
-              {PRESET_APP_MCPS.map((preset) => (
-                <PresetAppMCPRow
-                  key={preset.key}
-                  installed={findPresetAppMCPServer(mcpServers, preset)}
-                  onOpenDetail={openMCPDetail}
-                  onStartFromPreset={(item) => onOpenMCPCreateDialog?.(item.document, "manual")}
-                  preset={preset}
-                  t={t}
-                />
-              ))}
+            <div className={moduleClassNames("hub-skill-card-grid")}>
+              {matchingApps.map((app) => app.node)}
             </div>
           </section>
         ) : null}
 
-        <section className={moduleClassNames("hub-connector-section")}>
-          <ConnectorSectionHeading count={mcpServers.length} title={t("resourcesMCPLabel")}>
-            <ResourceSearchField
-              value={mcpSearch}
-              placeholder={t("resourcesMCPSearchPlaceholder")}
-              onChange={setMCPSearch}
+        {matchingMCPs.length || !searching || mcpStateLoading ? (
+          <section className={moduleClassNames("hub-connector-section")}>
+            <ConnectorSectionHeading count={mcpServers.length} title={t("resourcesMCPLabel")} />
+
+            {error || mcpMutationError || mcpProbeError ? (
+              <DismissibleAlert
+                className={moduleClassNames("mcp-error-notice")}
+                aria-live="polite"
+                messageKey={error || mcpMutationError || mcpProbeError}
+                closeLabel={t("close")}
+              >
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{error || mcpMutationError || mcpProbeError}</span>
+              </DismissibleAlert>
+            ) : null}
+
+            {matchingMCPs.length ? (
+              <div className={moduleClassNames("hub-skill-card-grid")}>
+                {matchingMCPs.map((server) => renderMCPCard(server))}
+              </div>
+            ) : mcpStateLoading ? (
+              <div className={moduleClassNames("workspace-empty")}>{t("resourcesMCPLoading")}</div>
+            ) : (
+              <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
+                <strong>{t("resourcesMCPEmpty")}</strong>
+                <span>{t("resourcesMCPEmptyHint")}</span>
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        {/* A list that is still loading is not a list that matched nothing:
+            hiding it mid-search would say "no knowledge bases" about a page
+            that has simply not heard back yet. */}
+        {matchingKnowledgeBases.length || !searching || knowledgeBases?.loading ? (
+          <section className={moduleClassNames("hub-connector-section")}>
+            <ConnectorSectionHeading
+              count={knowledgeItems.length}
+              title={t("resourcesKnowledgeBasesLabel")}
             />
-          </ConnectorSectionHeading>
-          {renderFilterTabs(t("resourcesMCPLabel"), resourceFilterTabs, mcpFilter, setMCPFilter)}
 
-          {error || mcpMutationError || mcpProbeError ? (
-            <DismissibleAlert
-              className={moduleClassNames("mcp-error-notice")}
-              aria-live="polite"
-              messageKey={error || mcpMutationError || mcpProbeError}
-              closeLabel={t("close")}
-            >
-              <AlertCircle size={16} aria-hidden="true" />
-              <span>{error || mcpMutationError || mcpProbeError}</span>
-            </DismissibleAlert>
-          ) : null}
+            {/* "Sign in to see these" is not a failure to report: the empty
+                state below it already carries the button that fixes it, and a
+                warning banner over the top of that only says it twice. */}
+            {error || (knowledgeBases?.loginRequired ? "" : knowledgeBases?.loadError) ? (
+              <DismissibleAlert
+                className={moduleClassNames("mcp-error-notice")}
+                aria-live="polite"
+                messageKey={error || knowledgeBases?.loadError}
+                closeLabel={t("close")}
+              >
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{error || knowledgeBases?.loadError}</span>
+              </DismissibleAlert>
+            ) : null}
 
-          {filteredMCPServers.length ? (
-            <div className={moduleClassNames("hub-skill-card-grid")}>
-              {filteredMCPServers.map((server) => renderMCPRow(server))}
-            </div>
-          ) : mcpServers.length ? (
-            <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
-              <strong>{t("workspaceSearchNoResults")}</strong>
-            </div>
-          ) : mcpStateLoading ? (
-            <div className={moduleClassNames("workspace-empty")}>{t("resourcesMCPLoading")}</div>
-          ) : (
-            <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
-              <strong>{t("resourcesMCPEmpty")}</strong>
-              <span>{t("resourcesMCPEmptyHint")}</span>
-            </div>
-          )}
-        </section>
+            {knowledgeBases?.loading ? (
+              <div className={moduleClassNames("workspace-empty")}>{t("resourcesKnowledgeBasesLoading")}</div>
+            ) : matchingKnowledgeBases.length ? (
+              <div className={moduleClassNames("hub-skill-card-grid")}>
+                {matchingKnowledgeBases.map((item) => renderKnowledgeBaseCard(item))}
+              </div>
+            ) : (
+              <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
+                <SidebarKnowledgeBaseIcon size={28} />
+                <strong>{t("resourcesKnowledgeBasesEmpty")}</strong>
+                <span>{t("resourcesKnowledgeBasesEmptyHint")}</span>
+                {knowledgeBases?.loginRequired ? (
+                  <Button variant="primary" size="sm" onClick={() => void onKnowledgeBaseLogin?.()}>
+                    {t("resourcesKnowledgeBasesLogin")}
+                  </Button>
+                ) : null}
+              </div>
+            )}
+          </section>
+        ) : null}
 
-        <section className={moduleClassNames("hub-connector-section")}>
-          <ConnectorSectionHeading count={knowledgeItems.length} title={t("resourcesKnowledgeBasesLabel")}>
-            <ResourceSearchField
-              value={knowledgeBaseSearch}
-              placeholder={t("resourcesKnowledgeBaseSearchPlaceholder")}
-              onChange={setKnowledgeBaseSearch}
-            />
-          </ConnectorSectionHeading>
-          {renderFilterTabs(
-            t("resourcesKnowledgeBasesLabel"),
-            knowledgeBaseFilterTabs,
-            knowledgeBaseFilter,
-            setKnowledgeBaseFilter,
-          )}
-
-          {error || knowledgeBases?.loadError ? (
-            <DismissibleAlert
-              className={moduleClassNames("mcp-error-notice")}
-              aria-live="polite"
-              messageKey={error || knowledgeBases?.loadError}
-              closeLabel={t("close")}
-            >
-              <AlertCircle size={16} aria-hidden="true" />
-              <span>{error || knowledgeBases?.loadError}</span>
-            </DismissibleAlert>
-          ) : null}
-
-          {knowledgeBases?.loading ? (
-            <div className={moduleClassNames("workspace-empty")}>{t("resourcesKnowledgeBasesLoading")}</div>
-          ) : filteredKnowledgeBases.length ? (
-            <div className={moduleClassNames("hub-skill-card-grid")}>
-              {filteredKnowledgeBases.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={moduleClassNames(
-                    "hub-skill-list-card",
-                    knowledgeBases?.selected?.id === item.id && "active",
-                  )}
-                  onClick={() => openKnowledgeBaseDetail(item)}
-                >
-                  <ResourceFeaturedIcon>
-                    <BookOpen size={16} strokeWidth={2} />
-                  </ResourceFeaturedIcon>
-                  <span className={moduleClassNames("hub-skill-card-copy")}>
-                    <span className={moduleClassNames("hub-skill-card-title")}>{item.name}</span>
-                    <span className={moduleClassNames("hub-skill-card-description")}>
-                      {item.description || item.name}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : knowledgeItems.length ? (
-            <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
-              <strong>{t("workspaceSearchNoResults")}</strong>
-            </div>
-          ) : (
-            <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
-              <BookOpen size={28} strokeWidth={1.5} aria-hidden="true" />
-              <strong>{t("resourcesKnowledgeBasesEmpty")}</strong>
-              <span>{t("resourcesKnowledgeBasesEmptyHint")}</span>
-              {knowledgeBases?.loginRequired ? (
-                <Button variant="primary" size="sm" onClick={() => void onKnowledgeBaseLogin?.()}>
-                  {t("resourcesKnowledgeBasesLogin")}
-                </Button>
-              ) : null}
-            </div>
-          )}
-        </section>
+        {searching && !anythingLeft && !stillLoading ? (
+          <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
+            <strong>{t("workspaceSearchNoResults")}</strong>
+          </div>
+        ) : null}
       </div>
+    );
+  }
+
+  function renderGitHubAppCard() {
+    if (!appConnectors) {
+      return null;
+    }
+    const { busyAction, busyProvider, github, pending } = appConnectors;
+    // GitHub's own requests never set a busy provider, so anything that is busy
+    // and not GitLab's is GitHub's.
+    const connecting = pending || (busyProvider !== "gitlab" && busyAction === "connect");
+    const disconnecting = busyProvider !== "gitlab" && busyAction === "disconnect";
+    const account = github.account?.login || github.account?.name || "";
+    return (
+      <ConnectorAppCard
+        key="github"
+        icon={IconImage("github")}
+        title={t("connectorGitHub")}
+        description={
+          github.connected && account
+            ? t("connectorGitHubConnectedAs", { user: account })
+            : t("connectorGitHubDescription")
+        }
+        state={
+          <ConnectorStateBadge
+            label={t(
+              connecting
+                ? "connectorConnecting"
+                : disconnecting
+                  ? "connectorDisconnecting"
+                  : github.connected
+                    ? "connectorConnected"
+                    : "connectorNotConnected",
+            )}
+            tone={connecting || disconnecting ? "pending" : github.connected ? "connected" : "idle"}
+          />
+        }
+        actions={
+          connecting ? (
+            <Button size="sm" variant="secondaryGray" onClick={() => void appConnectors?.onDisconnectGitHub()}>
+              {t("connectorCancelConnect")}
+            </Button>
+          ) : github.connected ? (
+            <>
+              <Button
+                size="sm"
+                variant="secondaryGray"
+                loading={busyAction === "manage"}
+                onClick={() => void appConnectors?.onManageGitHub()}
+              >
+                {t("connectorManage")}
+              </Button>
+              <Button
+                size="sm"
+                variant="tertiaryGray"
+                loading={disconnecting}
+                onClick={() => void appConnectors?.onDisconnectGitHub()}
+              >
+                {t("connectorDisconnect")}
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" variant="secondaryGray" onClick={() => void appConnectors?.onConnectGitHub()}>
+              {t("connectorConnect")}
+            </Button>
+          )
+        }
+      />
+    );
+  }
+
+  function renderGitLabAppCard() {
+    if (!appConnectors) {
+      return null;
+    }
+    const { busyAction, busyProvider, gitlab } = appConnectors;
+    const busy = busyProvider === GITLAB_CONNECTOR_PROVIDER && Boolean(busyAction);
+    const account = gitlab.account?.login || "";
+    return (
+      <ConnectorAppCard
+        key="gitlab"
+        icon={<ConnectorGitLabIcon size={16} />}
+        title={t("connectorGitLab")}
+        description={
+          gitlab.connected && account
+            ? t("connectorGitHubConnectedAs", { user: account })
+            : t("connectorGitLabDescription")
+        }
+        state={
+          <ConnectorStateBadge
+            label={t(
+              busy
+                ? busyAction === "save"
+                  ? "connectorSave"
+                  : "connectorDisconnecting"
+                : gitlab.connected
+                  ? "connectorConnected"
+                  : "connectorNotConnected",
+            )}
+            tone={busy ? "pending" : gitlab.connected ? "connected" : "idle"}
+          />
+        }
+        actions={
+          <>
+            <Button size="sm" variant="secondaryGray" disabled={busy} onClick={() => setGitLabDialogOpen(true)}>
+              {t(gitlab.connected ? "connectorEdit" : "connectorConnect")}
+            </Button>
+            {gitlab.connected ? (
+              <Button
+                size="sm"
+                variant="tertiaryGray"
+                loading={busyAction === "disconnect" && busyProvider === GITLAB_CONNECTOR_PROVIDER}
+                onClick={() => void appConnectors?.onDisconnectGitLab()}
+              >
+                {t("connectorDisconnect")}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+    );
+  }
+
+  function renderPresetAppCard(preset: PresetAppMCP) {
+    const installed = findPresetAppMCPServer(mcpServers, preset);
+    return (
+      <ConnectorAppCard
+        key={preset.key}
+        icon={IconImage("feishu")}
+        title={t(preset.labelKey)}
+        description={t(preset.descriptionKey)}
+        state={
+          <ConnectorStateBadge
+            label={t(installed ? "resourcesConnectorAppAdded" : "resourcesConnectorAppNotAdded")}
+            tone={installed ? "connected" : "idle"}
+          />
+        }
+        actions={
+          <Button
+            size="sm"
+            variant="secondaryGray"
+            onClick={() =>
+              installed ? openMCPDetail(installed) : onOpenMCPCreateDialog?.(preset.document, "manual")
+            }
+          >
+            {t(installed ? "connectorOpenPresetMCP" : "connectorAddPresetMCP")}
+          </Button>
+        }
+      />
+    );
+  }
+
+  function renderMCPCard(server: MCPServer) {
+    const configType = String(server.config?.type || server.config?.transport || "")
+      .trim()
+      .toLocaleLowerCase();
+    const isRemote = configType.includes("remote") || Boolean(server.config?.url);
+    const managed = mcpManagedKnowledgeBaseSource(server.config);
+    return (
+      <button
+        key={server.name}
+        type="button"
+        className={moduleClassNames(
+          "hub-skill-list-card",
+          "hub-skill-list-card--no-check",
+          selectedMCPServer?.name === server.name && "active",
+        )}
+        onClick={() => openMCPDetail(server)}
+      >
+        <ResourceFeaturedIcon>
+          <SidebarMcpIcon size={16} aria-hidden="true" />
+        </ResourceFeaturedIcon>
+        <span className={moduleClassNames("hub-skill-card-copy")}>
+          <span className={moduleClassNames("hub-skill-card-title")}>{server.name}</span>
+          <span className={moduleClassNames("hub-skill-card-description")}>
+            {server.description || mcpServerDescription(server.config) || server.name}
+          </span>
+        </span>
+        {/* Remote or local is what this server *is*, not what it is doing, so
+            it stays the neutral pill — green here would claim a connection
+            that has not been made. */}
+        <ConnectorStateBadge
+          label={
+            managed
+              ? t("resourcesKnowledgeBasesLabel")
+              : isRemote
+                ? t("resourcesSkillRemoteFilter")
+                : t("resourcesSkillLocalFilter")
+          }
+          tone="idle"
+        />
+      </button>
+    );
+  }
+
+  function renderKnowledgeBaseCard(item: RemoteKnowledgeBase) {
+    return (
+      <button
+        key={item.id}
+        type="button"
+        className={moduleClassNames(
+          "hub-skill-list-card",
+          "hub-skill-list-card--no-check",
+          knowledgeBases?.selected?.id === item.id && "active",
+        )}
+        onClick={() => openKnowledgeBaseDetail(item)}
+      >
+        <ResourceFeaturedIcon>
+          <SidebarKnowledgeBaseIcon size={16} />
+        </ResourceFeaturedIcon>
+        <span className={moduleClassNames("hub-skill-card-copy")}>
+          <span className={moduleClassNames("hub-skill-card-title")}>{item.name}</span>
+          <span className={moduleClassNames("hub-skill-card-description")}>
+            {item.description || item.name}
+          </span>
+        </span>
+        <ConnectorStateBadge
+          label={t(
+            item.configuredMCPName ? "resourcesKnowledgeBaseAdded" : "resourcesKnowledgeBaseAvailable",
+          )}
+          tone={item.configuredMCPName ? "connected" : "idle"}
+        />
+      </button>
     );
   }
 

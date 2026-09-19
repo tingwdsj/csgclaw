@@ -3186,67 +3186,54 @@
   border-radius: 12px;
 }
 
-/* Rows, not a table — three items do not need columns. The description line is
-   what tells the Feishu MCP row apart from the Feishu channel setting, which
-   lives on the agent and is a different thing entirely. */
-.hub-connector-apps-rows {
-  display: grid;
+/* An app card is the same card as an MCP server's, but it is not itself a
+   button: the actions sit beside the state, and nothing happens if you click
+   the body. So it keeps the shape and drops the pointer and the hover wash
+   that would otherwise promise a click that is not there. */
+.hub-skill-list-card.hub-connector-app-card {
+  cursor: default;
+}
+
+.hub-skill-list-card.hub-connector-app-card:hover,
+:root[data-theme="dark"] .hub-skill-list-card.hub-connector-app-card:hover {
+  background: transparent;
+}
+
+.hub-connector-app-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.hub-connector-app-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
+/* The one pill every card ends with. The dot is the whole difference between
+   a live connection, one being established, and one that was never made. */
+.hub-connector-state-badge {
+  max-width: none;
 }
 
-.hub-connector-app-row:hover,
-.hub-connector-app-row:focus-visible {
-  border-color: var(--primary-strong);
-  outline: none;
+.hub-connector-state-badge.is-connected .hub-template-source-badge-dot {
+  background: var(--success-600);
 }
 
-.hub-connector-app-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
+.hub-connector-state-badge.is-pending {
+  border-color: color-mix(in srgb, var(--warning-600) 40%, var(--line));
+  color: var(--warning-600);
 }
 
-.hub-connector-app-name {
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-}
-
-.hub-connector-app-description {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hub-connector-app-status {
+.hub-connector-state-spinner {
   flex: 0 0 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: 12px;
+  color: var(--warning-600);
+}
+
+:root[data-theme="dark"] .hub-connector-state-badge.is-pending {
+  border-color: color-mix(in srgb, var(--warning-500) 44%, var(--line));
+  color: var(--warning-500);
+}
+
+:root[data-theme="dark"] .hub-connector-state-spinner {
+  color: var(--warning-500);
 }
 
 /* The page's one add button: three ways in, each naming what it does rather
