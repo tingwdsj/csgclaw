@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
@@ -10,21 +10,23 @@ import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lin
 import { tags } from "@lezer/highlight";
 import {
   AlertCircle,
-  AlertTriangle,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   CloudDownload,
   ExternalLink,
   FileCode2,
   LoaderCircle,
+  Plus,
   RefreshCw,
+  Search,
   Server,
   Trash2,
 } from "lucide-react";
 import { SidebarMcpIcon, SidebarPuzzlePiece02Icon } from "@/components/ui/Icons";
 import { GitLabConnectorDialog } from "@/components/business/ConnectorConfig";
-import type { AgentLike } from "@/models/agents";
-import type { ConnectorStatus, GitLabConnectorConfigDraft } from "@/models/connectors";
+import type { ConnectorStatus, GitLabConnectorConfigDraft, PresetAppMCP } from "@/models/connectors";
+import { PRESET_APP_MCPS, findPresetAppMCPServer } from "@/models/connectors";
 import { KnowledgeBaseDiscoveryDialog } from "@/pages/WorkspacePage/components/WorkspaceSidebar/KnowledgeBaseDiscoveryDialog";
 import { formatRuntimeKindLabel, isBuiltinOpenClawWorkerTemplate } from "@/models/agents";
 import {
@@ -43,7 +45,13 @@ import {
   mcpServersFromTemplateDocument,
   mcpToolParameters,
 } from "@/models/mcp";
-import type { MCPProbeResult, MCPServerPayload, MCPServerSourceStatus, RemoteMCPServer } from "@/models/mcp";
+import type {
+  MCPCreateMode,
+  MCPProbeResult,
+  MCPServerPayload,
+  MCPServerSourceStatus,
+  RemoteMCPServer,
+} from "@/models/mcp";
 import { WorkspaceFilePreview, WorkspaceFileTree } from "@/components/business/WorkspaceFileTree";
 import { localizeTemplateSourceTag } from "@/shared/i18n";
 import { WorkspaceTemplatesIcon } from "@/components/ui/Icons";
@@ -59,6 +67,11 @@ import {
   DialogHeader,
   DialogRoot,
   DialogTitle,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRoot,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   TextInput,
 } from "@/components/ui";
 import type { LocaleCode, TranslateFn } from "@/models/conversations";
@@ -83,7 +96,6 @@ function moduleClassNames(...values: ModuleClassValue[]): string {
 }
 const EMPTY_WORKSPACE_ENTRIES: readonly WorkspaceEntry[] = [];
 type TemplateDetailTabID = "profile" | "instructions" | "memory" | "skills" | "mcp";
-type MCPCreateMode = "manual" | "remote";
 type SkillFilterTabID = "all" | "remote" | "local";
 type TemplateFilterTabID = SkillFilterTabID | "builtin";
 type KnowledgeFilterTabID = "all" | "available" | "added";
@@ -415,7 +427,7 @@ function ResourceSearchField({
 }) {
   return (
     <label className={moduleClassNames("hub-skill-search")}>
-      <span className={moduleClassNames("sr-only")}>{placeholder}</span>
+      <Search className={moduleClassNames("hub-skill-search-icon")} size={14} strokeWidth={2} aria-hidden="true" />
       <TextInput
         className={moduleClassNames("hub-skill-search-input")}
         type="search"
@@ -425,6 +437,116 @@ function ResourceSearchField({
         onChange={(event) => onChange(event.currentTarget.value)}
       />
     </label>
+  );
+}
+
+/**
+ * One band of the connectors page. The page holds three lists that behave
+ * nothing alike, and none is a sub-view of another, so they are told apart by
+ * their headings — a second row of tabs above them read as a peer of the area
+ * tabs, which is what made "Apps / Knowledge bases" so hard to place.
+ */
+function ConnectorSectionHeading({
+  children,
+  count,
+  title,
+}: {
+  children?: ReactNode;
+  count: number;
+  title: string;
+}) {
+  return (
+    <div className={moduleClassNames("hub-connector-section-head")}>
+      <h2 className={moduleClassNames("hub-connector-section-title")}>
+        {title}
+        <span className={moduleClassNames("hub-connector-section-count")}>{count}</span>
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+type ConnectorAddChoice = {
+  hint: string;
+  icon: ReactNode;
+  key: string;
+  label: string;
+  onSelect: () => void;
+};
+
+/**
+ * An app row whose app is really an MCP server. Before it is installed the row
+ * opens the create dialog seeded with that vendor's configuration; afterwards
+ * it opens the server's own detail, because at that point there is nothing left
+ * for the row to do but show you what you already have.
+ */
+function PresetAppMCPRow({
+  installed,
+  onOpenDetail,
+  onStartFromPreset,
+  preset,
+  t,
+}: {
+  installed: MCPServer | null;
+  onOpenDetail: (server: MCPServer) => void;
+  onStartFromPreset: (preset: PresetAppMCP) => void;
+  preset: PresetAppMCP;
+  t: TranslateFn;
+}) {
+  return (
+    <button
+      type="button"
+      className={moduleClassNames("hub-connector-app-row")}
+      onClick={() => (installed ? onOpenDetail(installed) : onStartFromPreset(preset))}
+    >
+      <span className={moduleClassNames("hub-connector-app-copy")}>
+        <span className={moduleClassNames("hub-connector-app-name")}>{t(preset.labelKey)}</span>
+        <span className={moduleClassNames("hub-connector-app-description")}>{t(preset.descriptionKey)}</span>
+      </span>
+      <span className={moduleClassNames("hub-connector-app-status")}>
+        {t(installed ? "resourcesConnectorAppAdded" : "resourcesConnectorAppNotAdded")}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Every list on the page grows through this one button. It used to be one
+ * button per tab, which meant the same-looking control did three different
+ * things depending on a tab you may not have noticed picking.
+ */
+function ConnectorAddMenu({ choices, label }: { choices: readonly ConnectorAddChoice[]; label: string }) {
+  return (
+    <DropdownMenuRoot>
+      <DropdownMenuTrigger asChild>
+        <Button variant="primary" size="md">
+          <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+          {label}
+          <ChevronDown className={moduleClassNames("hub-connector-add-caret")} size={14} strokeWidth={2.2} aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className={moduleClassNames("hub-connector-add-menu")}>
+        {choices.map((choice, index) => (
+          <Fragment key={choice.key}>
+            {/* A knowledge base is a remote MCP server, but adding one is not
+                a third way of writing a server down — it is picking one that
+                already exists — so it is set apart from the two above. */}
+            {choices.length > 1 && index === choices.length - 1 ? (
+              <DropdownMenuSeparator className={moduleClassNames("hub-connector-add-separator")} />
+            ) : null}
+            <DropdownMenuItem className={moduleClassNames("hub-connector-add-item")} onSelect={choice.onSelect}>
+              <span className={moduleClassNames("hub-connector-add-item-icon")} aria-hidden="true">
+                {choice.icon}
+              </span>
+              <span className={moduleClassNames("hub-connector-add-item-copy")}>
+                <strong>{choice.label}</strong>
+                <small>{choice.hint}</small>
+              </span>
+            </DropdownMenuItem>
+          </Fragment>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenuRoot>
   );
 }
 
@@ -604,6 +726,8 @@ type HubDetailPaneHub = {
     mcpCreateError?: string;
     mcpCreateDialogOpen?: boolean;
     mcpCreateInitialDocument?: string;
+    /** Which half of the create dialog to open on. */
+    mcpCreateInitialMode?: MCPCreateMode;
     knowledgeBases?: {
       cancelMCPConfig: () => void;
       confirmMCPConfig: () => Promise<boolean>;
@@ -627,6 +751,8 @@ type HubDetailPaneHub = {
       setSearch: (value: string) => void;
     };
     onMCPCreateDialogOpenChange?: (open: boolean) => void;
+    /** Opens the create dialog straight away, optionally seeded. */
+    onOpenMCPCreateDialog?: (initialDocument?: string, mode?: MCPCreateMode) => void;
     onOpenSkillUpload?: () => void;
     onKnowledgeBaseLogin?: () => void | Promise<void>;
     onInstallRemoteMCP?: (item: RemoteMCPServer) => Promise<boolean> | boolean;
@@ -687,6 +813,7 @@ const EMPTY_HUB_DETAIL_PROPS: HubDetailPaneHub["detailPaneProps"] = {
   mcpCreateError: "",
   mcpCreateDialogOpen: false,
   mcpCreateInitialDocument: "",
+  mcpCreateInitialMode: "manual",
   remoteMCPInstallBusy: "",
   remoteMCPServers: [],
   remoteMCPServersError: "",
@@ -700,6 +827,7 @@ const EMPTY_HUB_DETAIL_PROPS: HubDetailPaneHub["detailPaneProps"] = {
   onSelectWorkspaceFile: () => {},
   onToggleWorkspaceDir: () => {},
   onCreateMCP: () => false,
+  onOpenMCPCreateDialog: () => {},
   onCheckMCPSource: () => null,
   onClearMCPProbe: () => {},
   onDeleteMCP: () => false,
@@ -1006,8 +1134,6 @@ export type HubDetailPaneProps = {
 };
 
 export type HubConnectorApps = {
-  /** Lark binds per agent, so its row links to one instead of configuring here. */
-  firstAgent: AgentLike | null;
   github: ConnectorStatus;
   gitlab: ConnectorStatus;
   /** Mirrors the sidebar's spinner condition for the dialog's save button. */
@@ -1016,7 +1142,6 @@ export type HubConnectorApps = {
   onConnectGitHub: () => void | Promise<void>;
   onManageGitHub: () => void | Promise<void>;
   onSaveGitLab: (draft: GitLabConnectorConfigDraft) => void | Promise<void>;
-  onSelectAgent: (agent: AgentLike) => void;
 };
 
 export function HubDetailPane({
@@ -1064,6 +1189,7 @@ export function HubDetailPane({
     mcpCreateError = "",
     mcpCreateDialogOpen = false,
     mcpCreateInitialDocument = "",
+    mcpCreateInitialMode = "manual",
     knowledgeBases,
     remoteMCPInstallBusy = "",
     remoteMCPServers = [],
@@ -1090,6 +1216,7 @@ export function HubDetailPane({
     onSelectTemplate,
     onTrySkill,
     onMCPCreateDialogOpenChange,
+    onOpenMCPCreateDialog,
     onKnowledgeBaseLogin,
     onInstallRemoteMCP,
     onLoadMoreRemoteMCPServers,
@@ -1140,9 +1267,6 @@ export function HubDetailPane({
       : activeResourceType === "mcp" || activeResourceType === "knowledge"
         ? "connector"
         : "template";
-  // Connectors remembers which half you were last in, so switching away and
-  // back does not silently move you from knowledge bases to apps.
-  const connectorArea = activeResourceType === "knowledge" ? "knowledge" : "mcp";
   const [deleteSkillDialogOpen, setDeleteSkillDialogOpen] = useState(false);
   const [publishSuccessDialogOpen, setPublishSuccessDialogOpen] = useState(false);
   const [publishPartialMessage, setPublishPartialMessage] = useState("");
@@ -1374,9 +1498,9 @@ export function HubDetailPane({
     if (mcpCreateDialogOpen) {
       setMCPDraftDocument(mcpCreateInitialDocument || DEFAULT_MCP_SERVER_DOCUMENT);
       setMCPFormError("");
-      setMCPCreateMode("manual");
+      setMCPCreateMode(mcpCreateInitialMode);
     }
-  }, [mcpCreateDialogOpen, mcpCreateInitialDocument]);
+  }, [mcpCreateDialogOpen, mcpCreateInitialDocument, mcpCreateInitialMode]);
   useEffect(() => {
     if (!selectedMCPServer) {
       setMCPDetailDocument("");
@@ -1543,40 +1667,26 @@ export function HubDetailPane({
     setKnowledgeBaseDetailDialogOpen(true);
   }
 
-  /**
-   * Connectors hold two kinds of thing that behave nothing alike — an app you
-   * sign in to, and a knowledge base you query — so they are split here rather
-   * than flattened into one list. Counts ride on the tabs because they are the
-   * only place the totals are still visible once the list is filtered.
-   */
-  function renderConnectorTabs() {
-    const tabs = [
-      { id: "mcp" as const, label: t("resourcesConnectorAppsTab"), count: mcpServers.length },
-      {
-        id: "knowledge" as const,
-        label: t("resourcesKnowledgeBasesLabel"),
-        count: knowledgeBases?.items.length ?? 0,
-      },
-    ];
+  function renderFilterTabs<T extends string>(
+    label: string,
+    tabs: readonly { id: T; label: string }[],
+    activeID: T,
+    onSelect: (id: T) => void,
+  ) {
     return (
-      <div
-        className={moduleClassNames("hub-connector-tabs")}
-        role="tablist"
-        aria-label={t("resourcesConnectorsSection")}
-      >
+      <div className={moduleClassNames("hub-skill-filter-tabs")} role="tablist" aria-label={label}>
         {tabs.map((tab) => {
-          const active = tab.id === "knowledge" ? activeResourceType === "knowledge" : activeResourceType !== "knowledge";
+          const active = tab.id === activeID;
           return (
             <button
               key={tab.id}
               type="button"
               role="tab"
               aria-selected={active}
-              className={moduleClassNames("hub-connector-tab")}
-              onClick={() => onSelectResourceType(tab.id)}
+              className={moduleClassNames("hub-skill-filter-tab", active && "active")}
+              onClick={() => onSelect(tab.id)}
             >
               {tab.label}
-              <span className={moduleClassNames("hub-connector-tab-count")}>{tab.count}</span>
             </button>
           );
         })}
@@ -1584,16 +1694,276 @@ export function HubDetailPane({
     );
   }
 
+  function renderMCPRow(server: MCPServer) {
+    const configType = String(server.config?.type || server.config?.transport || "")
+      .trim()
+      .toLocaleLowerCase();
+    const isRemote = configType.includes("remote") || Boolean(server.config?.url);
+    const managed = mcpManagedKnowledgeBaseSource(server.config);
+    return (
+      <button
+        key={server.name}
+        type="button"
+        className={moduleClassNames(
+          "hub-skill-list-card",
+          "hub-skill-list-card--no-check",
+          selectedMCPServer?.name === server.name && "active",
+        )}
+        onClick={() => openMCPDetail(server)}
+      >
+        <ResourceFeaturedIcon>
+          <SidebarMcpIcon size={16} aria-hidden="true" />
+        </ResourceFeaturedIcon>
+        <span className={moduleClassNames("hub-skill-card-copy")}>
+          <span className={moduleClassNames("hub-skill-card-title")}>{server.name}</span>
+          <span className={moduleClassNames("hub-skill-card-description")}>
+            {server.description || mcpServerDescription(server.config) || server.name}
+          </span>
+        </span>
+        <span className={moduleClassNames("hub-template-source-badge")} aria-hidden="true">
+          <span className={moduleClassNames("hub-template-source-badge-dot")}></span>
+          {managed
+            ? t("resourcesKnowledgeBasesLabel")
+            : isRemote
+              ? t("resourcesSkillRemoteFilter")
+              : t("resourcesSkillLocalFilter")}
+        </span>
+      </button>
+    );
+  }
+
+  /**
+   * Connectors are one page, not two halves behind a split. An app you sign in
+   * to, an MCP server you configure, and a knowledge base you add are three
+   * lists of different things — the reader can see all three at once instead of
+   * discovering that a tab they had not noticed was deciding what they saw.
+   *
+   * Everything on it grows through the one add button in the header, because
+   * three same-looking buttons that each did something different depending on
+   * the tab underneath them was the other half of that confusion.
+   */
+  function renderConnectorPage() {
+    const knowledgeItems = knowledgeBases?.items ?? [];
+    // GitHub, GitLab, and the vendor presets. Counted here rather than taken
+    // from the arrays because the presets are a constant, not a list.
+    const appCount = appConnectors ? PRESET_APP_MCPS.length + 2 : 0;
+    const choices: ConnectorAddChoice[] = [
+      {
+        key: "manual",
+        label: t("resourcesConnectorAddManual"),
+        hint: t("resourcesConnectorAddManualHint"),
+        icon: <FileCode2 size={16} strokeWidth={1.8} />,
+        onSelect: () => onOpenMCPCreateDialog?.("", "manual"),
+      },
+      {
+        key: "remote",
+        label: t("resourcesConnectorAddRemote"),
+        hint: t("resourcesConnectorAddRemoteHint"),
+        icon: <CloudDownload size={16} strokeWidth={1.8} />,
+        onSelect: () => onOpenMCPCreateDialog?.("", "remote"),
+      },
+      {
+        key: "knowledge",
+        label: t("resourcesConnectorAddKnowledgeBase"),
+        hint: t("resourcesConnectorAddKnowledgeBaseHint"),
+        icon: <BookOpen size={16} strokeWidth={1.8} />,
+        onSelect: openKnowledgeBaseDiscovery,
+      },
+    ];
+
+    return (
+      <div className={moduleClassNames("hub-skill-list-page hub-connector-page")}>
+        <header className={moduleClassNames("hub-skill-list-header")}>
+          <div className={moduleClassNames("hub-skill-list-heading")}>
+            <ResourceListTitle count={appCount + mcpServers.length + knowledgeItems.length}>
+              {t("resourcesConnectorsSection")}
+            </ResourceListTitle>
+            <p>{t("resourcesConnectorPageSubtitle")}</p>
+          </div>
+          <ConnectorAddMenu choices={choices} label={t("resourcesConnectorAdd")} />
+        </header>
+
+        {appConnectors ? (
+          <section className={moduleClassNames("hub-connector-section")}>
+            <ConnectorSectionHeading count={appCount} title={t("resourcesConnectorApps")} />
+            <p className={moduleClassNames("hub-connector-section-hint")}>
+              {t("resourcesConnectorAppsDescription")}
+            </p>
+            <div className={moduleClassNames("hub-connector-apps-rows")}>
+              <button
+                type="button"
+                className={moduleClassNames("hub-connector-app-row")}
+                onClick={() =>
+                  void (appConnectors.github.connected
+                    ? appConnectors.onManageGitHub()
+                    : appConnectors.onConnectGitHub())
+                }
+              >
+                <span className={moduleClassNames("hub-connector-app-copy")}>
+                  <span className={moduleClassNames("hub-connector-app-name")}>{t("connectorGitHub")}</span>
+                  <span className={moduleClassNames("hub-connector-app-description")}>
+                    {t("connectorGitHubDescription")}
+                  </span>
+                </span>
+                <span className={moduleClassNames("hub-connector-app-status")}>
+                  {appConnectors.github.account?.login ||
+                    appConnectors.github.account?.name ||
+                    t(appConnectors.github.connected ? "connectorConnected" : "connectorNotConnected")}
+                </span>
+              </button>
+              <button
+                type="button"
+                className={moduleClassNames("hub-connector-app-row")}
+                onClick={() => setGitLabDialogOpen(true)}
+              >
+                <span className={moduleClassNames("hub-connector-app-copy")}>
+                  <span className={moduleClassNames("hub-connector-app-name")}>{t("connectorGitLab")}</span>
+                  <span className={moduleClassNames("hub-connector-app-description")}>
+                    {t("connectorGitLabDescription")}
+                  </span>
+                </span>
+                <span className={moduleClassNames("hub-connector-app-status")}>
+                  {appConnectors.gitlab.account?.login ||
+                    t(appConnectors.gitlab.connected ? "connectorConnected" : "connectorNotConnected")}
+                </span>
+              </button>
+              {PRESET_APP_MCPS.map((preset) => (
+                <PresetAppMCPRow
+                  key={preset.key}
+                  installed={findPresetAppMCPServer(mcpServers, preset)}
+                  onOpenDetail={openMCPDetail}
+                  onStartFromPreset={(item) => onOpenMCPCreateDialog?.(item.document, "manual")}
+                  preset={preset}
+                  t={t}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <section className={moduleClassNames("hub-connector-section")}>
+          <ConnectorSectionHeading count={mcpServers.length} title={t("resourcesMCPLabel")}>
+            <ResourceSearchField
+              value={mcpSearch}
+              placeholder={t("resourcesMCPSearchPlaceholder")}
+              onChange={setMCPSearch}
+            />
+          </ConnectorSectionHeading>
+          {renderFilterTabs(t("resourcesMCPLabel"), resourceFilterTabs, mcpFilter, setMCPFilter)}
+
+          {error || mcpMutationError || mcpProbeError ? (
+            <DismissibleAlert
+              className={moduleClassNames("mcp-error-notice")}
+              aria-live="polite"
+              messageKey={error || mcpMutationError || mcpProbeError}
+              closeLabel={t("close")}
+            >
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>{error || mcpMutationError || mcpProbeError}</span>
+            </DismissibleAlert>
+          ) : null}
+
+          {filteredMCPServers.length ? (
+            <div className={moduleClassNames("hub-skill-card-grid")}>
+              {filteredMCPServers.map((server) => renderMCPRow(server))}
+            </div>
+          ) : mcpServers.length ? (
+            <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
+              <strong>{t("workspaceSearchNoResults")}</strong>
+            </div>
+          ) : mcpStateLoading ? (
+            <div className={moduleClassNames("workspace-empty")}>{t("resourcesMCPLoading")}</div>
+          ) : (
+            <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
+              <strong>{t("resourcesMCPEmpty")}</strong>
+              <span>{t("resourcesMCPEmptyHint")}</span>
+            </div>
+          )}
+        </section>
+
+        <section className={moduleClassNames("hub-connector-section")}>
+          <ConnectorSectionHeading count={knowledgeItems.length} title={t("resourcesKnowledgeBasesLabel")}>
+            <ResourceSearchField
+              value={knowledgeBaseSearch}
+              placeholder={t("resourcesKnowledgeBaseSearchPlaceholder")}
+              onChange={setKnowledgeBaseSearch}
+            />
+          </ConnectorSectionHeading>
+          {renderFilterTabs(
+            t("resourcesKnowledgeBasesLabel"),
+            knowledgeBaseFilterTabs,
+            knowledgeBaseFilter,
+            setKnowledgeBaseFilter,
+          )}
+
+          {error || knowledgeBases?.loadError ? (
+            <DismissibleAlert
+              className={moduleClassNames("mcp-error-notice")}
+              aria-live="polite"
+              messageKey={error || knowledgeBases?.loadError}
+              closeLabel={t("close")}
+            >
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>{error || knowledgeBases?.loadError}</span>
+            </DismissibleAlert>
+          ) : null}
+
+          {knowledgeBases?.loading ? (
+            <div className={moduleClassNames("workspace-empty")}>{t("resourcesKnowledgeBasesLoading")}</div>
+          ) : filteredKnowledgeBases.length ? (
+            <div className={moduleClassNames("hub-skill-card-grid")}>
+              {filteredKnowledgeBases.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={moduleClassNames(
+                    "hub-skill-list-card",
+                    knowledgeBases?.selected?.id === item.id && "active",
+                  )}
+                  onClick={() => openKnowledgeBaseDetail(item)}
+                >
+                  <ResourceFeaturedIcon>
+                    <BookOpen size={16} strokeWidth={2} />
+                  </ResourceFeaturedIcon>
+                  <span className={moduleClassNames("hub-skill-card-copy")}>
+                    <span className={moduleClassNames("hub-skill-card-title")}>{item.name}</span>
+                    <span className={moduleClassNames("hub-skill-card-description")}>
+                      {item.description || item.name}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : knowledgeItems.length ? (
+            <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
+              <strong>{t("workspaceSearchNoResults")}</strong>
+            </div>
+          ) : (
+            <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
+              <BookOpen size={28} strokeWidth={1.5} aria-hidden="true" />
+              <strong>{t("resourcesKnowledgeBasesEmpty")}</strong>
+              <span>{t("resourcesKnowledgeBasesEmptyHint")}</span>
+              {knowledgeBases?.loginRequired ? (
+                <Button variant="primary" size="sm" onClick={() => void onKnowledgeBaseLogin?.()}>
+                  {t("resourcesKnowledgeBasesLogin")}
+                </Button>
+              ) : null}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
   return (
     <section className={moduleClassNames("entity-pane hub-detail-pane")}>
       {/* The area's three views are peers, so they are chosen here rather than
-          from a list column beside them. Connectors is one view even though it
-          holds two resource types — that split lives inside it. */}
+          from a list column beside them. */}
       <div className={moduleClassNames("hub-resource-tabs")} role="tablist" aria-label={t("resourcesAreaTabsLabel")}>
         {([
-          { area: "template", label: t("resourcesTemplatesSection") },
-          { area: "skill", label: t("resourcesSkillsLabel") },
-          { area: "connector", label: t("resourcesConnectorsSection") },
+          { area: "template", label: t("resourcesTemplatesSection"), resourceType: "template" },
+          { area: "skill", label: t("resourcesSkillsLabel"), resourceType: "skill" },
+          { area: "connector", label: t("resourcesConnectorsSection"), resourceType: "mcp" },
         ] as const).map((tab) => (
           <button
             key={tab.area}
@@ -1601,17 +1971,7 @@ export function HubDetailPane({
             role="tab"
             aria-selected={resourceArea === tab.area}
             className={moduleClassNames("hub-resource-tab")}
-            onClick={() => {
-              if (tab.area === "template") {
-                onSelectResourceType("template");
-                return;
-              }
-              if (tab.area === "skill") {
-                onSelectResourceType("skill");
-                return;
-              }
-              onSelectResourceType(connectorArea);
-            }}
+            onClick={() => onSelectResourceType(tab.resourceType)}
           >
             {tab.label}
           </button>
@@ -1623,17 +1983,12 @@ export function HubDetailPane({
           <span>
               {activeResourceType === "skill"
                 ? t("resourcesSkillsLoading")
-                : activeResourceType === "mcp"
+                : resourceArea === "connector"
                   ? t("resourcesMCPLoading")
-                  : activeResourceType === "knowledge"
-                    ? t("resourcesKnowledgeBasesLoading")
-                    : t("resourcesLoading")}
+                  : t("resourcesLoading")}
             </span>
         </div>
-      ) : activeResourceType !== "knowledge" &&
-        templates.length === 0 &&
-        skills.length === 0 &&
-        mcpServers.length === 0 ? (
+      ) : resourceArea !== "connector" && templates.length === 0 && skills.length === 0 ? (
         <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
           <span className={moduleClassNames("rich-empty-mark")} aria-hidden="true">
             *
@@ -1642,227 +1997,8 @@ export function HubDetailPane({
         </div>
       ) : (
         <div className={moduleClassNames("hub-workbench hub-inspector-panel")}>
-          {activeResourceType === "knowledge" ? (
-            <div className={moduleClassNames("hub-skill-list-page")}>
-              <header className={moduleClassNames("hub-skill-list-header")}>
-                <div className={moduleClassNames("hub-skill-list-heading")}>
-                  {renderConnectorTabs()}
-                  <p>{t("resourcesKnowledgeBasesDescription")}</p>
-                </div>
-                <Button variant="primary" size="md" onClick={openKnowledgeBaseDiscovery}>
-                  <span aria-hidden="true">+</span>
-                  {t("resourcesMCPAdd")}
-                </Button>
-              </header>
-
-              <ResourceSearchField
-                value={knowledgeBaseSearch}
-                placeholder={t("resourcesKnowledgeBaseSearchPlaceholder")}
-                onChange={setKnowledgeBaseSearch}
-              />
-
-              <section
-                className={moduleClassNames("hub-skill-list-section")}
-              >
-                <div
-                  className={moduleClassNames("hub-skill-filter-tabs")}
-                  role="tablist"
-                  aria-label={t("resourcesKnowledgeBasesLabel")}
-                >
-                  {knowledgeBaseFilterTabs.map((tab) => {
-                    const active = tab.id === knowledgeBaseFilter;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        className={moduleClassNames("hub-skill-filter-tab", active && "active")}
-                        onClick={() => setKnowledgeBaseFilter(tab.id)}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {error || knowledgeBases?.loadError ? (
-                  <DismissibleAlert className={moduleClassNames("mcp-error-notice")} aria-live="polite" messageKey={error || knowledgeBases?.loadError} closeLabel={t("close")}>
-                    <AlertCircle size={16} aria-hidden="true" />
-                    <span>{error || knowledgeBases?.loadError}</span>
-                  </DismissibleAlert>
-                ) : null}
-
-                {knowledgeBases?.loading ? (
-                  <div className={moduleClassNames("workspace-empty")}>{t("resourcesKnowledgeBasesLoading")}</div>
-                ) : filteredKnowledgeBases.length ? (
-                  <div className={moduleClassNames("hub-skill-card-grid")}>
-                    {filteredKnowledgeBases.map((item) => {
-                      const active = knowledgeBases?.selected?.id === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={moduleClassNames("hub-skill-list-card", active && "active")}
-                          onClick={() => openKnowledgeBaseDetail(item)}
-                        >
-                          <ResourceFeaturedIcon>
-                            <BookOpen size={16} strokeWidth={2} />
-                          </ResourceFeaturedIcon>
-                          <span className={moduleClassNames("hub-skill-card-copy")}>
-                            <span className={moduleClassNames("hub-skill-card-title")}>{item.name}</span>
-                            <span className={moduleClassNames("hub-skill-card-description")}>
-                              {item.description || item.name}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : knowledgeBases?.items.length ? (
-                  <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
-                    <strong>{t("workspaceSearchNoResults")}</strong>
-                  </div>
-                ) : (
-                  <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
-                    <BookOpen size={28} strokeWidth={1.5} aria-hidden="true" />
-                    <strong>{t("resourcesKnowledgeBasesEmpty")}</strong>
-                    <span>{t("resourcesKnowledgeBasesEmptyHint")}</span>
-                    {knowledgeBases?.loginRequired ? (
-                      <Button variant="primary" size="sm" onClick={() => void onKnowledgeBaseLogin?.()}>
-                        {t("resourcesKnowledgeBasesLogin")}
-                      </Button>
-                    ) : null}
-                  </div>
-                )}
-              </section>
-            </div>
-          ) : legacyResourceDetailEnabled() && knowledgeBases?.selected ? (
-            <>
-              <div className={moduleClassNames("hub-inspector-hero")}>
-                <div className={moduleClassNames("hub-inspector-hero-row")}>
-                  <div className={moduleClassNames("hub-inspector-brand")}>
-                    <div className={moduleClassNames("hub-inspector-copy")}>
-                      <div className={moduleClassNames("hub-inspector-title-row")}>
-                        <span className={moduleClassNames("hub-inspector-title-icon")} aria-hidden="true">
-                          <BookOpen size={18} strokeWidth={2} />
-                        </span>
-                        <h2>{knowledgeBases?.selected?.name || t("resourcesKnowledgeBasesLabel")}</h2>
-                        {knowledgeBases?.selected ? (
-                          <span
-                            className={moduleClassNames(
-                              `mini-badge knowledge-base-status ${knowledgeBases.selected.availability}`,
-                            )}
-                          >
-                            {knowledgeBases.selected.configuredMCPName
-                              ? t("resourcesKnowledgeBaseAdded")
-                              : knowledgeBases.selected.availability === "available"
-                                ? t("resourcesKnowledgeBaseAvailable")
-                                : t("resourcesKnowledgeBaseUnavailable")}
-                          </span>
-                        ) : null}
-                      </div>
-                      <p>{knowledgeBases?.selected?.description || t("resourcesKnowledgeBasesDescription")}</p>
-                      {knowledgeBases?.selected ? (
-                        <div className={moduleClassNames("knowledge-base-badges")}>
-                          <span className={moduleClassNames("mini-badge knowledge-base-source-badge")}>
-                            {t("resourcesKnowledgeBaseAgenticHub")}
-                          </span>
-                          {knowledgeBases.selected.configuredMCPName ? (
-                            <span className={moduleClassNames("mini-badge knowledge-base-mcp-badge")}>
-                              {t("resourcesKnowledgeBaseMCPServerBadge")}
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                  {knowledgeBases?.selected ? (
-                    <div className={moduleClassNames("hub-template-actions")}>
-                      {knowledgeBases.selected.configuredMCPName ? (
-                        <>
-                          <Button
-                            variant="secondaryGray"
-                            size="md"
-                            onClick={() => onSelectMCP?.(knowledgeBases.selected?.configuredMCPName)}
-                          >
-                            <ExternalLink size={16} strokeWidth={2} aria-hidden="true" />
-                            {t("resourcesKnowledgeBaseViewMCP")}
-                          </Button>
-                          <Button
-                            variant="danger"
-                            size="md"
-                            disabled={!configuredKnowledgeBaseMCP}
-                            onClick={() => setKnowledgeBaseDeleteDialogOpen(true)}
-                          >
-                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                            {t("resourcesKnowledgeBaseRemoveMCP")}
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          variant="primary"
-                          size="md"
-                          disabled={knowledgeBases.selected.availability !== "available"}
-                          onClick={() => void knowledgeBases.requestMCPConfig(knowledgeBases.selected?.id || "")}
-                        >
-                          {t("resourcesKnowledgeBaseAddMCP")}
-                        </Button>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-                {knowledgeBases?.selected?.unavailableReason ? (
-                  <div className={moduleClassNames("form-error")}>
-                    {knowledgeBaseUnavailableText(knowledgeBases.selected.unavailableReason, t)}
-                  </div>
-                ) : null}
-                {knowledgeBases?.copyError || knowledgeBases?.loadError ? (
-                  <div className={moduleClassNames("form-error")}>
-                    {knowledgeBases.copyError || knowledgeBases.loadError}
-                  </div>
-                ) : null}
-              </div>
-              <div className={moduleClassNames("hub-workspace-block knowledge-base-overview")}>
-                {knowledgeBases?.loading ? (
-                  <div className={moduleClassNames("workspace-empty")}>{t("resourcesKnowledgeBasesLoading")}</div>
-                ) : !knowledgeBases?.selected ? (
-                  <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
-                    <BookOpen size={28} strokeWidth={1.5} aria-hidden="true" />
-                    <strong>{t("resourcesKnowledgeBasesEmpty")}</strong>
-                    <span>{t("resourcesKnowledgeBasesEmptyHint")}</span>
-                    {knowledgeBases?.loginRequired ? (
-                      <Button variant="primary" size="sm" onClick={() => void onKnowledgeBaseLogin?.()}>
-                        {t("resourcesKnowledgeBasesLogin")}
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : knowledgeBases.selected.configuredMCPName ? (
-                  <div className={moduleClassNames("knowledge-base-configured")}>
-                    <p>{t("resourcesKnowledgeBaseConfiguredDescription")}</p>
-                    <div className={moduleClassNames("knowledge-base-mcp-name")}>
-                      <span>{t("resourcesKnowledgeBaseMCPNameLabel")}</span>
-                      <strong>{knowledgeBases.selected.configuredMCPName}</strong>
-                    </div>
-                    {knowledgeBaseMCPPreview ? (
-                      <pre
-                        className={moduleClassNames("knowledge-base-mcp-preview")}
-                        aria-label={t("resourcesKnowledgeBaseMCPConfigLabel")}
-                      >
-                        <code>{knowledgeBaseMCPPreview}</code>
-                      </pre>
-                    ) : (
-                      <div className={moduleClassNames("knowledge-base-mcp-loading")}>{t("resourcesMCPLoading")}</div>
-                    )}
-                  </div>
-                ) : (
-                  <div className={moduleClassNames("knowledge-base-help")}>
-                    <strong>{t("resourcesKnowledgeBaseHowToTitle")}</strong>
-                    <p>{t("resourcesKnowledgeBaseHowToDescription")}</p>
-                  </div>
-                )}
-              </div>
-            </>
+          {resourceArea === "connector" ? (
+            renderConnectorPage()
           ) : activeResourceType === "template" ? (
             <div className={moduleClassNames("hub-skill-list-page")}>
               <header className={moduleClassNames("hub-skill-list-header")}>
@@ -1870,13 +2006,14 @@ export function HubDetailPane({
                   <ResourceListTitle count={usableTemplates.length}>{t("resourcesTemplatesSection")}</ResourceListTitle>
                   <p>{t("resourcesTemplateListSubtitle")}</p>
                 </div>
+                <div className={moduleClassNames("hub-skill-list-actions")}>
+                  <ResourceSearchField
+                    value={templateSearch}
+                    placeholder={t("resourcesTemplateSearchPlaceholder")}
+                    onChange={setTemplateSearch}
+                  />
+                </div>
               </header>
-
-              <ResourceSearchField
-                value={templateSearch}
-                placeholder={t("resourcesTemplateSearchPlaceholder")}
-                onChange={setTemplateSearch}
-              />
 
               <section className={moduleClassNames("hub-skill-list-section")}>
                 <div
@@ -2412,17 +2549,18 @@ export function HubDetailPane({
                   <ResourceListTitle count={skills.length}>{t("resourcesSkillsLabel")}</ResourceListTitle>
                   <p>{t("resourcesSkillListSubtitle")}</p>
                 </div>
-                <Button variant="primary" size="md" onClick={() => onOpenSkillUpload?.()}>
-                  <span aria-hidden="true">+</span>
-                  {t("resourcesSkillAdd")}
-                </Button>
+                <div className={moduleClassNames("hub-skill-list-actions")}>
+                  <ResourceSearchField
+                    value={skillSearch}
+                    placeholder={t("resourcesSkillSearchPlaceholder")}
+                    onChange={setSkillSearch}
+                  />
+                  <Button variant="primary" size="md" onClick={() => onOpenSkillUpload?.()}>
+                    <span aria-hidden="true">+</span>
+                    {t("resourcesSkillAdd")}
+                  </Button>
+                </div>
               </header>
-
-              <ResourceSearchField
-                value={skillSearch}
-                placeholder={t("resourcesSkillSearchPlaceholder")}
-                onChange={setSkillSearch}
-              />
 
               <section className={moduleClassNames("hub-skill-list-section")}>
                 <div
@@ -2491,306 +2629,13 @@ export function HubDetailPane({
                 )}
               </section>
             </div>
-          ) : activeResourceType === "mcp" ? (
-            <div className={moduleClassNames("hub-skill-list-page")}>
-              <header className={moduleClassNames("hub-skill-list-header")}>
-                <div className={moduleClassNames("hub-skill-list-heading")}>
-                  {renderConnectorTabs()}
-                  <p>{t("resourcesMCPListSubtitle")}</p>
-                </div>
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={() => {
-                    onSelectMCP?.(null);
-                    onMCPCreateDialogOpenChange?.(true);
-                  }}
-                >
-                  <span aria-hidden="true">+</span>
-                  {t("resourcesMCPAdd")}
-                </Button>
-              </header>
-
-              {/* The apps are a short fixed list that is not searched or
-                  filtered, so they sit above the tool services rather than
-                  inside their list. */}
-              {appConnectors ? (
-                <section className={moduleClassNames("hub-connector-apps")}>
-                  <div className={moduleClassNames("hub-connector-apps-head")}>{t("resourcesConnectorApps")}</div>
-                  <div className={moduleClassNames("hub-connector-apps-rows")}>
-                    <button
-                      type="button"
-                      className={moduleClassNames("hub-connector-app-row")}
-                      onClick={() =>
-                        void (appConnectors.github.connected
-                          ? appConnectors.onManageGitHub()
-                          : appConnectors.onConnectGitHub())
-                      }
-                    >
-                      <span className={moduleClassNames("hub-connector-app-name")}>{t("connectorGitHub")}</span>
-                      <span className={moduleClassNames("hub-connector-app-status")}>
-                        {appConnectors.github.account?.login ||
-                          appConnectors.github.account?.name ||
-                          t(appConnectors.github.connected ? "connectorConnected" : "connectorNotConnected")}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className={moduleClassNames("hub-connector-app-row")}
-                      onClick={() => setGitLabDialogOpen(true)}
-                    >
-                      <span className={moduleClassNames("hub-connector-app-name")}>{t("connectorGitLab")}</span>
-                      <span className={moduleClassNames("hub-connector-app-status")}>
-                        {appConnectors.gitlab.account?.login ||
-                          t(appConnectors.gitlab.connected ? "connectorConnected" : "connectorNotConnected")}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className={moduleClassNames("hub-connector-app-row")}
-                      onClick={() => {
-                        if (appConnectors.firstAgent) {
-                          appConnectors.onSelectAgent(appConnectors.firstAgent);
-                        }
-                      }}
-                    >
-                      <span className={moduleClassNames("hub-connector-app-name")}>{t("connectorFeishu")}</span>
-                      <span className={moduleClassNames("hub-connector-app-status")}>{t("connectorFeishuPerAgent")}</span>
-                    </button>
-                  </div>
-                </section>
-              ) : null}
-
-              <ResourceSearchField
-                value={mcpSearch}
-                placeholder={t("resourcesMCPSearchPlaceholder")}
-                onChange={setMCPSearch}
-              />
-
-              <section className={moduleClassNames("hub-skill-list-section")}>
-                <div
-                  className={moduleClassNames("hub-skill-filter-tabs")}
-                  role="tablist"
-                  aria-label={t("resourcesMCPLabel")}
-                >
-                  {resourceFilterTabs.map((tab) => {
-                    const active = tab.id === mcpFilter;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        className={moduleClassNames("hub-skill-filter-tab", active && "active")}
-                        onClick={() => setMCPFilter(tab.id)}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {error || mcpMutationError || mcpProbeError ? (
-                  <DismissibleAlert className={moduleClassNames("mcp-error-notice")} aria-live="polite" messageKey={error || mcpMutationError || mcpProbeError} closeLabel={t("close")}>
-                    <AlertCircle size={16} aria-hidden="true" />
-                    <span>{error || mcpMutationError || mcpProbeError}</span>
-                  </DismissibleAlert>
-                ) : null}
-
-                {filteredMCPServers.length ? (
-                  <div className={moduleClassNames("hub-skill-card-grid")}>
-                    {filteredMCPServers.map((server) => {
-                      const active = selectedMCPServer?.name === server.name;
-                      return (
-                        <button
-                          key={server.name}
-                          type="button"
-                          className={moduleClassNames("hub-skill-list-card", "hub-skill-list-card--no-check", active && "active")}
-                          onClick={() => openMCPDetail(server)}
-                        >
-                          <ResourceFeaturedIcon>
-                            <SidebarMcpIcon size={16} aria-hidden="true" />
-                          </ResourceFeaturedIcon>
-                          <span className={moduleClassNames("hub-skill-card-copy")}>
-                            <span className={moduleClassNames("hub-skill-card-title")}>{server.name}</span>
-                            <span className={moduleClassNames("hub-skill-card-description")}>
-                              {server.description || mcpServerDescription(server.config) || server.name}
-                            </span>
-                          </span>
-                          <span className={moduleClassNames("hub-template-source-badge")} aria-hidden="true">
-                            <span className={moduleClassNames("hub-template-source-badge-dot")}></span>
-                            {(() => {
-                              const configType = String(server.config?.type || server.config?.transport || "").trim().toLocaleLowerCase();
-                              const isRemote = configType.includes("remote") || Boolean(server.config?.url);
-                              return isRemote ? t("resourcesSkillRemoteFilter") : t("resourcesSkillLocalFilter");
-                            })()}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : mcpServers.length ? (
-                  <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
-                    <strong>{t("workspaceSearchNoResults")}</strong>
-                  </div>
-                ) : mcpStateLoading ? (
-                  <div className={moduleClassNames("workspace-empty")}>{t("resourcesMCPLoading")}</div>
-                ) : (
-                  <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
-                    <strong>{t("resourcesMCPEmpty")}</strong>
-                  </div>
-                )}
-              </section>
-            </div>
-          ) : legacyResourceDetailEnabled() && selectedMCPServer ? (
-            <>
-              <div className={moduleClassNames("hub-inspector-hero")}>
-                <div className={moduleClassNames("hub-inspector-hero-row")}>
-                  <div className={moduleClassNames("hub-inspector-brand")}>
-                    <div className={moduleClassNames("hub-inspector-copy")}>
-                      <div className={moduleClassNames("hub-inspector-title-row")}>
-                        <span className={moduleClassNames("hub-inspector-title-icon")} aria-hidden="true">
-                          <Server size={18} strokeWidth={2} />
-                        </span>
-                        <h2>{selectedMCPServer.name}</h2>
-                        {selectedManagedMCPSource ? (
-                          <span className={moduleClassNames("mini-badge mcp-knowledge-badge")}>
-                            {t("resourcesKnowledgeMCPBadge")}
-                          </span>
-                        ) : null}
-                      </div>
-                      <p>
-                        {selectedMCPServer.description ||
-                          mcpServerDescription(selectedMCPServer.config) ||
-                          selectedMCPServer.name}
-                      </p>
-                    </div>
-                  </div>
-                  <div className={moduleClassNames("hub-template-actions")}>
-                    <Button
-                      variant="secondaryGray"
-                      size="md"
-                      loading={mcpProbeBusy}
-                      disabled={mcpMutationBusy}
-                      onClick={handleProbeMCPDetail}
-                    >
-                      <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />
-                      {mcpProbeBusy ? t("resourcesMCPTesting") : t("resourcesMCPTest")}
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="md"
-                      loading={mcpMutationBusy}
-                      disabled={mcpProbeBusy}
-                      onClick={handleSaveMCPDetail}
-                    >
-                      {mcpMutationBusy ? t("resourcesMCPSaving") : t("resourcesMCPSave")}
-                    </Button>
-                    <Button
-                      variant="outlineDanger"
-                      size="md"
-                      disabled={mcpMutationBusy || mcpProbeBusy}
-                      onClick={() => setMCPDeleteDialogOpen(true)}
-                    >
-                      <Trash2 size={16} strokeWidth={2} />
-                      <span>{t("resourcesMCPDelete")}</span>
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              {mcpStateError || mcpMutationError || mcpProbeError ? (
-                <DismissibleAlert className={moduleClassNames("mcp-error-notice")} aria-live="polite" messageKey={mcpStateError || mcpMutationError || mcpProbeError} closeLabel={t("close")}>
-                  <AlertCircle size={16} aria-hidden="true" />
-                  <span>{mcpStateError || mcpMutationError || mcpProbeError}</span>
-                </DismissibleAlert>
-              ) : null}
-              {mcpStateLoading ? (
-                <div className={moduleClassNames("workspace-empty")}>{t("resourcesMCPLoading")}</div>
-              ) : null}
-
-              {selectedManagedMCPSource && (mcpSourceError || mcpSourceStatus?.updateAvailable) ? (
-                <div
-                  className={moduleClassNames(
-                    "mcp-source-notice",
-                    mcpSourceStatus?.updateAvailable ? "update-available" : "",
-                    mcpSourceError && !mcpSourceStatus?.updateAvailable ? "check-failed" : "",
-                  )}
-                  role={mcpSourceStatus?.updateAvailable ? "status" : "alert"}
-                >
-                  <div className={moduleClassNames("mcp-source-notice-content")}>
-                    <span className={moduleClassNames("mcp-source-notice-icon")} aria-hidden="true">
-                      {mcpSourceStatus?.updateAvailable ? (
-                        <CloudDownload size={18} strokeWidth={2.2} />
-                      ) : (
-                        <AlertTriangle size={18} strokeWidth={2.2} />
-                      )}
-                    </span>
-                    <div className={moduleClassNames("mcp-source-notice-copy")}>
-                      <strong>
-                        {mcpSourceStatus?.updateAvailable
-                          ? t("resourcesKnowledgeMCPUpdateAvailable")
-                          : t("resourcesKnowledgeMCPCheckFailed")}
-                      </strong>
-                      <span>
-                        {mcpSourceStatus?.updateAvailable
-                          ? t("resourcesKnowledgeMCPUpdateHint")
-                          : t("resourcesKnowledgeMCPCheckFailedHint")}
-                      </span>
-                    </div>
-                  </div>
-                  <div className={moduleClassNames("mcp-source-notice-actions")}>
-                    {mcpSourceStatus?.updateAvailable ? (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        loading={mcpSourceSyncBusy}
-                        disabled={mcpSourceBusy}
-                        onClick={handleSyncMCPSource}
-                      >
-                        {t("resourcesMCPSourceUpdate")}
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="outlineDanger"
-                        size="sm"
-                        loading={mcpSourceBusy}
-                        disabled={mcpSourceSyncBusy}
-                        onClick={handleCheckMCPSource}
-                      >
-                        <RefreshCw size={14} strokeWidth={2.2} aria-hidden="true" />
-                        {t("resourcesMCPSourceRetry")}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className={moduleClassNames("hub-workspace-block mcp-server-document-block")}>
-                <JSONConfigEditor
-                  label={t("resourcesMCPServerDocumentLabel")}
-                  value={mcpDetailDocument}
-                  onChange={handleMCPDetailDocumentChange}
-                  invalid={Boolean(mcpDetailError)}
-                  minRows={12}
-                />
-                {mcpDetailError ? (
-                  <div className={moduleClassNames("form-error hub-json-editor-error")}>{mcpDetailError}</div>
-                ) : null}
-                {mcpProbeResult ? <MCPProbePanel result={mcpProbeResult} t={t} /> : null}
-              </div>
-            </>
           ) : (
             <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
               <span className={moduleClassNames("rich-empty-mark")} aria-hidden="true">
                 *
               </span>
               <strong>
-                {activeResourceType === "mcp"
-                  ? t("resourcesMCPEmpty")
-                  : templates.length || skills.length || mcpServers.length
-                    ? t("resourcesLoading")
-                    : t("resourcesEmpty")}
+                {templates.length || skills.length || mcpServers.length ? t("resourcesLoading") : t("resourcesEmpty")}
               </strong>
             </div>
           )}
@@ -3550,7 +3395,7 @@ export function HubDetailPane({
           if (open) {
             setMCPDraftDocument(mcpCreateInitialDocument || DEFAULT_MCP_SERVER_DOCUMENT);
             setMCPFormError("");
-            setMCPCreateMode("manual");
+            setMCPCreateMode(mcpCreateInitialMode);
             onMCPCreateDialogOpenChange?.(true);
           } else {
             closeMCPFormDialog();

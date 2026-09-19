@@ -1039,6 +1039,16 @@
   min-width: 0;
 }
 
+/* Filter and action, together on the right. The search used to sit on a line
+   of its own below the heading, where a 44px full-width box read as part of
+   the page chrome rather than as a filter for the list beneath it. */
+.hub-skill-list-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+}
+
 .hub-skill-list-title-row {
   min-width: 0;
   display: inline-flex;
@@ -1087,23 +1097,61 @@
   line-height: 22px;
 }
 
+/* A filter for the list it sits beside, not a form field. It used to be a
+   full-width 44px box between two lists, which read as belonging to the page
+   rather than to either of them. */
 .hub-skill-search {
+  position: relative;
   display: block;
+  flex: 0 0 auto;
+  width: 236px;
+  max-width: 100%;
+}
+
+.hub-skill-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* The global rule gives every input the whole form-field treatment — 44px
+   tall, full width, its own shadow. That is right for a form and wrong here,
+   and the selector is over-qualified on purpose so it outranks that rule no
+   matter which stylesheet the bundler emits first. */
+:root body .hub-skill-search input.hub-skill-search-input {
   width: 100%;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px 0 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--surface);
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
 }
 
-.hub-skill-search-input {
-  width: 100%;
+:root body .hub-skill-search input.hub-skill-search-input::placeholder {
+  color: var(--muted);
 }
 
-.hub-skill-search-input::placeholder {
-  color: var(--input-text-placeholder);
+:root body .hub-skill-search input.hub-skill-search-input:hover {
+  border-color: color-mix(in srgb, var(--text) 20%, var(--line));
 }
 
-.hub-skill-search-input::-webkit-search-decoration,
-.hub-skill-search-input::-webkit-search-cancel-button,
-.hub-skill-search-input::-webkit-search-results-button,
-.hub-skill-search-input::-webkit-search-results-decoration {
+:root body .hub-skill-search input.hub-skill-search-input:focus {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+:root body .hub-skill-search input.hub-skill-search-input::-webkit-search-decoration,
+:root body .hub-skill-search input.hub-skill-search-input::-webkit-search-cancel-button,
+:root body .hub-skill-search input.hub-skill-search-input::-webkit-search-results-button,
+:root body .hub-skill-search input.hub-skill-search-input::-webkit-search-results-decoration {
   appearance: none;
   -webkit-appearance: none;
 }
@@ -1612,10 +1660,6 @@
 :root[data-theme="dark"] .hub-skill-detail-header,
 :root[data-theme="dark"] .hub-skill-detail-actions {
   background: var(--gray-900);
-}
-
-:root[data-theme="dark"] .hub-skill-search-input::placeholder {
-  color: var(--input-text-placeholder);
 }
 
 :root[data-theme="dark"] .hub-skill-list-card {
@@ -2770,6 +2814,17 @@
 }
 
 @media (max-width: 720px) {
+  .hub-connector-section-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .hub-skill-search {
+    width: 100%;
+  }
+}
+
+@media (max-width: 720px) {
   .hub-skill-card-grid {
     grid-template-columns: 1fr;
   }
@@ -3057,67 +3112,86 @@
   border-top: 0;
 }
 
-/* Second level: which kind of connector. Deliberately smaller and flatter than
-   the area tabs above, so the two levels do not read as the same control. */
-.hub-connector-tabs {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--text) 6%, transparent);
+/* Connectors is one page of three bands — apps, MCP servers, knowledge bases —
+   told apart by their headings. The page scrolls; each band used to be the only
+   thing on screen and scrolled inside itself. */
+.hub-connector-page {
+  gap: 24px;
+  overflow-y: auto;
+  padding-bottom: 4px;
+  scrollbar-gutter: stable;
 }
 
-.hub-connector-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
+.hub-connector-page .hub-skill-card-grid {
+  overflow-y: visible;
+  padding-bottom: 0;
 }
 
-.hub-connector-tab:hover,
-.hub-connector-tab:focus-visible {
-  color: var(--text);
-  outline: none;
-}
-
-.hub-connector-tab[aria-selected="true"] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 1px 2px rgb(16 24 40 / 8%);
-}
-
-.hub-connector-tab-count {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* App connections: a short fixed list above the tool services. Rows, not a
-   table — three items do not need columns, and the status is the only second
-   piece of information each one carries. */
-.hub-connector-apps {
-  display: grid;
-  gap: 8px;
+.hub-connector-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
 }
 
-.hub-connector-apps-head {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
+.hub-connector-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
 }
 
+.hub-connector-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.hub-connector-section-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.hub-connector-section-hint {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* An empty band is a band, not a screen. The shared empty state centres itself
+   in all the height it is given, which on a page of three lists left the band
+   with nothing in it claiming most of the page. `:global` because
+   `empty-state` is the shell's class, not one of this module's — naming it as
+   a local class would take the shell's own rule out of the running. */
+.hub-connector-section :global(.empty-state) {
+  height: auto;
+  min-height: 0;
+  padding: 26px 20px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+
+/* Rows, not a table — three items do not need columns. The description line is
+   what tells the Feishu MCP row apart from the Feishu channel setting, which
+   lives on the agent and is a different thing entirely. */
 .hub-connector-apps-rows {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -3127,9 +3201,9 @@
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
@@ -3143,15 +3217,86 @@
   outline: none;
 }
 
+.hub-connector-app-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
 .hub-connector-app-name {
+  color: var(--text);
   font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.hub-connector-app-description {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hub-connector-app-status {
+  flex: 0 0 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* The page's one add button: three ways in, each naming what it does rather
+   than leaving the reader to work it out from which tab is selected. */
+.hub-connector-add-menu {
+  width: 288px;
+}
+
+.hub-connector-add-caret {
+  margin-left: -4px;
+  opacity: 0.75;
+}
+
+.hub-connector-add-menu .hub-connector-add-item {
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+}
+
+.hub-connector-add-item-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--muted);
+}
+
+.hub-connector-add-item-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.hub-connector-add-item-copy strong {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.hub-connector-add-item-copy small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.hub-connector-add-menu .hub-connector-add-separator {
+  margin: 6px 4px;
 }

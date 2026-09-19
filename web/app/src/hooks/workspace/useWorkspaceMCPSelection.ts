@@ -12,7 +12,14 @@ import {
 } from "@/api/mcp";
 import { resolveHubListSelection } from "@/models/hubSelection";
 import { mcpManagedKnowledgeBaseSource, mcpServersFromCatalogResponse } from "@/models/mcp";
-import type { MCPProbeResult, MCPServer, MCPServerPayload, MCPServerSourceStatus, RemoteMCPServer } from "@/models/mcp";
+import type {
+  MCPCreateMode,
+  MCPProbeResult,
+  MCPServer,
+  MCPServerPayload,
+  MCPServerSourceStatus,
+  RemoteMCPServer,
+} from "@/models/mcp";
 import { workspaceQueryKeys, useWorkspaceMCPServersQuery, useWorkspaceRemoteMCPServersQuery } from "./workspaceQueries";
 import { isOpenCSGAuthenticationError, type OpenCSGAuthGuard } from "./useOpenCSGAuthGuard";
 
@@ -55,6 +62,7 @@ export function useWorkspaceMCPSelection({
   const queryClient = useQueryClient();
   const [mcpCreateDialogOpen, setMCPCreateDialogOpen] = useState(false);
   const [mcpCreateInitialDocument, setMCPCreateInitialDocument] = useState("");
+  const [mcpCreateInitialMode, setMCPCreateInitialMode] = useState<MCPCreateMode>("manual");
   const [mcpCreateError, setMCPCreateError] = useState("");
   const [mcpMutationBusy, setMCPMutationBusy] = useState(false);
   const [mcpMutationError, setMCPMutationError] = useState("");
@@ -195,9 +203,10 @@ export function useWorkspaceMCPSelection({
   }, [remoteMCPServersSearch]);
 
   const openCreateMCPDialog = useCallback(
-    (initialDocument = "") => {
+    (initialDocument = "", mode: MCPCreateMode = "manual") => {
       setSelectedHubResourceType("mcp");
       setMCPCreateInitialDocument(initialDocument);
+      setMCPCreateInitialMode(mode);
       setMCPCreateError("");
       setMCPCreateDialogOpen(true);
     },
@@ -208,6 +217,7 @@ export function useWorkspaceMCPSelection({
     setMCPCreateError("");
     if (!open) {
       setMCPCreateInitialDocument("");
+      setMCPCreateInitialMode("manual");
     }
     setMCPCreateDialogOpen(open);
   }, []);
@@ -461,6 +471,7 @@ export function useWorkspaceMCPSelection({
     mcpCreateError,
     mcpCreateDialogOpen,
     mcpCreateInitialDocument,
+    mcpCreateInitialMode,
     mcpMutationBusy,
     mcpMutationError,
     mcpProbeBusy,

@@ -19,6 +19,13 @@ export type MCPServerPayload = {
   name: string;
 };
 
+/**
+ * The two halves of the create dialog: writing a server down, or picking one
+ * that already exists in the Hub. Also the two MCP entries of the connectors
+ * page's add menu, which is why it is shared rather than local to the dialog.
+ */
+export type MCPCreateMode = "manual" | "remote";
+
 export type MCPManagedKnowledgeBaseSource = {
   contentID: string;
   resourceID: string;

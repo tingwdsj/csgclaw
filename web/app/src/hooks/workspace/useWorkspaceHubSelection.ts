@@ -121,6 +121,10 @@ export function useWorkspaceHubSelection({
     selectedKnowledgeBaseID: storedSelectedKnowledgeBaseID,
     selectedMCPServerName: storedSelectedMCPServerName,
   });
+  // Connectors is one page: the app rows, the MCP servers, and the knowledge
+  // bases are all on it at once, so both of its data sources are live while it
+  // is showing rather than one at a time behind a tab.
+  const connectorArea = selectedHubResourceType === "mcp" || selectedHubResourceType === "knowledge";
   const [remoteSkillsEnabled, setRemoteSkillsEnabled] = useState(false);
   const [remoteSkillsSearch, setRemoteSkillsSearch] = useState("");
   const [remoteSkillsSearchQuery, setRemoteSkillsSearchQuery] = useState("");
@@ -452,6 +456,7 @@ export function useWorkspaceHubSelection({
     mcpCreateError,
     mcpCreateDialogOpen,
     mcpCreateInitialDocument,
+    mcpCreateInitialMode,
     mcpMutationBusy,
     mcpMutationError,
     mcpProbeBusy,
@@ -489,13 +494,13 @@ export function useWorkspaceHubSelection({
     t,
     templateCount: resourcesTemplates.length,
     templatesLoaded: templatesQuery?.isFetched ?? false,
-    enabled: selectedHubResourceType === "mcp",
+    enabled: connectorArea,
     openCSGAuthGuard,
   });
 
   const knowledgeBases = useWorkspaceKnowledgeBaseSelection({
     openCSGAuthGuard,
-    enabled: selectedHubResourceType === "knowledge",
+    enabled: connectorArea,
     openCreateMCPDialog,
     selectedKnowledgeBaseID,
     setSelectedKnowledgeBaseID,
@@ -648,6 +653,7 @@ export function useWorkspaceHubSelection({
       mcpCreateError,
       mcpCreateDialogOpen,
       mcpCreateInitialDocument,
+      mcpCreateInitialMode,
       knowledgeBases,
       remoteMCPServers,
       remoteMCPServersError,
@@ -657,6 +663,7 @@ export function useWorkspaceHubSelection({
       remoteMCPServersSearch,
       remoteMCPInstallBusy,
       onMCPCreateDialogOpenChange: setMCPCreateDialogOpen,
+      onOpenMCPCreateDialog: openCreateMCPDialog,
       onCheckMCPSource: checkSelectedMCPServerSource,
       onClearMCPProbe: clearMCPProbe,
       onInstallRemoteMCP: installRemoteMCPServer,
@@ -665,14 +672,7 @@ export function useWorkspaceHubSelection({
       onRemoteMCPServersSearchChange: setRemoteMCPServersSearch,
       onRemoteMCPVisibleChange: setRemoteMCPServersEnabled,
       selectedResourceType: selectedHubResourceType,
-      loaded:
-        selectedHubResourceType === "skill"
-          ? skillsQuery.isFetched
-          : selectedHubResourceType === "mcp"
-            ? mcpServersLoaded
-            : selectedHubResourceType === "knowledge"
-              ? !knowledgeBases.loading
-              : loaded,
+      loaded: selectedHubResourceType === "skill" ? skillsQuery.isFetched : connectorArea ? mcpServersLoaded : loaded,
       mcpStateError,
       mcpStateLoading: mcpServersFetching,
       error:
@@ -681,7 +681,7 @@ export function useWorkspaceHubSelection({
         workspaceTreeError ||
         skillsError ||
         skillTreeError ||
-        (selectedHubResourceType === "mcp" ? mcpStateError : ""),
+        (connectorArea ? mcpStateError : ""),
       workspaceEntries,
       workspaceTreeLoading: hubWorkspaceQuery.isFetching,
       loadingWorkspaceDirs,

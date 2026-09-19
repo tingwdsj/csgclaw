@@ -107,6 +107,23 @@ function t(key: string, params: Record<string, string | number> = {}) {
     resourcesKnowledgeBaseRemoveMCP: "Remove from MCP",
     resourcesKnowledgeBaseRemoveMCPConfirm: 'Remove "{name}" from MCP?',
     resourcesKnowledgeBaseViewMCP: "View in MCP",
+    resourcesConnectorAdd: "Add",
+    resourcesConnectorAddKnowledgeBase: "Add knowledge base",
+    resourcesConnectorAddKnowledgeBaseHint: "A remote knowledge base from AgenticHub",
+    resourcesConnectorAddManual: "Configure MCP manually",
+    resourcesConnectorAddManualHint: "Paste mcpServers JSON",
+    resourcesConnectorAddRemote: "Install MCP from the Hub",
+    resourcesConnectorAddRemoteHint: "Install from OpenCSG Hub",
+    resourcesConnectorApps: "Apps",
+    resourcesConnectorAppsDescription: "Sign in once and every agent can use it.",
+    resourcesConnectorPageSubtitle: "Manage the apps, MCP servers, and knowledge bases agents can call.",
+    resourcesConnectorAppAdded: "Added",
+    resourcesConnectorAppNotAdded: "Not added",
+    resourcesConnectorsSection: "Connectors",
+    resourcesMCPLabel: "MCP",
+    resourcesMCPEmptyHint: 'Use "Add" above.',
+    resourcesKnowledgeBasesEmpty: "No knowledge bases available",
+    resourcesKnowledgeBasesEmptyHint: "Only knowledge bases you can use appear here.",
     resourcesRefresh: "Refresh templates",
     resourcesPublishCommunitySuccessTitle: "Published successfully",
     resourcesPublishCommunityDeployFailedTitle: "Template published, but deployment failed",
@@ -744,7 +761,10 @@ describe("HubDetailPane", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /resourcesMCPAdd/i }));
+    // Knowledge bases are one band of the connectors page rather than a tab of
+    // its own, so the way in is the page's add menu, not a per-tab button.
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    await user.click(screen.getByRole("menuitem", { name: /Add knowledge base/ }));
 
     expect(onKnowledgeBaseLogin).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

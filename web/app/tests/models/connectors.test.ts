@@ -1,10 +1,13 @@
 import {
   DEFAULT_GITHUB_CONNECTOR_SCOPES,
+  PRESET_APP_MCPS,
+  findPresetAppMCPServer,
   githubConnectorDraftFromStatus,
   gitLabConnectorDraftFromStatus,
   normalizeConnectorList,
   normalizeConnectorStatus,
   normalizeOAuthStartResponse,
+  presetAppMCPMatchesName,
 } from "@/models/connectors";
 
 describe("connector model", () => {
@@ -148,5 +151,33 @@ describe("connector model", () => {
       client_secret: "",
       scopes: ["repo"],
     });
+  });
+
+  it("recognises a preset app's server under any of the names it goes by", () => {
+    const feishu = PRESET_APP_MCPS[0];
+    expect(presetAppMCPMatchesName(feishu, "lark-mcp")).toBe(true);
+    expect(presetAppMCPMatchesName(feishu, "Lark-MCP")).toBe(true);
+    expect(presetAppMCPMatchesName(feishu, "grafana")).toBe(false);
+    expect(presetAppMCPMatchesName(feishu, "  ")).toBe(false);
+  });
+
+  it("finds the installed server a preset app stands for, and nothing when it is absent", () => {
+    const feishu = PRESET_APP_MCPS[0];
+    const installed = { name: "lark-mcp", config: {} };
+
+    expect(findPresetAppMCPServer([{ name: "grafana", config: {} }, installed], feishu)).toBe(installed);
+    expect(findPresetAppMCPServer([{ name: "grafana", config: {} }], feishu)).toBeNull();
+  });
+
+  it("hands the create dialog a Feishu server document with the credentials left to fill in", () => {
+    const document = JSON.parse(PRESET_APP_MCPS[0].document);
+    const config = document.mcpServers["lark-mcp"];
+
+    expect(config.command).toBe("npx");
+    expect(config.args).toContain("@larksuiteoapi/lark-mcp");
+    // A real App ID in the preset would be a working credential in a template;
+    // these stay as visibly-empty fields.
+    expect(config.args).toContain("<飞书应用 App ID>");
+    expect(config.args).toContain("<飞书应用 App Secret>");
   });
 });

@@ -79,6 +79,68 @@ export function emptyGitLabConnectorStatus(): ConnectorStatus {
   };
 }
 
+/**
+ * An app that is nothing but a well-known MCP server people ask for by name.
+ *
+ * GitHub and GitLab are connectors CSGClaw owns end to end. 飞书 is not: what
+ * "linking Feishu" means here is running Feishu's own MCP server, so the row's
+ * only job is to get that server installed. The Hub's remote list is the usual
+ * way in, but it is a live OpenCSG catalogue and cannot be relied on to carry
+ * any particular vendor, so the ones we can spell out are spelled out here as
+ * a configuration to start from rather than a link that leads nowhere.
+ */
+export type PresetAppMCP = {
+  /** Names an installed server may go by, so the row can recognise its own. */
+  aliases: readonly string[];
+  /** The `mcpServers` document the create dialog opens with. */
+  document: string;
+  descriptionKey: string;
+  key: string;
+  labelKey: string;
+};
+
+/**
+ * The placeholders are deliberate. The App ID and App Secret are per-tenant
+ * credentials from the Feishu developer console, so the document is a form to
+ * fill in, not a working server — installing it unchanged would fail at
+ * startup with a message far less clear than two empty fields.
+ */
+const FEISHU_MCP_DOCUMENT = JSON.stringify(
+  {
+    mcpServers: {
+      "lark-mcp": {
+        command: "npx",
+        args: ["-y", "@larksuiteoapi/lark-mcp", "mcp", "-a", "<飞书应用 App ID>", "-s", "<飞书应用 App Secret>"],
+        startup_timeout_sec: 60,
+      },
+    },
+  },
+  null,
+  2,
+);
+
+export const PRESET_APP_MCPS: readonly PresetAppMCP[] = [
+  {
+    key: "feishu",
+    labelKey: "connectorFeishuMCP",
+    descriptionKey: "connectorFeishuMCPDescription",
+    aliases: ["lark-mcp", "feishu-mcp", "lark"],
+    document: FEISHU_MCP_DOCUMENT,
+  },
+];
+
+export function presetAppMCPMatchesName(preset: PresetAppMCP, name: string): boolean {
+  const normalized = name.trim().toLocaleLowerCase();
+  return Boolean(normalized) && preset.aliases.some((alias) => alias.toLocaleLowerCase() === normalized);
+}
+
+export function findPresetAppMCPServer<T extends { name: string }>(
+  servers: readonly T[],
+  preset: PresetAppMCP,
+): T | null {
+  return servers.find((server) => presetAppMCPMatchesName(preset, server.name)) || null;
+}
+
 export function normalizeConnectorStatus(source: unknown): ConnectorStatus {
   const item = asRecord(source);
   const provider = cleanString(item?.provider);

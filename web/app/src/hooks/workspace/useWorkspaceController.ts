@@ -1174,8 +1174,6 @@ export function useWorkspaceController() {
       onCreateFromTemplate: openCreateAgentFromTemplate,
       onSelectResourceType: selectResourceArea,
       appConnectors: {
-        // Lark binds per agent, so its row needs somewhere to send the user.
-        firstAgent: agent.workerAgentItems[0] ?? agent.agentItems[0] ?? null,
         github: connectors.github,
         gitlab: connectors.gitlab,
         gitlabError: connectors.error,
@@ -1183,7 +1181,6 @@ export function useWorkspaceController() {
         onConnectGitHub: connectors.connectGitHub,
         onManageGitHub: connectors.manageGitHub,
         onSaveGitLab: connectors.saveGitLabConfig,
-        onSelectAgent: selectAgent,
       },
     },
     agentViewProps: {
