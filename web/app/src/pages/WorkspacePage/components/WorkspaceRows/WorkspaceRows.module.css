@@ -709,9 +709,23 @@
 }
 
 .agentConversationToggle {
+  flex: 0 0 auto;
+  padding: 8px 0 8px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  font: inherit;
+}
+
+/* The agent itself: pressing the face or the name is how you start talking to
+   it, so it takes the room the chevron no longer needs. */
+.agentConversationIdentity {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 8px 0 8px 8px;
+  padding: 8px 4px 8px 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -728,20 +742,21 @@
   flex: 0 0 auto;
 }
 
-.agentConversationToggle .icon {
+.agentConversationIdentity .icon {
   flex: 0 0 32px;
 }
 
-.agentConversationToggle .main {
+.agentConversationIdentity .main {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.agentConversationToggle .rowCount {
+.agentConversationIdentity .rowCount {
   flex: 0 0 auto;
 }
 
-.agentConversationToggle:focus-visible {
+.agentConversationToggle:focus-visible,
+.agentConversationIdentity:focus-visible {
   outline: none;
 }
 

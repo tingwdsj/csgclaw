@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createRoomRequest } from "@/api/im";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import {
   buildSlashPickerState,
@@ -19,7 +20,16 @@ vi.mock("@/shared/realtime/imEvents", () => ({
 
 vi.mock("@/api/im", async () => {
   const actual = await vi.importActual<typeof import("@/api/im")>("@/api/im");
-  return { ...actual, deleteRoomRequest: vi.fn().mockResolvedValue(undefined) };
+  return {
+    ...actual,
+    createRoomRequest: vi.fn().mockResolvedValue({
+      id: "room-new",
+      is_direct: true,
+      members: ["u-admin", "user-tina"],
+      messages: [],
+    }),
+    deleteRoomRequest: vi.fn().mockResolvedValue(undefined),
+  };
 });
 
 const t: TranslateFn = (key) =>
@@ -90,6 +100,59 @@ function useConversationControllerTestHarness() {
     workingParticipantsForRoom: () => [],
   });
 }
+
+describe("useConversationController conversations home", () => {
+  it("starts the conversation with the agent the home is introducing", async () => {
+    // The home screen is the same screen for every agent; which agent it talks
+    // to is the one it was opened for, not always the Manager.
+    const { result } = renderHook(() =>
+      useConversationController({
+        activeConversationId: "",
+        activePane: { type: WorkspacePaneTypes.conversation, id: "" },
+        agents: [],
+        authBusyProvider: "",
+        authStatuses: {},
+        data: testData,
+        homeAgentID: "user-tina",
+        locale: "en" as LocaleCode,
+        managerProfile: null,
+        managerProfileIncomplete: false,
+        hasObservedWorkLease: () => false,
+        messageActionBusy: "",
+        messageActionFeedback: {},
+        navigatePane: () => {},
+        onMessageAction: () => {},
+        onProviderLogin: async () => {},
+        openCSGAuthGuard: openCSGAuthGuardStub(),
+        rooms: testData.rooms,
+        selectComputer: vi.fn(),
+        selectConversation: vi.fn(),
+        selectConversationHome: vi.fn(),
+        setActiveConversationId: vi.fn(),
+        setBootstrapData: vi.fn(),
+        setShowToolCalls: () => {},
+        showToolCalls: false,
+        t,
+        theme: "light",
+        workingParticipantsForRoom: () => [],
+      }),
+    );
+
+    const editor = document.createElement("div");
+    editor.textContent = "hello";
+    await act(async () => {
+      (result.current.conversationViewProps.editorRef as { current: HTMLDivElement | null }).current = editor;
+      result.current.conversationViewProps.onSyncComposer();
+    });
+    await waitFor(() => expect(result.current.conversationViewProps.draftText).toBe("hello"));
+
+    await act(async () => {
+      await result.current.conversationViewProps.onSendMessage();
+    });
+
+    expect(createRoomRequest).toHaveBeenCalledWith(expect.objectContaining({ member_ids: ["user-tina"] }));
+  });
+});
 
 describe("useConversationController conversation deletion", () => {
   it("lands on the conversations home when the conversation you were reading is deleted", async () => {

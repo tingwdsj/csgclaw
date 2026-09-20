@@ -5,11 +5,12 @@ import { ManagerHome } from "../ManagerHome";
 
 type ConversationViewProps = Partial<Omit<ConversationPaneProps, "conversation" | "t">> & {
   conversation?: ConversationPaneProps["conversation"] | null;
-  managerAvatar?: string | null;
+  /** Who the home screen introduces when nothing is open. */
+  conversationHome?: { avatar: string; channelUserID: string; hint: string; isManager: boolean; name: string } | null;
   t?: ConversationPaneProps["t"];
 };
 
-export function ConversationView({ conversation, managerAvatar, t, ...props }: ConversationViewProps) {
+export function ConversationView({ conversation, conversationHome, t, ...props }: ConversationViewProps) {
   const translate = t ?? ((key: string) => key);
   if (!conversation) {
     // Nothing is open: this is the conversations area's home rather than an
@@ -21,8 +22,9 @@ export function ConversationView({ conversation, managerAvatar, t, ...props }: C
       <ManagerHome
         {...composerProps}
         t={translate}
-        managerName={translate("managerHomeTitle")}
-        managerAvatar={managerAvatar}
+        agentName={conversationHome?.name || translate("managerHomeTitle")}
+        agentAvatar={conversationHome?.avatar || ""}
+        agentHint={conversationHome && !conversationHome.isManager ? conversationHome.hint : undefined}
         // The Manager's own guards are not a reason to refuse typing here; the
         // send reports them in the composer, where the user can read why.
         composerDisabled={false}

@@ -63,6 +63,13 @@ export type WorkspaceUiState = {
   selectedHubTemplateId: string;
   selectedHubWorkspacePath: string;
   showToolCalls: boolean;
+  /**
+   * Which agent the conversations home introduces. Empty means the
+   * Manager, which is what the tab and the logo open. Held here rather
+   * than in the controller so the one choke point that navigates home
+   * can reset it.
+   */
+  homeAgentID: string;
   theme: ThemeMode;
   turnNotificationMode: TurnNotificationMode;
   workspaceTab: WorkspaceTab;
@@ -77,6 +84,7 @@ export type WorkspaceUiState = {
   setSelectedHubSkillPath: (value: MaybeUpdater<string>) => void;
   setSelectedHubTemplateId: (value: MaybeUpdater<string>) => void;
   setSelectedHubWorkspacePath: (value: MaybeUpdater<string>) => void;
+  setHomeAgentID: (id: string) => void;
   setShowToolCalls: (value: MaybeUpdater<boolean>) => void;
   setTheme: (theme: ThemeMode) => void;
   setTurnNotificationMode: (mode: TurnNotificationMode) => void;
@@ -90,6 +98,7 @@ export const useWorkspaceUiStore = create<WorkspaceUiState>((set) => ({
   theme: detectInitialTheme(),
   turnNotificationMode: readStoredTurnNotificationMode(),
   showToolCalls: false,
+  homeAgentID: "",
   isSidebarCollapsed: window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true",
   collapsedWorkspaceGroups: readCollapsedWorkspaceGroups(),
   activeConversationId: initialPane.type === WorkspacePaneTypes.conversation ? String(initialPane.id ?? "") : "",
@@ -108,6 +117,7 @@ export const useWorkspaceUiStore = create<WorkspaceUiState>((set) => ({
     writeStoredTurnNotificationMode(turnNotificationMode);
     set({ turnNotificationMode });
   },
+  setHomeAgentID: (homeAgentID) => set({ homeAgentID }),
   setShowToolCalls: (value) =>
     set((state) => ({
       showToolCalls: typeof value === "function" ? value(state.showToolCalls) : value,

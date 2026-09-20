@@ -108,6 +108,8 @@ export type WorkspaceSidebarProps = {
    * rendered, rather than leaving a button that does nothing.
    */
   onCreateAgentConversation?: (agentUserID: string) => Promise<string | null>;
+  /** The conversations home, introducing one named agent. */
+  onOpenAgentHome?: (agentUserID: string) => void;
   onCreateRoom: () => void;
   onExpandSidebar: () => void;
   onSkillUploadOpenChange?: (open: boolean) => void;

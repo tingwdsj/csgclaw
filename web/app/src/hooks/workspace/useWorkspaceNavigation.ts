@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { DefaultWorkspacePaneIds, WorkspacePaneTypes, paneFromLocation, pathForPane } from "@/models/routing";
 import type { WorkspacePane } from "@/models/routing";
+import { useWorkspaceUiStore } from "./workspaceUiStore";
 import type { NavigatePaneOptions, UseWorkspaceNavigationArgs, WorkspaceNavigationController } from "./types";
 
 export function useWorkspaceNavigation({
@@ -10,6 +11,7 @@ export function useWorkspaceNavigation({
   setActiveConversationId,
   rooms,
 }: UseWorkspaceNavigationArgs): WorkspaceNavigationController {
+  const setHomeAgentID = useWorkspaceUiStore((state) => state.setHomeAgentID);
   const navigatePane = useCallback(
     (pane: WorkspacePane, roomList = rooms, options: NavigatePaneOptions = {}) => {
       const nextPath = pathForPane(pane, roomList);
@@ -105,9 +107,25 @@ export function useWorkspaceNavigation({
   const selectConversationHome = useCallback(
     (options: NavigatePaneOptions = {}) => {
       setActiveConversationId("");
+      // Going home means the Manager's home. Anything else is opened by asking
+      // for it by name, which is what `openAgentHome` does.
+      setHomeAgentID("");
       navigatePane({ type: WorkspacePaneTypes.conversation, id: "" }, rooms, options);
     },
-    [navigatePane, rooms, setActiveConversationId],
+    [navigatePane, rooms, setActiveConversationId, setHomeAgentID],
+  );
+
+  /**
+   * The conversations home, introducing one particular agent rather than the
+   * Manager. Sending its first message is what opens the conversation.
+   */
+  const openAgentHome = useCallback(
+    (agentID: string, options: NavigatePaneOptions = {}) => {
+      setHomeAgentID(String(agentID || "").trim());
+      setActiveConversationId("");
+      navigatePane({ type: WorkspacePaneTypes.conversation, id: "" }, rooms, options);
+    },
+    [navigatePane, rooms, setActiveConversationId, setHomeAgentID],
   );
 
   const selectHub = useCallback(
@@ -166,6 +184,7 @@ export function useWorkspaceNavigation({
   return {
     navigatePane,
     selectConversation,
+    openAgentHome,
     selectConversationHome,
     selectAgent,
     selectHuman,

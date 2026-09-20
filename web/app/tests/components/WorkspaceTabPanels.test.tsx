@@ -69,6 +69,14 @@ const t: TranslateFn = (key, params = {}) => {
   if (key === "teamMembersCount") {
     return `${params.count ?? 0} members`;
   }
+  // The two buttons on an agent row are told apart by the name in their label,
+  // so the stub has to interpolate it the way the real translator does.
+  if (key === "conversationTalkToAgent") {
+    return `Talk to ${params.name ?? ""}`;
+  }
+  if (key === "conversationToggleAgentSessions") {
+    return `Show or hide ${params.name ?? ""} sessions`;
+  }
   return labels[key] ?? key;
 };
 
@@ -390,6 +398,7 @@ describe("WorkspaceTabPanels", () => {
   });
 
   it("shows a styled empty state for an agent with no conversations", () => {
+    const onOpenAgentHome = vi.fn();
     render(
       <WorkspaceTabPanels
         activePane={{ type: WorkspacePaneTypes.conversation, id: "" }}
@@ -418,6 +427,7 @@ describe("WorkspaceTabPanels", () => {
         onSelectHubTemplate={() => {}}
         onSelectTask={() => {}}
         onSelectTeam={() => {}}
+        onOpenAgentHome={onOpenAgentHome}
         onSelectThread={() => {}}
         onToggleWorkspaceGroup={() => {}}
         onViewTaskDetails={() => {}}
@@ -432,10 +442,16 @@ describe("WorkspaceTabPanels", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /manager/ }));
+    // The chevron opens the list; the agent itself opens its home. This test
+    // is about the list, so it presses the chevron.
+    fireEvent.click(screen.getByRole("button", { name: /Show or hide manager sessions/i }));
 
     expect(screen.getByText("No conversations yet")).toBeInTheDocument();
     expect(screen.getByText("Use + on the right to start one")).toBeInTheDocument();
+
+    // And the agent's own button is the other half of that split.
+    fireEvent.click(screen.getByRole("button", { name: /Talk to manager/i }));
+    expect(onOpenAgentHome).toHaveBeenCalled();
   });
 
   it("shows collaboration task progress on the room row", () => {

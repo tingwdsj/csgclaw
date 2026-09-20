@@ -18,7 +18,7 @@ function t(key: string) {
 function renderHome(overrideProps: Partial<React.ComponentProps<typeof ManagerHome>> = {}) {
   return render(
     <ManagerHome
-      managerName="CSGClaw Manager"
+      agentName="CSGClaw Manager"
       authBusyProvider=""
       authStatuses={{}}
       composerDisabled={false}

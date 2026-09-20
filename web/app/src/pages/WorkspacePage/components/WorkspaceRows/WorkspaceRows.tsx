@@ -563,6 +563,8 @@ export type WorkspaceAgentConversationsRowProps = {
    * then so a double click cannot open two conversations. */
   /** Channel user id a new conversation is created for. */
   onCreateConversation?: (channelUserID: string) => Promise<unknown> | void;
+  /** Opens the conversations home introducing this agent. */
+  onOpenAgentHome?: (channelUserID: string) => void;
   deletingConversationID?: string;
   onDeleteConversation?: (conversation: IMConversation) => void;
   onSelectConversation: (id: string) => void;
@@ -588,6 +590,7 @@ export function WorkspaceAgentConversationsRow({
   expanded,
   locale,
   onCreateConversation,
+  onOpenAgentHome,
   deletingConversationID = "",
   onDeleteConversation,
   onSelectConversation,
@@ -606,15 +609,26 @@ export function WorkspaceAgentConversationsRow({
   return (
     <div className={styles.agentConversationGroup}>
       <div className={classNames(styles.row, styles.agentConversationHeader, headerActive && styles.active)}>
+        {/* Two jobs, two buttons: the chevron still opens the list of sessions
+            with this agent, while the agent itself — its face and its name — is
+            what you press to start talking to it. */}
         <button
           type="button"
           className={styles.agentConversationToggle}
           aria-expanded={expanded}
+          aria-label={t("conversationToggleAgentSessions", { name: displayName })}
           onClick={onToggle}
         >
           <span className={classNames(styles.chevron, expanded && styles.chevronOpen)} aria-hidden="true">
             <ChevronIcon />
           </span>
+        </button>
+        <button
+          type="button"
+          className={styles.agentConversationIdentity}
+          aria-label={t("conversationTalkToAgent", { name: displayName })}
+          onClick={() => onOpenAgentHome?.(channelUserID)}
+        >
           <span className={classNames(styles.icon, styles.avatarIcon)} aria-hidden="true">
             <AgentAvatarContent
               avatar={agent?.avatar}

@@ -91,6 +91,7 @@ type WorkspaceTabPanelsProps = Pick<
   | "notificationAgentItems"
   | "onCreateAgent"
   | "onCreateAgentConversation"
+  | "onOpenAgentHome"
   | "onDeleteConversation"
   | "onCreateModelProvider"
   | "onCreateNotificationParticipant"
@@ -293,6 +294,7 @@ export function WorkspaceTabPanels({
   onCreateRoom,
   onCreateAgent,
   onCreateAgentConversation,
+  onOpenAgentHome,
   onDeleteConversation,
   onCreateNotificationParticipant,
   onOpenCreateTeam,
@@ -1042,6 +1044,7 @@ export function WorkspaceTabPanels({
           setPendingDelete(conversation);
         }}
         onCreateConversation={onCreateAgentConversation}
+        onOpenAgentHome={onOpenAgentHome}
         onSelectConversation={onSelectConversation}
         onToggle={() => toggleAgentExpanded(key)}
         threadCounts={threadCountsByConversation}

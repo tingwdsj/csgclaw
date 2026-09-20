@@ -437,6 +437,7 @@ export function useConversationController({
   data,
   locale,
   managerAgentUserID = MANAGER_PARTICIPANT_ID,
+  homeAgentID = "",
   teams = [],
   managerProfile,
   managerProfileIncomplete,
@@ -1225,6 +1226,10 @@ export function useConversationController({
     return () => window.clearTimeout(timeout);
   }, [activeConversationId, draftSegments, pendingComposerFocusConversationId]);
 
+  // Which agent a send from the conversations home starts talking to: the one
+  // that home is introducing, or the Manager when it is introducing him.
+  const homeTargetID = String(homeAgentID || "").trim() || managerAgentUserID;
+
   async function sendMessage(): Promise<void> {
     const managerBlocked = managerSendBlockedReason();
     if (managerBlocked) {
@@ -1250,7 +1255,7 @@ export function useConversationController({
     // On the conversations home the room the message goes to does not exist
     // yet, so it is not the key the composer's state is filed under: the send
     // creates (or reopens) the Manager conversation and then addresses it.
-    const roomID = activeConversation?.id ?? (await ensureManagerConversation());
+    const roomID = activeConversation?.id ?? (await ensureDirectConversation(homeTargetID));
     if (!roomID) {
       return;
     }
@@ -1579,18 +1584,18 @@ export function useConversationController({
   }
 
   /**
-   * The conversation a send from the conversations home goes to: the Manager's,
-   * created if there is not one yet. Returns "" when the room could not be
+   * The conversation a send from the conversations home goes to — the Manager's
+   * by default, or whichever agent that home happens to be introducing.
+   * Created if there is not one yet. Returns "" when the room could not be
    * opened, having reported why.
    *
    * Same rule as the "+" button next to an agent: an untouched conversation with
-   * the Manager is reopened rather than opening a second blank one.
+   * that agent is reopened rather than opening a second blank one.
    */
-  async function ensureManagerConversation(): Promise<string> {
-    if (!data?.current_user_id) {
+  async function ensureDirectConversation(targetID: string): Promise<string> {
+    if (!data?.current_user_id || !targetID) {
       return "";
     }
-    const targetID = managerAgentUserID;
     const reusable = rooms.find(
       (room) =>
         isDirectConversation(room) &&

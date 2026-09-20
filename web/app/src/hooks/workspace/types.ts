@@ -46,6 +46,8 @@ export type WorkspaceNavigationController = {
   selectConversation: (id: string, options?: NavigatePaneOptions) => void;
   /** The conversations area with nothing open — the Manager's home screen. */
   selectConversationHome: (options?: NavigatePaneOptions) => void;
+  /** The conversations home introducing one named agent. */
+  openAgentHome: (agentID: string, options?: NavigatePaneOptions) => void;
   selectHuman: (item: { id?: string | null } | null | undefined, options?: NavigatePaneOptions) => void;
   selectHub: (options?: NavigatePaneOptions) => void;
   selectNotificationSection: (options?: NavigatePaneOptions) => void;
@@ -218,6 +220,8 @@ export type UseConversationControllerArgs = {
   locale: LocaleCode;
   /** Channel user id a new Manager conversation is addressed to. */
   managerAgentUserID?: string;
+  /** The agent the conversations home introduces; empty means the Manager. */
+  homeAgentID?: string;
   /** Teams whose members a new room can be staffed from. */
   teams?: WorkspaceTeam[];
   managerProfile: AgentProfileLike | null;

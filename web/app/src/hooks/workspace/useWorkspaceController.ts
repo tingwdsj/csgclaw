@@ -4,9 +4,7 @@ import { errorMessage } from "@/api/client";
 import { checkModelProvider, createModelProvider, type ModelProviderPayload } from "@/api/modelProviders";
 import { patchCsgclawUserRequest } from "@/api/participants";
 import { createTranslator } from "@/shared/i18n";
-import {
-  upsertUserInData,
-} from "@/models/conversations";
+import { resolveUserByLocalIdentity, upsertUserInData } from "@/models/conversations";
 import {
   resolveAgentAvatarSource,
   resolveAgentChannelUserID,
@@ -111,6 +109,7 @@ export function useWorkspaceController() {
   const setTheme = useWorkspaceUiStore((state) => state.setTheme);
   const turnNotificationMode = useWorkspaceUiStore((state) => state.turnNotificationMode);
   const setTurnNotificationMode = useWorkspaceUiStore((state) => state.setTurnNotificationMode);
+  const storedHomeAgentID = useWorkspaceUiStore((state) => state.homeAgentID);
   const showToolCalls = useWorkspaceUiStore((state) => state.showToolCalls);
   const setShowToolCalls = useWorkspaceUiStore((state) => state.setShowToolCalls);
   const storedHubResourceType = useWorkspaceUiStore((state) => state.selectedHubResourceType);
@@ -181,6 +180,7 @@ export function useWorkspaceController() {
   const loadingError = bootstrapQuery.isError ? t("loadingFailed") : "";
   const {
     navigatePane,
+    openAgentHome,
     selectConversation,
     selectConversationHome,
     selectAgent,
@@ -350,6 +350,7 @@ export function useWorkspaceController() {
     activeConversationId,
     activePane,
     agents,
+    homeAgentID: storedHomeAgentID,
     managerAgentUserID: resolveAgentChannelUserID(agent.managerAgent) || MANAGER_PARTICIPANT_ID,
     authBusyProvider: agent.cliproxyAuthBusy,
     authStatuses: agent.cliproxyAuthStatuses,
@@ -392,14 +393,34 @@ export function useWorkspaceController() {
     teams: agent.teams,
     theme,
   });
-  // Who the conversations home introduces: the Manager's avatar. Its name is
-  // the product's ("CSGClaw Manager"), which is what the screen is presenting.
-  const managerHomeAvatar = useMemo(
-    () =>
+  // Who the conversations home introduces. The Manager is its default and is
+  // presented as the product ("CSGClaw Manager"); any other agent is presented
+  // as itself, because that is who you asked to talk to.
+  const conversationHome = useMemo(() => {
+    const managerChannelUserID = resolveAgentChannelUserID(agent.managerAgent) || MANAGER_PARTICIPANT_ID;
+    const managerAvatar =
       resolveAgentAvatarSource(agent.managerAgent, conversation.usersById) ||
-      String(agent.managerAgent?.image || "").trim(),
-    [agent.managerAgent, conversation.usersById],
-  );
+      String(agent.managerAgent?.image || "").trim();
+    const targetID = String(storedHomeAgentID || "").trim();
+    if (!targetID || targetID === managerChannelUserID) {
+      return {
+        channelUserID: managerChannelUserID,
+        hint: t("managerHomeHint"),
+        isManager: true,
+        name: t("managerHomeTitle"),
+        avatar: managerAvatar,
+      };
+    }
+    const user = conversation.usersById.get(targetID) ?? resolveUserByLocalIdentity(targetID, conversation.usersById);
+    const item = agent.agentItems.find((candidate) => resolveAgentChannelUserID(candidate) === targetID);
+    return {
+      channelUserID: targetID,
+      hint: t("agentHomeHint"),
+      isManager: false,
+      name: String(user?.name || item?.name || targetID),
+      avatar: user?.avatar || resolveAgentAvatarSource(item, conversation.usersById),
+    };
+  }, [agent.agentItems, agent.managerAgent, conversation.usersById, storedHomeAgentID, t]);
   const turnNotifications = useAgentTurnNotifications({
     agents,
     currentUserID: displayData?.current_user_id ?? "",
@@ -909,6 +930,7 @@ export function useWorkspaceController() {
       onToggleWorkspaceGroup: shell.toggleWorkspaceGroup,
       onCreateRoom: () => conversation.openCreateRoomModal(),
       onCreateAgentConversation: conversation.createAgentConversation,
+      onOpenAgentHome: openAgentHome,
       onDeleteConversation: (id: string) => conversation.conversationViewProps.onDeleteRoom(id),
       onCreateAgent: agent.openCreateAgentModal,
       onCreateModelProvider: openCreateModelProviderModal,
@@ -1050,7 +1072,7 @@ export function useWorkspaceController() {
       onOpenAgentDetail: openConversationAgentDetailFromAvatar,
       onOpenThread: openConversationThread,
       onPreviewUser: profilePreview.openParticipantPreview,
-      managerAvatar: managerHomeAvatar,
+      conversationHome,
       agentDetailPanelProps: conversationAgentDetailPanelProps,
     },
     taskViewProps: {
