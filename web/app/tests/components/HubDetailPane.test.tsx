@@ -757,10 +757,9 @@ describe("HubDetailPane", () => {
       />,
     );
 
-    // Knowledge bases are one band of the connectors page rather than a tab of
-    // its own, so the way in is the page's add menu, not a per-tab button.
-    await user.click(screen.getByRole("button", { name: "Add" }));
-    await user.click(screen.getByRole("menuitem", { name: /Add knowledge base/ }));
+    // Knowledge bases have their own view now, so its own add button is the
+    // way in — and while signed out it opens the shared login instead.
+    await user.click(screen.getByRole("button", { name: "Add to MCP" }));
 
     expect(onKnowledgeBaseLogin).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

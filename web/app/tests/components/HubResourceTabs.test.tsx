@@ -19,6 +19,9 @@ const labels: Record<string, string> = {
   resourcesKnowledgeBasesLabel: "Knowledge bases",
   resourcesKnowledgeBasesEmpty: "No knowledge bases available",
   resourcesKnowledgeBasesEmptyHint: "Only knowledge bases you can use appear here.",
+  resourcesKnowledgeBaseSearchPlaceholder: "Search knowledge bases",
+  resourcesKnowledgeBasesDescription: "Remote knowledge bases from AgenticHub.",
+  resourcesKnowledgeBaseAddMCP: "Add to MCP",
   resourcesKnowledgeBaseAdded: "Added to MCP",
   resourcesKnowledgeBaseAvailable: "Available",
   resourcesMCPLabel: "MCP",
@@ -131,7 +134,7 @@ function renderPane(
 }
 
 describe("HubDetailPane connector page", () => {
-  it("offers the area's three views as peers of one another", () => {
+  it("offers the area's four views as peers of one another", () => {
     renderPane("template");
 
     // Scoped to the area's own tablist: the views inside it carry tablists of
@@ -141,13 +144,13 @@ describe("HubDetailPane connector page", () => {
       within(areaTabs)
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
-    ).toEqual(["Templates", "Skills", "Connectors"]);
+    ).toEqual(["Templates", "Skills", "Connectors", "Knowledge bases"]);
   });
 
   it("marks the view the connector pane is actually showing", () => {
     renderPane("knowledge");
 
-    expect(screen.getByRole("tab", { name: "Connectors" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Knowledge bases" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: "Templates" })).toHaveAttribute("aria-selected", "false");
   });
 
@@ -159,27 +162,35 @@ describe("HubDetailPane connector page", () => {
     expect(onSelectResourceType).toHaveBeenCalledWith("mcp");
   });
 
-  it("shows the same page whichever connector resource type the route names", () => {
-    // `knowledge` is still a valid route target for deep links, and both of
-    // them land on the one page rather than on a knowledge-only view.
+  it("gives knowledge bases their own view rather than a band of connectors", () => {
+    // They are MCP servers underneath, but you pick them from a catalogue you
+    // are signed in to; a tab called Connectors does not describe them.
     renderPane("knowledge");
 
-    // The apps are cards under the page heading rather than a band of their
-    // own: what they are is a set of things CSGClaw can do for you, and that
-    // does not need a label to be read.
-    expect(screen.getByText("GitHub")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^MCP/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Knowledge bases" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("heading", { name: /^Knowledge bases/ })).toBeInTheDocument();
+    expect(screen.queryByText("GitHub")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^MCP/ })).not.toBeInTheDocument();
   });
 
-  it("heads each connector list instead of tabbing between them", () => {
+  it("opens connectors on the connector page, and knowledge on its own", async () => {
+    const { onSelectResourceType } = renderPane("template");
+
+    await userEvent.click(screen.getByRole("tab", { name: "Connectors" }));
+    expect(onSelectResourceType).toHaveBeenCalledWith("mcp");
+
+    await userEvent.click(screen.getByRole("tab", { name: "Knowledge bases" }));
+    expect(onSelectResourceType).toHaveBeenCalledWith("knowledge");
+  });
+
+  it("keeps the apps on the connector page under its own heading", () => {
     renderPane("mcp");
 
-    // A second row of tabs here read as a peer of the area tabs above it,
-    // which is what made it hard to tell what was deciding what you saw.
-    expect(screen.queryByRole("tab", { name: /Knowledge bases/ })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Connectors" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("heading", { name: /^Knowledge bases/ })).toBeInTheDocument();
+    // The apps have no heading of their own — what they are is a set of things
+    // CSGClaw can do for you, and that does not need a label to be read.
+    expect(screen.getByText("GitHub")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^MCP/ })).toBeInTheDocument();
   });
 
   it("gives the page one add button covering every list on it", async () => {
@@ -192,37 +203,31 @@ describe("HubDetailPane connector page", () => {
     expect(screen.getByRole("menuitem", { name: /Add knowledge base/ })).toBeInTheDocument();
   });
 
-  it("narrows every list through the one search on the page", async () => {
-    const user = userEvent.setup();
-    renderPane(
-      "mcp",
-      vi.fn(),
-      {},
-      {
-        knowledgeBases: {
-          items: [{ id: "kb", name: "Investment handbook", description: "Research notes" }],
-        },
-      },
-    );
-
-    await user.type(screen.getByRole("searchbox", { name: "Search connectors" }), "investment");
-
-    // The two lists with nothing matching are gone rather than left standing
-    // there empty; the one that matched is what is left.
-    expect(screen.queryByRole("heading", { name: /^Apps/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /^MCP/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^Knowledge bases/ })).toBeInTheDocument();
-    expect(screen.getByText("Investment handbook")).toBeInTheDocument();
-  });
-
-  it("says nothing matched rather than showing three empty lists", async () => {
+  it("narrows the connector page through its one search", async () => {
     const user = userEvent.setup();
     renderPane("mcp");
 
     await user.type(screen.getByRole("searchbox", { name: "Search connectors" }), "nothing-like-this");
 
     expect(screen.getByText("No results")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /^Apps/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("GitHub")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^MCP/ })).not.toBeInTheDocument();
+  });
+
+  it("narrows the knowledge view through its own search", async () => {
+    const user = userEvent.setup();
+    renderPane("knowledge", vi.fn(), {}, {
+      knowledgeBases: {
+        items: [{ id: "kb", name: "Investment handbook", description: "Research notes" }],
+      },
+    });
+
+    expect(screen.getByText("Investment handbook")).toBeInTheDocument();
+
+    await user.type(screen.getByRole("searchbox", { name: "Search knowledge bases" }), "nothing-like-this");
+
+    expect(screen.queryByText("Investment handbook")).not.toBeInTheDocument();
+    expect(screen.getByText("No results")).toBeInTheDocument();
   });
 
   it("keeps knowledge-base servers out of the MCP list", () => {
@@ -294,13 +299,12 @@ describe("HubDetailPane connector page", () => {
     expect(remote).toHaveTextContent("Remote");
   });
 
-  it("keeps the connector bands out of the other views", () => {
-    // Templates and skills have no apps or knowledge bases, so nothing of the
-    // connector page may appear there.
+  it("keeps the connector views out of templates and skills", () => {
     renderPane("template");
 
     expect(screen.queryByRole("heading", { name: /^Knowledge bases/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /^MCP/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("GitHub")).not.toBeInTheDocument();
   });
 });
 

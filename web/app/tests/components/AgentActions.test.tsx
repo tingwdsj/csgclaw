@@ -1378,7 +1378,7 @@ describe("agent action visibility", () => {
       within(navigation)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["Profile", "Instructions", "Skills0", "Connectors", "Channels"]);
+    ).toEqual(["Profile", "Instructions", "Skills0", "Connectors", "Knowledge bases0", "Channels"]);
 
     await user.click(within(navigation).getByRole("button", { name: "Connectors" }));
 
@@ -1811,6 +1811,7 @@ describe("agent action visibility", () => {
       "Instructions",
       "Skills0",
       "Connectors",
+      "Knowledge bases0",
       "Channels",
     ]);
     expect(tabs[0]).toHaveAttribute("aria-current", "location");

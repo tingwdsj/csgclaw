@@ -614,6 +614,7 @@ export const messages = {
     agentConnectorsMCPEmpty: "还没有为本智能体启用 MCP Server。",
     agentConnectorsKnowledgeHint: "按 OpenCSG 账号鉴权，登录后按权限判断能否使用。",
     agentConnectorsKnowledgeEmpty: "还没有为本智能体启用知识库。",
+    agentConnectorsKnowledgeAddEmpty: "当前没有可添加的知识库。",
     agentConnectorsSignedOut: "登录 OpenCSG 后才能使用知识库。",
     agentConnectorsAddSignedOut: "登录 OpenCSG 后才能添加知识库。",
     agentConnectorsSignIn: "登录 OpenCSG",
@@ -2404,6 +2405,7 @@ export const messages = {
     agentConnectorsKnowledgeHint:
       "Authorized per OpenCSG account, so whether these work depends on who is signed in.",
     agentConnectorsKnowledgeEmpty: "No knowledge bases enabled on this agent yet.",
+    agentConnectorsKnowledgeAddEmpty: "No knowledge bases are available to add.",
     agentConnectorsSignedOut: "Sign in to OpenCSG to use knowledge bases.",
     agentConnectorsAddSignedOut: "Sign in to OpenCSG to add a knowledge base.",
     agentConnectorsSignIn: "Sign in to OpenCSG",

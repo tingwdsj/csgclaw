@@ -383,13 +383,18 @@ describe("AgentDetailPane connector tab", () => {
 
     await user.click(screen.getByRole("button", { name: "agentConnectorsTab" }));
 
-    // Apps belong to the workspace, MCP servers and knowledge bases to the
-    // agent, and the headings are the only thing that says which is which.
+    // The connector tab holds the apps (workspace-wide, so no heading) and the
+    // servers CSGClaw runs or calls.
     expect(screen.getByText("connectorGitHub")).toBeInTheDocument();
     expect(screen.getByText("resourcesMCPLabel")).toBeInTheDocument();
     expect(screen.getByText("web-fetch")).toBeInTheDocument();
-    expect(screen.getByText("resourcesKnowledgeBasesLabel")).toBeInTheDocument();
+    expect(screen.queryByText("kb_investment")).not.toBeInTheDocument();
+
+    // The knowledge bases are not a kind of connector, so they are not here.
+    await user.click(screen.getByRole("button", { name: /^resourcesKnowledgeBasesLabel/ }));
     expect(screen.getByText("kb_investment")).toBeInTheDocument();
+    expect(screen.queryByText("web-fetch")).not.toBeInTheDocument();
+    expect(screen.queryByText("connectorGitHub")).not.toBeInTheDocument();
   });
 
   it("plain MCP servers are the agent's own, and none are enabled here", async () => {
@@ -406,7 +411,7 @@ describe("AgentDetailPane connector tab", () => {
     const user = userEvent.setup();
     render(<Harness workspaceSupported mcpServers={[knowledgeServer]} />);
 
-    await user.click(screen.getByRole("button", { name: "agentConnectorsTab" }));
+    await user.click(screen.getByRole("button", { name: /^resourcesKnowledgeBasesLabel/ }));
 
     expect(screen.getByText("agentConnectorsSignedOut")).toBeInTheDocument();
     // The server is still this agent's configuration, so it is reported rather
@@ -418,7 +423,7 @@ describe("AgentDetailPane connector tab", () => {
     const user = userEvent.setup();
     render(<Harness workspaceSupported mcpServers={[knowledgeServer]} openCSGAuthenticated />);
 
-    await user.click(screen.getByRole("button", { name: "agentConnectorsTab" }));
+    await user.click(screen.getByRole("button", { name: /^resourcesKnowledgeBasesLabel/ }));
 
     expect(screen.queryByText("agentConnectorsSignedOut")).not.toBeInTheDocument();
   });
@@ -452,8 +457,7 @@ describe("AgentDetailPane MCP snapshots", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "agentConnectorsTab" }));
-    expect(screen.getByText("agentKnowledgeMCPBadge")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^resourcesKnowledgeBasesLabel/ }));
     expect(screen.getByText("agentKnowledgeMCPUpdateAvailable")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "agentMCPUpdateConfig" }));
@@ -489,7 +493,7 @@ describe("AgentDetailPane MCP snapshots", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "agentConnectorsTab" }));
+    await user.click(screen.getByRole("button", { name: /^resourcesKnowledgeBasesLabel/ }));
     expect(screen.getByText("agentKnowledgeMCPSourceDeleted")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "agentMCPUpdateConfig" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "agentDeleteMCP" })).toBeEnabled();
@@ -514,7 +518,7 @@ describe("AgentDetailPane MCP snapshots", () => {
     };
     render(<Harness workspaceSupported mcpServers={[mcpServer]} />);
 
-    await user.click(screen.getByRole("button", { name: "agentConnectorsTab" }));
+    await user.click(screen.getByRole("button", { name: /^resourcesKnowledgeBasesLabel/ }));
     expect(screen.queryByText("agentKnowledgeMCPSourceDeleted")).not.toBeInTheDocument();
     expect(screen.queryByText("agentKnowledgeMCPUpdateAvailable")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "agentDeleteMCP" })).toBeEnabled();

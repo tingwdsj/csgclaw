@@ -1250,12 +1250,18 @@ export function HubDetailPane({
     }
     return "template";
   }, [mcpServers.length, selectedResourceType, skills.length, templates.length]);
+  // Knowledge bases are their own area, not a band of Connectors. They are MCP
+  // servers underneath, but they are not configured like one — you pick them
+  // from a catalogue you are signed in to — and folding them into a tab called
+  // Connectors hid them behind a word that does not describe them.
   const resourceArea =
     activeResourceType === "skill"
       ? "skill"
-      : activeResourceType === "mcp" || activeResourceType === "knowledge"
-        ? "connector"
-        : "template";
+      : activeResourceType === "knowledge"
+        ? "knowledge"
+        : activeResourceType === "mcp"
+          ? "connector"
+          : "template";
   const [deleteSkillDialogOpen, setDeleteSkillDialogOpen] = useState(false);
   const [publishSuccessDialogOpen, setPublishSuccessDialogOpen] = useState(false);
   const [publishPartialMessage, setPublishPartialMessage] = useState("");
@@ -1645,8 +1651,77 @@ export function HubDetailPane({
     return values.some((value) => String(value || "").toLocaleLowerCase().includes(query));
   }
 
+  /**
+   * The knowledge bases, as an area of their own.
+   *
+   * This was the third band of the connectors page. It is a catalogue you pick
+   * from once you are signed in to OpenCSG rather than a server you configure,
+   * and it was tucked under a tab named for something else.
+   */
+  function renderKnowledgeBasesPage() {
+    const items = knowledgeBases?.items ?? [];
+    const matching = items.filter((item) => matchesConnectorQuery(item.name, item.description));
+    const searching = Boolean(connectorSearch.trim());
+
+    return (
+      <div className={moduleClassNames("hub-skill-list-page")}>
+        <header className={moduleClassNames("hub-skill-list-header")}>
+          <div className={moduleClassNames("hub-skill-list-heading")}>
+            <ResourceListTitle count={items.length}>{t("resourcesKnowledgeBasesLabel")}</ResourceListTitle>
+            <p>{t("resourcesKnowledgeBasesDescription")}</p>
+          </div>
+          <div className={moduleClassNames("hub-skill-list-actions")}>
+            <ResourceSearchField
+              value={connectorSearch}
+              placeholder={t("resourcesKnowledgeBaseSearchPlaceholder")}
+              onChange={setConnectorSearch}
+            />
+            <Button variant="primary" size="md" onClick={openKnowledgeBaseDiscovery}>
+              <span aria-hidden="true">+</span>
+              {t("resourcesKnowledgeBaseAddMCP")}
+            </Button>
+          </div>
+        </header>
+
+        {error || (knowledgeBases?.loginRequired ? "" : knowledgeBases?.loadError) ? (
+          <DismissibleAlert
+            className={moduleClassNames("mcp-error-notice")}
+            aria-live="polite"
+            messageKey={error || knowledgeBases?.loadError}
+            closeLabel={t("close")}
+          >
+            <AlertCircle size={16} aria-hidden="true" />
+            <span>{error || knowledgeBases?.loadError}</span>
+          </DismissibleAlert>
+        ) : null}
+
+        {knowledgeBases?.loading ? (
+          <div className={moduleClassNames("workspace-empty")}>{t("resourcesKnowledgeBasesLoading")}</div>
+        ) : matching.length ? (
+          <div className={moduleClassNames("hub-skill-card-grid")}>
+            {matching.map((item) => renderKnowledgeBaseCard(item))}
+          </div>
+        ) : items.length ? (
+          <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
+            <strong>{searching ? t("workspaceSearchNoResults") : t("resourcesKnowledgeBasesEmpty")}</strong>
+          </div>
+        ) : (
+          <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
+            <SidebarKnowledgeBaseIcon size={28} />
+            <strong>{t("resourcesKnowledgeBasesEmpty")}</strong>
+            <span>{t("resourcesKnowledgeBasesEmptyHint")}</span>
+            {knowledgeBases?.loginRequired ? (
+              <Button variant="primary" size="sm" onClick={() => void onKnowledgeBaseLogin?.()}>
+                {t("resourcesKnowledgeBasesLogin")}
+              </Button>
+            ) : null}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   function renderConnectorPage() {
-    const knowledgeItems = knowledgeBases?.items ?? [];
     // An account-bound server is an MCP server, but it is not one of *these*
     // MCP servers: CSGClaw resolves its credential per signed-in user at
     // runtime, so it is only usable by an OpenCSG account that has been granted
@@ -1705,20 +1780,17 @@ export function HubDetailPane({
     const matchingMCPs = genericMCPServers.filter((server) =>
       matchesConnectorQuery(server.name, server.description, mcpServerDescription(server.config)),
     );
-    const matchingKnowledgeBases = knowledgeItems.filter((item) =>
-      matchesConnectorQuery(item.name, item.description),
-    );
     // Nothing anywhere is not the same answer as nothing here: the first is a
     // search that found nothing, the second is a page with nothing on it yet.
     const searching = Boolean(connectorSearch.trim());
-    const stillLoading = mcpStateLoading || Boolean(knowledgeBases?.loading);
-    const anythingLeft = matchingApps.length + matchingMCPs.length + matchingKnowledgeBases.length > 0;
+    const stillLoading = mcpStateLoading;
+    const anythingLeft = matchingApps.length + matchingMCPs.length > 0;
 
     return (
       <div className={moduleClassNames("hub-skill-list-page hub-connector-page")}>
         <header className={moduleClassNames("hub-skill-list-header")}>
           <div className={moduleClassNames("hub-skill-list-heading")}>
-            <ResourceListTitle count={appCount + genericMCPServers.length + knowledgeItems.length}>
+            <ResourceListTitle count={appCount + genericMCPServers.length}>
               {t("resourcesConnectorsSection")}
             </ResourceListTitle>
             <p>{t("resourcesConnectorPageSubtitle")}</p>
@@ -1770,52 +1842,6 @@ export function HubDetailPane({
               <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
                 <strong>{t("resourcesMCPEmpty")}</strong>
                 <span>{t("resourcesMCPEmptyHint")}</span>
-              </div>
-            )}
-          </section>
-        ) : null}
-
-        {/* A list that is still loading is not a list that matched nothing:
-            hiding it mid-search would say "no knowledge bases" about a page
-            that has simply not heard back yet. */}
-        {matchingKnowledgeBases.length || !searching || knowledgeBases?.loading ? (
-          <section className={moduleClassNames("hub-connector-section")}>
-            <ConnectorSectionHeading
-              count={knowledgeItems.length}
-              title={t("resourcesKnowledgeBasesLabel")}
-            />
-
-            {/* "Sign in to see these" is not a failure to report: the empty
-                state below it already carries the button that fixes it, and a
-                warning banner over the top of that only says it twice. */}
-            {error || (knowledgeBases?.loginRequired ? "" : knowledgeBases?.loadError) ? (
-              <DismissibleAlert
-                className={moduleClassNames("mcp-error-notice")}
-                aria-live="polite"
-                messageKey={error || knowledgeBases?.loadError}
-                closeLabel={t("close")}
-              >
-                <AlertCircle size={16} aria-hidden="true" />
-                <span>{error || knowledgeBases?.loadError}</span>
-              </DismissibleAlert>
-            ) : null}
-
-            {knowledgeBases?.loading ? (
-              <div className={moduleClassNames("workspace-empty")}>{t("resourcesKnowledgeBasesLoading")}</div>
-            ) : matchingKnowledgeBases.length ? (
-              <div className={moduleClassNames("hub-skill-card-grid")}>
-                {matchingKnowledgeBases.map((item) => renderKnowledgeBaseCard(item))}
-              </div>
-            ) : (
-              <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
-                <SidebarKnowledgeBaseIcon size={28} />
-                <strong>{t("resourcesKnowledgeBasesEmpty")}</strong>
-                <span>{t("resourcesKnowledgeBasesEmptyHint")}</span>
-                {knowledgeBases?.loginRequired ? (
-                  <Button variant="primary" size="sm" onClick={() => void onKnowledgeBaseLogin?.()}>
-                    {t("resourcesKnowledgeBasesLogin")}
-                  </Button>
-                ) : null}
               </div>
             )}
           </section>
@@ -2049,6 +2075,7 @@ export function HubDetailPane({
           { area: "template", label: t("resourcesTemplatesSection"), resourceType: "template" },
           { area: "skill", label: t("resourcesSkillsLabel"), resourceType: "skill" },
           { area: "connector", label: t("resourcesConnectorsSection"), resourceType: "mcp" },
+          { area: "knowledge", label: t("resourcesKnowledgeBasesLabel"), resourceType: "knowledge" },
         ] as const).map((tab) => (
           <button
             key={tab.area}
@@ -2073,7 +2100,10 @@ export function HubDetailPane({
                   : t("resourcesLoading")}
             </span>
         </div>
-      ) : resourceArea !== "connector" && templates.length === 0 && skills.length === 0 ? (
+      ) : resourceArea !== "connector" &&
+        resourceArea !== "knowledge" &&
+        templates.length === 0 &&
+        skills.length === 0 ? (
         <div className={moduleClassNames("empty-state shell-empty-state hub-empty-state")}>
           <span className={moduleClassNames("rich-empty-mark")} aria-hidden="true">
             *
@@ -2084,6 +2114,8 @@ export function HubDetailPane({
         <div className={moduleClassNames("hub-workbench hub-inspector-panel")}>
           {resourceArea === "connector" ? (
             renderConnectorPage()
+          ) : resourceArea === "knowledge" ? (
+            renderKnowledgeBasesPage()
           ) : activeResourceType === "template" ? (
             <div className={moduleClassNames("hub-skill-list-page")}>
               <header className={moduleClassNames("hub-skill-list-header")}>

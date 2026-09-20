@@ -130,7 +130,15 @@ const LARK_CLI_INSTALL_COMMAND = "npm install -g @larksuite/cli@latest";
 const LARK_CLI_INSTALL_DOCS_URL = "https://github.com/larksuite/cli#installation--quick-start";
 const LARK_CLI_RELEASES_URL = "https://github.com/larksuite/cli/releases/latest";
 const NODEJS_DOWNLOAD_URL = "https://nodejs.org/en/download";
-const AGENT_PROFILE_TAB_IDS = ["profile", "channels", "instructions", "memory", "skills", "mcp"] as const;
+const AGENT_PROFILE_TAB_IDS = [
+  "profile",
+  "channels",
+  "instructions",
+  "memory",
+  "skills",
+  "mcp",
+  "knowledge",
+] as const;
 type AgentProfileTabID = (typeof AGENT_PROFILE_TAB_IDS)[number];
 type UpdateAgentDraft = (patch: Partial<AgentDraft>) => void;
 type RuntimeOptionSchemaList = ReturnType<typeof runtimeOptionSchemasForAgent>;
@@ -500,6 +508,10 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
   const showMCPServers = Boolean(
     draft && !isNotifierDraft && supportsMCPServers(draft.runtime_kind || item.runtime_kind),
   );
+  const knowledgeServerCount = useMemo(
+    () => mcpServers.filter((server) => mcpRequiresOpenCSGAccount(server.config)).length,
+    [mcpServers],
+  );
   const profileTabs = useMemo(
     () =>
       draft
@@ -511,14 +523,22 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
               ? [{ id: "skills" as const, label: t("agentProfileSkillsTab"), count: skills.length }]
               : []),
             ...(showMCPServers ? [{ id: "mcp" as const, label: t("agentConnectorsTab") }] : []),
+            // Knowledge bases are not a kind of connector here either: they are
+            // picked from a catalogue you are signed in to, and whether they
+            // work depends on that account rather than on this agent.
+            ...(showMCPServers
+              ? [{ id: "knowledge" as const, label: t("resourcesKnowledgeBasesLabel"), count: knowledgeServerCount }]
+              : []),
             ...(!isNotificationBotAgent(item) ? [{ id: "channels" as const, label: t("agentChannelsTitle") }] : []),
           ]
         : [],
-    [draft, isNotifierDraft, item, showMCPServers, skills.length, t, workspaceSupported],
+    [draft, isNotifierDraft, item, knowledgeServerCount, showMCPServers, skills.length, t, workspaceSupported],
   );
   const visibleActiveProfileTab = profileTabs.some((tab) => tab.id === activeProfileTab)
     ? activeProfileTab
     : profileTabs[0]?.id;
+  // The add dialog belongs to whichever tab opened it.
+  const addingKnowledge = visibleActiveProfileTab === "knowledge";
 
   useEffect(() => {
     if (!draft) {
@@ -1071,6 +1091,28 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
                 onUpdateMCP={onUpdateMCPServer}
               />
             ) : null}
+            {showMCPServers && visibleActiveProfileTab === "knowledge" ? (
+              <AgentKnowledgePanel
+                addBusy={mcpAddBusy}
+                addError={mcpAddError}
+                deleteBusy={mcpDeleteBusy}
+                deleteError={mcpDeleteError}
+                openCSGAuthenticated={openCSGAuthenticated}
+                servers={mcpServers}
+                sourceBusyNames={mcpSourceBusyNames}
+                sourceUnavailableNames={mcpSourceUnavailableNames}
+                sourceSyncBusyName={mcpSourceSyncBusyName}
+                updateAvailableNames={mcpUpdateAvailableNames}
+                t={t}
+                onOpenAddMCP={() => setAddMCPDialogOpen(true)}
+                onRequestDeleteMCP={(server) => {
+                  setMCPPendingDelete(server);
+                  setDeleteMCPDialogOpen(true);
+                }}
+                onRequireOpenCSGAuth={onRequireOpenCSGAuth}
+                onUpdateMCP={onUpdateMCPServer}
+              />
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -1298,32 +1340,30 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
                   </Button>
                 ) : null}
               </div>
-            ) : mcpCandidatesLoading && !mcpCandidates.length ? (
-              <div className="agent-skills-empty">{t("resourcesMCPLoading")}</div>
-            ) : !mcpCandidates.length ? (
-              <div className="agent-skills-empty">{t("agentMCPAddEmpty")}</div>
-            ) : (
-              <>
-                {renderCandidateGroup("resourcesMCPLabel", plainCandidates)}
-                {/* Knowledge bases are authorized per account, so there is
-                    nothing to offer while signed out — and offering them would
-                    promise something the click could not deliver. */}
-                {openCSGAuthenticated ? (
+            ) : addingKnowledge ? (
+              // Adding from the knowledge tab offers knowledge bases; the
+              // connector tab offers servers. Two tabs, two lists — the dialog
+              // says the same thing the tab you pressed says.
+              openCSGAuthenticated ? (
+                knowledgeCandidates.length ? (
                   renderCandidateGroup("resourcesKnowledgeBasesLabel", knowledgeCandidates)
                 ) : (
-                  <div className="agent-connector-group">
-                    <div className="agent-connector-group-heading">
-                      <div className="agent-connector-group-title">{t("resourcesKnowledgeBasesLabel")}</div>
-                    </div>
-                    <div className="agent-connector-group-locked">
-                      <span>{t("agentConnectorsAddSignedOut")}</span>
-                      <Button variant="secondaryGray" size="sm" onClick={() => void onRequireOpenCSGAuth()}>
-                        {t("agentConnectorsSignIn")}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </>
+                  <div className="agent-skills-empty">{t("agentConnectorsKnowledgeAddEmpty")}</div>
+                )
+              ) : (
+                <div className="agent-connector-group-locked">
+                  <span>{t("agentConnectorsAddSignedOut")}</span>
+                  <Button variant="secondaryGray" size="sm" onClick={() => void onRequireOpenCSGAuth()}>
+                    {t("agentConnectorsSignIn")}
+                  </Button>
+                </div>
+              )
+            ) : mcpCandidatesLoading && !mcpCandidates.length ? (
+              <div className="agent-skills-empty">{t("resourcesMCPLoading")}</div>
+            ) : !plainCandidates.length ? (
+              <div className="agent-skills-empty">{t("agentMCPAddEmpty")}</div>
+            ) : (
+              renderCandidateGroup("resourcesMCPLabel", plainCandidates)
             )}
           </div>
           <div className="agent-skills-dialog-actions">
@@ -1665,10 +1705,8 @@ function AgentConnectorsPanel({
   addError,
   deleteBusy,
   deleteError,
-  openCSGAuthenticated,
   onOpenAddMCP,
   onRequestDeleteMCP,
-  onRequireOpenCSGAuth,
   onUpdateMCP,
   servers,
   sourceBusyNames,
@@ -1681,73 +1719,8 @@ function AgentConnectorsPanel({
   // A knowledge base is authorized per signed-in account, so it is not the same
   // kind of thing as a server this agent runs, and it is the one group whose
   // availability changes with who is signed in.
-  const knowledgeServers = servers.filter((server) => mcpRequiresOpenCSGAccount(server.config));
   const plainServers = servers.filter((server) => !mcpRequiresOpenCSGAccount(server.config));
   const apps = workspaceApps ? agentAppRows(workspaceApps, t) : [];
-
-  function renderServerRow(server: MCPServer) {
-    const managedSource = Boolean(mcpManagedKnowledgeBaseSource(server.config));
-    const sourceBusy = sourceBusyNames.has(server.name);
-    const sourceUnavailable = sourceUnavailableNames.has(server.name);
-    const updateAvailable = updateAvailableNames.has(server.name);
-    const syncBusy = sourceSyncBusyName === server.name;
-    return (
-      <article key={server.name} className="agent-skills-summary-row agent-mcp-summary-row">
-        <span className="agent-skills-summary-icon" aria-hidden="true">
-          <Server size={18} strokeWidth={1.8} />
-        </span>
-        <div className="agent-skills-summary-copy">
-          <div className="agent-mcp-name-row">
-            <div className="agent-skills-summary-name">{server.name}</div>
-            {managedSource ? (
-              <span className="agent-mcp-knowledge-badge">{t("agentKnowledgeMCPBadge")}</span>
-            ) : null}
-          </div>
-          <p>{server.description || "-"}</p>
-          {managedSource && (sourceUnavailable || updateAvailable) ? (
-            <p
-              className={`agent-mcp-source-hint ${
-                sourceUnavailable ? "source-error" : updateAvailable ? "update-available" : ""
-              }`.trim()}
-            >
-              {sourceUnavailable ? t("agentKnowledgeMCPSourceDeleted") : t("agentKnowledgeMCPUpdateAvailable")}
-            </p>
-          ) : null}
-        </div>
-        <div className="agent-mcp-summary-actions">
-          {updateAvailable && !sourceUnavailable && onUpdateMCP ? (
-            <Button
-              variant="secondaryGray"
-              size="sm"
-              loading={syncBusy}
-              loadingLabel={t("agentMCPUpdateConfig")}
-              disabled={sourceBusy || deleteBusy || Boolean(sourceSyncBusyName && !syncBusy)}
-              onClick={() => {
-                void onUpdateMCP(server);
-              }}
-            >
-              <RefreshCw aria-hidden="true" size={14} strokeWidth={2} />
-              {t("agentMCPUpdateConfig")}
-            </Button>
-          ) : null}
-          <Tooltip content={t("agentDeleteMCP")}>
-            <span className="agent-skills-summary-delete">
-              <Button
-                className="agent-skill-icon-button"
-                variant="outlineDanger"
-                size="sm"
-                aria-label={t("agentDeleteMCP")}
-                disabled={addBusy || deleteBusy || Boolean(sourceSyncBusyName)}
-                onClick={() => onRequestDeleteMCP(server)}
-              >
-                <Trash2 aria-hidden="true" size={16} strokeWidth={1.9} />
-              </Button>
-            </span>
-          </Tooltip>
-        </div>
-      </article>
-    );
-  }
 
   return (
     <section
@@ -1761,7 +1734,7 @@ function AgentConnectorsPanel({
         </div>
         <div className="agent-skills-summary-actions">
           <span className="agent-skills-summary-count">
-            {t("agentConnectorsCount", { count: servers.length + apps.length })}
+            {t("agentConnectorsCount", { count: plainServers.length + apps.length })}
           </span>
           <Tooltip content={t("agentMCPAdd")}>
             <span>
@@ -1798,7 +1771,23 @@ function AgentConnectorsPanel({
         title={t("resourcesMCPLabel")}
       >
         {plainServers.length ? (
-          <div className="agent-skills-summary-list">{plainServers.map(renderServerRow)}</div>
+          <div className="agent-skills-summary-list">
+            {plainServers.map((server) => (
+              <AgentServerRow
+                key={server.name}
+                addBusy={addBusy}
+                deleteBusy={deleteBusy}
+                onRequestDeleteMCP={onRequestDeleteMCP}
+                onUpdateMCP={onUpdateMCP}
+                server={server}
+                sourceBusyNames={sourceBusyNames}
+                sourceUnavailableNames={sourceUnavailableNames}
+                sourceSyncBusyName={sourceSyncBusyName}
+                updateAvailableNames={updateAvailableNames}
+                t={t}
+              />
+            ))}
+          </div>
         ) : (
           <div className="agent-skills-summary-empty-copy agent-connector-group-empty">
             <p>{t("agentConnectorsMCPEmpty")}</p>
@@ -1806,27 +1795,187 @@ function AgentConnectorsPanel({
         )}
       </AgentConnectorGroup>
 
-      <AgentConnectorGroup
-        count={knowledgeServers.length}
-        hint={t("agentConnectorsKnowledgeHint")}
-        title={t("resourcesKnowledgeBasesLabel")}
-      >
-        {!openCSGAuthenticated ? (
-          <div className="agent-connector-group-locked">
-            <span>{t("agentConnectorsSignedOut")}</span>
-            <Button variant="secondaryGray" size="sm" onClick={() => void onRequireOpenCSGAuth()}>
-              {t("agentConnectorsSignIn")}
-            </Button>
-          </div>
+    </section>
+  );
+}
+
+/**
+ * One server the agent has enabled, in whichever tab lists it. The two tabs
+ * show the same rows because a knowledge base is a server — what differs is
+ * where it came from and what decides whether it works.
+ */
+function AgentServerRow({
+  addBusy,
+  deleteBusy,
+  onRequestDeleteMCP,
+  onUpdateMCP,
+  server,
+  sourceBusyNames,
+  sourceUnavailableNames,
+  sourceSyncBusyName,
+  updateAvailableNames,
+  t,
+}: {
+  addBusy: boolean;
+  deleteBusy: boolean;
+  onRequestDeleteMCP: (server: MCPServer) => void;
+  onUpdateMCP?: (server: MCPServer) => Promise<boolean> | boolean;
+  server: MCPServer;
+  sourceBusyNames: ReadonlySet<string>;
+  sourceUnavailableNames: ReadonlySet<string>;
+  sourceSyncBusyName: string;
+  updateAvailableNames: ReadonlySet<string>;
+  t: TranslateFn;
+}) {
+  const managedSource = Boolean(mcpManagedKnowledgeBaseSource(server.config));
+  const sourceBusy = sourceBusyNames.has(server.name);
+  const sourceUnavailable = sourceUnavailableNames.has(server.name);
+  const updateAvailable = updateAvailableNames.has(server.name);
+  const syncBusy = sourceSyncBusyName === server.name;
+  return (
+    <article className="agent-skills-summary-row agent-mcp-summary-row">
+      <span className="agent-skills-summary-icon" aria-hidden="true">
+        <Server size={18} strokeWidth={1.8} />
+      </span>
+      <div className="agent-skills-summary-copy">
+        <div className="agent-mcp-name-row">
+          <div className="agent-skills-summary-name">{server.name}</div>
+          {managedSource ? (
+            <span className="agent-mcp-knowledge-badge">{t("agentKnowledgeMCPBadge")}</span>
+          ) : null}
+        </div>
+        <p>{server.description || "-"}</p>
+        {managedSource && (sourceUnavailable || updateAvailable) ? (
+          <p
+            className={`agent-mcp-source-hint ${
+              sourceUnavailable ? "source-error" : updateAvailable ? "update-available" : ""
+            }`.trim()}
+          >
+            {sourceUnavailable ? t("agentKnowledgeMCPSourceDeleted") : t("agentKnowledgeMCPUpdateAvailable")}
+          </p>
         ) : null}
-        {knowledgeServers.length ? (
-          <div className="agent-skills-summary-list">{knowledgeServers.map(renderServerRow)}</div>
-        ) : (
-          <div className="agent-skills-summary-empty-copy agent-connector-group-empty">
-            <p>{t("agentConnectorsKnowledgeEmpty")}</p>
-          </div>
-        )}
-      </AgentConnectorGroup>
+      </div>
+      <div className="agent-mcp-summary-actions">
+        {updateAvailable && !sourceUnavailable && onUpdateMCP ? (
+          <Button
+            variant="secondaryGray"
+            size="sm"
+            loading={syncBusy}
+            loadingLabel={t("agentMCPUpdateConfig")}
+            disabled={sourceBusy || deleteBusy || Boolean(sourceSyncBusyName && !syncBusy)}
+            onClick={() => {
+              void onUpdateMCP(server);
+            }}
+          >
+            <RefreshCw aria-hidden="true" size={14} strokeWidth={2} />
+            {t("agentMCPUpdateConfig")}
+          </Button>
+        ) : null}
+        <Tooltip content={t("agentDeleteMCP")}>
+          <span className="agent-skills-summary-delete">
+            <Button
+              className="agent-skill-icon-button"
+              variant="outlineDanger"
+              size="sm"
+              aria-label={t("agentDeleteMCP")}
+              disabled={addBusy || deleteBusy || Boolean(sourceSyncBusyName)}
+              onClick={() => onRequestDeleteMCP(server)}
+            >
+              <Trash2 aria-hidden="true" size={16} strokeWidth={1.9} />
+            </Button>
+          </span>
+        </Tooltip>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * The knowledge bases this agent has, as a tab of its own.
+ *
+ * They are MCP servers underneath, but they are not configured like one: you
+ * pick them from a catalogue you are signed in to, and whether they work
+ * depends on that account rather than on this agent. Sitting them under a tab
+ * called 连接器 filed them by their mechanism instead of by what they are.
+ */
+function AgentKnowledgePanel({
+  addBusy,
+  deleteBusy,
+  openCSGAuthenticated,
+  onOpenAddMCP,
+  onRequestDeleteMCP,
+  onRequireOpenCSGAuth,
+  onUpdateMCP,
+  servers,
+  sourceBusyNames,
+  sourceUnavailableNames,
+  sourceSyncBusyName,
+  updateAvailableNames,
+  t,
+}: AgentConnectorsPanelProps) {
+  const knowledgeServers = servers.filter((server) => mcpRequiresOpenCSGAccount(server.config));
+  const rowProps = {
+    addBusy,
+    deleteBusy,
+    onRequestDeleteMCP,
+    onUpdateMCP,
+    sourceBusyNames,
+    sourceUnavailableNames,
+    sourceSyncBusyName,
+    updateAvailableNames,
+    t,
+  };
+  return (
+    <section
+      id="agent-profile-knowledge"
+      className="profile-section agent-skills-section agent-mcp-section agent-profile-scroll-target"
+    >
+      <div className="agent-skills-summary-heading">
+        <div className="profile-section-heading">
+          <div className="profile-section-title">{t("resourcesKnowledgeBasesLabel")}</div>
+          <p className="profile-section-description">{t("agentConnectorsKnowledgeHint")}</p>
+        </div>
+        <div className="agent-skills-summary-actions">
+          <span className="agent-skills-summary-count">
+            {t("agentConnectorsCount", { count: knowledgeServers.length })}
+          </span>
+          <Tooltip content={t("agentMCPAdd")}>
+            <span>
+              <Button
+                className="agent-skill-add-button"
+                variant="secondaryGray"
+                size="sm"
+                aria-label={t("agentMCPAdd")}
+                disabled={addBusy || !openCSGAuthenticated}
+                onClick={onOpenAddMCP}
+              >
+                <Plus aria-hidden="true" size={16} strokeWidth={2.2} />
+              </Button>
+            </span>
+          </Tooltip>
+        </div>
+      </div>
+
+      {!openCSGAuthenticated ? (
+        <div className="agent-connector-group-locked">
+          <span>{t("agentConnectorsSignedOut")}</span>
+          <Button variant="secondaryGray" size="sm" onClick={() => void onRequireOpenCSGAuth()}>
+            {t("agentConnectorsSignIn")}
+          </Button>
+        </div>
+      ) : null}
+
+      {knowledgeServers.length ? (
+        <div className="agent-skills-summary-list">
+          {knowledgeServers.map((server) => (
+            <AgentServerRow key={server.name} server={server} {...rowProps} />
+          ))}
+        </div>
+      ) : (
+        <div className="agent-skills-summary-empty-copy agent-connector-group-empty">
+          <p>{t("agentConnectorsKnowledgeEmpty")}</p>
+        </div>
+      )}
     </section>
   );
 }
