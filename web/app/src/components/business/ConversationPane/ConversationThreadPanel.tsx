@@ -1,12 +1,13 @@
 import { isImageAttachment } from "@/models/attachments";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Paperclip, X } from "lucide-react";
+import type { CSSProperties } from "react";
+import { ArrowUp, Paperclip, X } from "lucide-react";
 import { AgentAvatarContent } from "@/components/business/AgentAvatar";
 import { ImageGenerationStatus } from "./ImageGenerationStatus";
 import { MessageContent, MessagePreviewText } from "@/components/business/MessageContent";
 import type { DocumentPreviewRequest } from "@/components/business/DocumentPreviewPanel";
+import { useResizablePanelWidth } from "@/components/business/SideDrawer/useResizablePanelWidth";
 import { Button, Tooltip } from "@/components/ui";
-import { IconImage } from "@/components/ui/Icons";
 import { resolveAgentAvatarFallback, type AgentLike } from "@/models/agents";
 import type { AttachmentDraft } from "@/models/attachments";
 import {
@@ -42,10 +43,12 @@ import {
   type UsersById,
 } from "@/models/conversations";
 import type { SlashPickerCandidate } from "@/models/slashCommands";
+import { THREAD_PANEL_WIDTH_STORAGE_KEY } from "@/shared/storage/keys";
 import type { ThemeMode } from "@/shared/theme/theme";
 import { AttachmentDraftStrip, MessageAttachments } from "./ConversationAttachments";
 import { ConversationMessageActions } from "./ConversationMessageActions";
 import { dataTransferHasFiles, filesFromDataTransfer } from "./attachmentFiles";
+import { classNames } from "@/shared/lib/classNames";
 import { MentionPicker } from "./MentionPicker";
 import { MessageTimestamp } from "./MessageTime";
 import { SlashPicker } from "./SlashPicker";
@@ -130,6 +133,15 @@ export function ConversationThreadPanel({
   mentionableUsers = [],
   onSend,
 }: ConversationThreadPanelProps) {
+  const panelRef = useRef<HTMLElement | null>(null);
+  const { containerWidth, finishResize, handleKeyDown, handlePointerDown, handlePointerMove, resizing, width } =
+    useResizablePanelWidth({
+      defaultWidth: 420,
+      minWidth: MIN_THREAD_PANEL_WIDTH,
+      panelRef,
+      reserveWidth: MIN_CONVERSATION_WIDTH,
+      storageKey: THREAD_PANEL_WIDTH_STORAGE_KEY,
+    });
   const threadBodyRef = useRef<HTMLDivElement | null>(null);
   const threadEditorRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -273,7 +285,27 @@ export function ConversationThreadPanel({
   }
 
   return (
-    <aside className="thread-panel" aria-label={t("threadPanelTitle")}>
+    <aside
+      ref={panelRef}
+      className={classNames("thread-panel", resizing && "is-resizing")}
+      aria-label={t("threadPanelTitle")}
+      style={{ "--thread-panel-width": `${width}px` } as CSSProperties}
+    >
+      <div
+        className="thread-panel-resize-handle"
+        role="separator"
+        tabIndex={0}
+        aria-label={t("threadPanelTitle")}
+        aria-orientation="vertical"
+        aria-valuemin={MIN_THREAD_PANEL_WIDTH}
+        aria-valuemax={Math.max(MIN_THREAD_PANEL_WIDTH, containerWidth - MIN_CONVERSATION_WIDTH)}
+        aria-valuenow={width}
+        onKeyDown={handleKeyDown}
+        onPointerCancel={finishResize}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishResize}
+      />
       <div className="thread-panel-header">
         <div>
           <div className="thread-panel-kicker">{t("threadPanelTitle")}</div>
@@ -346,7 +378,7 @@ export function ConversationThreadPanel({
         <AgentQuestionComposer mode={questionMode} t={t} usersById={usersById} />
       ) : (
         <div
-          className="thread-composer"
+          className="composer-box thread-composer"
           onDragOver={(event) => {
             if (disabled || !dataTransferHasFiles(event.dataTransfer)) {
               return;
@@ -395,8 +427,9 @@ export function ConversationThreadPanel({
             suppressContentEditableWarning={true}
             role="textbox"
             aria-placeholder={disabled ? t("profileIncomplete") : t("threadComposerPlaceholder")}
+            aria-multiline="true"
             aria-label={t("threadComposerPlaceholder")}
-            className={`thread-composer-editor ${disabled ? "disabled" : ""}`}
+            className={`composer-editor thread-composer-editor ${disabled ? "disabled" : ""}`}
             data-placeholder={disabled ? t("profileIncomplete") : t("threadComposerPlaceholder")}
             onInput={(event) => syncThreadDraft(event.currentTarget)}
             onClick={(event) => syncThreadQueryState(event.currentTarget)}
@@ -507,34 +540,54 @@ export function ConversationThreadPanel({
               event.currentTarget.value = "";
             }}
           />
-          <Tooltip content={t("addAttachment")}>
-            <span>
-              <Button
-                className="thread-attach-button"
-                aria-label={t("addAttachment")}
-                disabled={disabled}
-                iconOnly
-                variant="tertiaryGray"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Paperclip aria-hidden="true" size={18} />
-              </Button>
-            </span>
-          </Tooltip>
-          <Button
-            variant="primary"
-            className="thread-send-button"
-            disabled={disabled || (!segmentsToPlainText(draftSegments || []).trim() && attachmentDrafts.length === 0)}
-            onClick={onSend}
-          >
-            <span aria-hidden="true">{IconImage("send")}</span>
-            <span>{t("send")}</span>
-          </Button>
+          {/* The same two controls the conversation's own composer wears, in
+              the same places: the reply box is the same job done one level
+              down, and it should not look like a different app's. */}
+          <div className="composer-toolbar">
+            <Tooltip content={t("addAttachment")}>
+              <span>
+                <Button
+                  className="composer-add-button"
+                  aria-label={t("addAttachment")}
+                  disabled={disabled}
+                  iconOnly
+                  size="lg"
+                  variant="tertiaryGray"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Paperclip aria-hidden="true" size={20} />
+                </Button>
+              </span>
+            </Tooltip>
+            <div className="composer-toolbar-actions">
+              <Tooltip content={t("send")}>
+                <span>
+                  <Button
+                    variant="primary"
+                    className="composer-send-button"
+                    aria-label={t("send")}
+                    iconOnly
+                    size="lg"
+                    disabled={
+                      disabled || (!segmentsToPlainText(draftSegments || []).trim() && attachmentDrafts.length === 0)
+                    }
+                    onClick={onSend}
+                  >
+                    <ArrowUp aria-hidden="true" size={22} strokeWidth={2.25} />
+                  </Button>
+                </span>
+              </Tooltip>
+            </div>
+          </div>
         </div>
       )}
     </aside>
   );
 }
+
+const MIN_THREAD_PANEL_WIDTH = 320;
+/** Keep this much of the conversation visible beside the thread. */
+const MIN_CONVERSATION_WIDTH = 240;
 
 type ThreadMessageProps = {
   agents?: AgentLike[];

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button, Tooltip } from "@/components/ui";
 import { SIDE_DRAWER_WIDTH_STORAGE_PREFIX } from "@/shared/storage/keys";
 import { classNames } from "@/shared/lib/classNames";
+import { useResizablePanelWidth } from "./useResizablePanelWidth";
 import "./SideDrawer.css";
 
 const MIN_DRAWER_WIDTH = 360;
@@ -59,38 +60,14 @@ export function SideDrawer({
   title,
 }: SideDrawerProps) {
   const panelRef = useRef<HTMLElement | null>(null);
-  const resizeRef = useRef({ pointerID: -1, startWidth: defaultWidth, startX: 0, latestWidth: defaultWidth });
-  const [width, setWidth] = useState(() => readStoredWidth(resizeKey, defaultWidth));
-  const [containerWidth, setContainerWidth] = useState(() => window.innerWidth);
-  const [resizing, setResizing] = useState(false);
-
-  const clampWidth = useCallback(
-    (value: number) =>
-      Math.round(
-        Math.max(MIN_DRAWER_WIDTH, Math.min(value, Math.max(MIN_DRAWER_WIDTH, containerWidth - MIN_REMAINING_WIDTH))),
-      ),
-    [containerWidth],
-  );
-
-  useLayoutEffect(() => {
-    const measure = () => {
-      const measured = panelRef.current?.parentElement?.getBoundingClientRect().width ?? 0;
-      const next = measured > 0 ? measured : window.innerWidth;
-      setContainerWidth(next);
-      setWidth((current) => clampWidth(current));
-    };
-    measure();
-    const parent = panelRef.current?.parentElement;
-    const observer = parent && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    if (parent) {
-      observer?.observe(parent);
-    }
-    window.addEventListener("resize", measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [clampWidth]);
+  const { containerWidth, finishResize, handleKeyDown, handlePointerDown, handlePointerMove, resizing, width } =
+    useResizablePanelWidth({
+      defaultWidth,
+      minWidth: MIN_DRAWER_WIDTH,
+      panelRef,
+      reserveWidth: MIN_REMAINING_WIDTH,
+      storageKey: `${SIDE_DRAWER_WIDTH_STORAGE_PREFIX}.${resizeKey}`,
+    });
 
   useEffect(() => {
     const restoreTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -99,61 +76,14 @@ export function SideDrawer({
   }, []);
 
   useEffect(() => {
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+    const handler = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         onClose();
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
-
-  function rememberWidth(next: number) {
-    try {
-      window.localStorage.setItem(`${SIDE_DRAWER_WIDTH_STORAGE_PREFIX}.${resizeKey}`, String(next));
-    } catch {
-      // Resizing stays available when browser storage is disabled.
-    }
-  }
-
-  function commitWidth(next: number) {
-    setWidth(next);
-    rememberWidth(next);
-  }
-
-  // Dragging writes on release rather than on every move: the value that is
-  // worth keeping is where the reader let go, not the 60 positions they passed
-  // through on the way there.
-  function finishResize() {
-    setResizing(false);
-    resizeRef.current.pointerID = -1;
-    // Read from the ref, not from `width`: a whole drag can happen between two
-    // renders, and the state this closure captured would be where it started.
-    rememberWidth(resizeRef.current.latestWidth);
-  }
-
-  function handleResizePointerDown(event: PointerEvent<HTMLDivElement>) {
-    resizeRef.current = { pointerID: event.pointerId, startWidth: width, startX: event.clientX, latestWidth: width };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setResizing(true);
-  }
-
-  function handleResizePointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (resizeRef.current.pointerID !== event.pointerId) {
-      return;
-    }
-    const next = clampWidth(resizeRef.current.startWidth + resizeRef.current.startX - event.clientX);
-    resizeRef.current.latestWidth = next;
-    setWidth(next);
-  }
-
-  function handleResizeKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
-      return;
-    }
-    event.preventDefault();
-    commitWidth(clampWidth(width + (event.key === "ArrowLeft" ? 24 : -24)));
-  }
 
   return (
     <>
@@ -165,7 +95,7 @@ export function SideDrawer({
         ref={panelRef}
         className={classNames("side-drawer", resizing && "is-resizing", className)}
         aria-label={label}
-        style={{ "--side-drawer-width": `${width}px` } as React.CSSProperties}
+        style={{ "--side-drawer-width": `${width}px` } as CSSProperties}
         tabIndex={-1}
       >
         <div
@@ -177,10 +107,10 @@ export function SideDrawer({
           aria-valuemin={MIN_DRAWER_WIDTH}
           aria-valuemax={Math.max(MIN_DRAWER_WIDTH, containerWidth - MIN_REMAINING_WIDTH)}
           aria-valuenow={width}
-          onKeyDown={handleResizeKeyDown}
+          onKeyDown={handleKeyDown}
           onPointerCancel={finishResize}
-          onPointerDown={handleResizePointerDown}
-          onPointerMove={handleResizePointerMove}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
           onPointerUp={finishResize}
         />
         <header className="side-drawer-header">
@@ -210,11 +140,3 @@ export function SideDrawer({
   );
 }
 
-function readStoredWidth(key: string, fallback: number): number {
-  try {
-    const value = Number(window.localStorage.getItem(`${SIDE_DRAWER_WIDTH_STORAGE_PREFIX}.${key}`));
-    return Number.isFinite(value) && value >= MIN_DRAWER_WIDTH ? value : fallback;
-  } catch {
-    return fallback;
-  }
-}

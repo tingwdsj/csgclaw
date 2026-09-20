@@ -9,6 +9,7 @@ export const DOCUMENT_PREVIEW_PANEL_WIDTH_STORAGE_KEY = "csgclaw.im.documentPrev
 
 /** One remembered width per drawer, suffixed with the drawer's key. */
 export const SIDE_DRAWER_WIDTH_STORAGE_PREFIX = "csgclaw.ui.sideDrawerWidth" as const;
+export const THREAD_PANEL_WIDTH_STORAGE_KEY = "csgclaw.ui.threadPanelWidth" as const;
 export const WORKSPACE_GROUPS_COLLAPSED_STORAGE_KEY = "csgclaw.im.workspaceGroupsCollapsed" as const;
 export const WORKSPACE_SECTION_ORDER_STORAGE_KEY = "csgclaw.im.workspaceSectionOrder" as const;
 export const FEISHU_REGISTRATIONS_STORAGE_KEY = "csgclaw.im.feishuRegistrations" as const;
