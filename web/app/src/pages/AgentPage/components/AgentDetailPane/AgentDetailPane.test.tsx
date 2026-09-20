@@ -385,7 +385,6 @@ describe("AgentDetailPane connector tab", () => {
 
     // Apps belong to the workspace, MCP servers and knowledge bases to the
     // agent, and the headings are the only thing that says which is which.
-    expect(screen.getByText("resourcesConnectorApps")).toBeInTheDocument();
     expect(screen.getByText("connectorGitHub")).toBeInTheDocument();
     expect(screen.getByText("resourcesMCPLabel")).toBeInTheDocument();
     expect(screen.getByText("web-fetch")).toBeInTheDocument();

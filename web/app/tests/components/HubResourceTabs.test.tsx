@@ -13,8 +13,6 @@ const labels: Record<string, string> = {
   resourcesConnectorAddManualHint: "Paste mcpServers JSON",
   resourcesConnectorAddRemote: "Install MCP from the Hub",
   resourcesConnectorAddRemoteHint: "From OpenCSG Hub",
-  resourcesConnectorApps: "Apps",
-  resourcesConnectorAppsDescription: "Sign in once and every agent can use it.",
   resourcesConnectorSearchPlaceholder: "Search connectors",
   resourcesConnectorsSection: "Connectors",
   resourcesConnectorPageSubtitle: "Apps, MCP servers, and knowledge bases.",
@@ -26,9 +24,6 @@ const labels: Record<string, string> = {
   resourcesMCPLabel: "MCP",
   resourcesMCPEmpty: "No MCP servers yet",
   resourcesMCPEmptyHint: "Use Add above.",
-  resourcesMCPListHint: "Only servers you configured yourself are listed here.",
-  resourcesMCPLocalGroup: "Runs locally",
-  resourcesMCPRemoteGroup: "Remote endpoint",
   resourcesMCPLoading: "Loading MCP servers…",
   resourcesSkillAllFilter: "All",
   resourcesSkillLocalFilter: "Local",
@@ -169,7 +164,10 @@ describe("HubDetailPane connector page", () => {
     // them land on the one page rather than on a knowledge-only view.
     renderPane("knowledge");
 
-    expect(screen.getByRole("heading", { name: /^Apps/ })).toBeInTheDocument();
+    // The apps are cards under the page heading rather than a band of their
+    // own: what they are is a set of things CSGClaw can do for you, and that
+    // does not need a label to be read.
+    expect(screen.getByText("GitHub")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /^MCP/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /^Knowledge bases/ })).toBeInTheDocument();
   });
@@ -258,9 +256,6 @@ describe("HubDetailPane connector page", () => {
     expect(screen.queryByText("kb_investment")).not.toBeInTheDocument();
     // The count is what is actually there, not what the server happens to hold.
     expect(screen.getByRole("heading", { name: /^MCP1$/ })).toBeInTheDocument();
-    // And the list says what it holds, rather than letting someone conclude
-    // their knowledge base was lost.
-    expect(screen.getByText(/Only servers you configured yourself/)).toBeInTheDocument();
   });
 
   it("treats an OpenCSG gateway server as account-bound too", () => {
@@ -283,7 +278,7 @@ describe("HubDetailPane connector page", () => {
     expect(screen.queryByText("gateway_tool")).not.toBeInTheDocument();
   });
 
-  it("separates the servers CSGClaw runs from the endpoints it calls", () => {
+  it("says on each card whether CSGClaw runs it or only calls it", () => {
     renderPane("mcp", vi.fn(), {}, {
       mcpServers: [
         { name: "filesystem", description: "local files", config: { command: "npx", args: ["-y", "srv"] } },
@@ -291,19 +286,12 @@ describe("HubDetailPane connector page", () => {
       ],
     });
 
-    expect(screen.getByRole("heading", { name: /^Runs locally/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^Remote endpoint/ })).toBeInTheDocument();
-    expect(screen.getByText("filesystem")).toBeInTheDocument();
-    expect(screen.getByText("demo")).toBeInTheDocument();
-  });
-
-  it("leaves out a group that has nothing in it", () => {
-    // An empty heading is a heading about nothing. When every server runs the
-    // same way, saying so once per card was already one time too many.
-    renderPane("mcp");
-
-    expect(screen.queryByRole("heading", { name: /^Runs locally/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^Remote endpoint/ })).toBeInTheDocument();
+    // Where a server runs is a property of the server, so it rides on the
+    // server — two lists for two labels was a shelf nobody asked for.
+    const local = screen.getByText("filesystem").closest('[class*="hub-skill-list-card"]') as HTMLElement;
+    const remote = screen.getByText("demo").closest('[class*="hub-skill-list-card"]') as HTMLElement;
+    expect(local).toHaveTextContent("Local");
+    expect(remote).toHaveTextContent("Remote");
   });
 
   it("keeps the connector bands out of the other views", () => {
@@ -312,7 +300,7 @@ describe("HubDetailPane connector page", () => {
     renderPane("template");
 
     expect(screen.queryByRole("heading", { name: /^Knowledge bases/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /^Apps/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^MCP/ })).not.toBeInTheDocument();
   });
 });
 

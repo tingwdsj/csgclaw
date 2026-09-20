@@ -1705,8 +1705,6 @@ export function HubDetailPane({
     const matchingMCPs = genericMCPServers.filter((server) =>
       matchesConnectorQuery(server.name, server.description, mcpServerDescription(server.config)),
     );
-    const matchingLocalMCPs = matchingMCPs.filter(mcpRunsLocally);
-    const matchingRemoteMCPs = matchingMCPs.filter((server) => !mcpRunsLocally(server));
     const matchingKnowledgeBases = knowledgeItems.filter((item) =>
       matchesConnectorQuery(item.name, item.description),
     );
@@ -1735,12 +1733,11 @@ export function HubDetailPane({
           </div>
         </header>
 
+        {/* The apps are what CSGClaw ships and what it can do on your behalf;
+            they are not a category anyone has to sort them into. No heading and
+            no explainer — the cards say their own names and their own state. */}
         {matchingApps.length ? (
           <section className={moduleClassNames("hub-connector-section")}>
-            <ConnectorSectionHeading count={appCount} title={t("resourcesConnectorApps")} />
-            <p className={moduleClassNames("hub-connector-section-hint")}>
-              {t("resourcesConnectorAppsDescription")}
-            </p>
             <div className={moduleClassNames("hub-skill-card-grid")}>
               {matchingApps.map((app) => app.node)}
             </div>
@@ -1750,12 +1747,6 @@ export function HubDetailPane({
         {matchingMCPs.length || !searching || mcpStateLoading ? (
           <section className={moduleClassNames("hub-connector-section")}>
             <ConnectorSectionHeading count={genericMCPServers.length} title={t("resourcesMCPLabel")} />
-            {/* The list is narrower than its name suggests, and a reader who
-                added a knowledge base and cannot find it here deserves to be
-                told where it went. One line is enough for that: the knowledge
-                base band directly below carries its own name, its own count,
-                and the sign-in prompt that explains the rest. */}
-            <p className={moduleClassNames("hub-connector-section-hint")}>{t("resourcesMCPListHint")}</p>
 
             {error || mcpMutationError || mcpProbeError ? (
               <DismissibleAlert
@@ -1769,27 +1760,10 @@ export function HubDetailPane({
               </DismissibleAlert>
             ) : null}
 
-            {/* What a server is, is where it runs. A process CSGClaw starts and
-                an endpoint it calls fail in different ways and are fixed in
-                different places, so they are not one list with a label on each
-                card but two lists. */}
             {matchingMCPs.length ? (
-              <>
-                {matchingLocalMCPs.length
-                  ? renderMCPGroup(
-                      "resourcesMCPLocalGroup",
-                      genericMCPServers.filter(mcpRunsLocally).length,
-                      matchingLocalMCPs,
-                    )
-                  : null}
-                {matchingRemoteMCPs.length
-                  ? renderMCPGroup(
-                      "resourcesMCPRemoteGroup",
-                      genericMCPServers.filter((server) => !mcpRunsLocally(server)).length,
-                      matchingRemoteMCPs,
-                    )
-                  : null}
-              </>
+              <div className={moduleClassNames("hub-skill-card-grid")}>
+                {matchingMCPs.map((server) => renderMCPCard(server))}
+              </div>
             ) : mcpStateLoading ? (
               <div className={moduleClassNames("workspace-empty")}>{t("resourcesMCPLoading")}</div>
             ) : (
@@ -2003,21 +1977,6 @@ export function HubDetailPane({
     );
   }
 
-  /** One kind of MCP server, under the heading that names the kind. */
-  function renderMCPGroup(labelKey: string, count: number, servers: readonly MCPServer[]) {
-    return (
-      <div className={moduleClassNames("hub-connector-group")}>
-        <h3 className={moduleClassNames("hub-connector-group-title")}>
-          {t(labelKey)}
-          <span className={moduleClassNames("hub-connector-section-count")}>{count}</span>
-        </h3>
-        <div className={moduleClassNames("hub-skill-card-grid")}>
-          {servers.map((server) => renderMCPCard(server))}
-        </div>
-      </div>
-    );
-  }
-
   function renderMCPCard(server: MCPServer) {
     return (
       <button
@@ -2039,6 +1998,13 @@ export function HubDetailPane({
             {server.description || mcpServerDescription(server.config) || server.name}
           </span>
         </span>
+        {/* Where a server runs is a property of the server, not a shelf to file
+            it on: a process CSGClaw starts and an endpoint it calls sit in the
+            same list, each saying which it is. */}
+        <ConnectorStateBadge
+          label={mcpRunsLocally(server) ? t("resourcesSkillLocalFilter") : t("resourcesSkillRemoteFilter")}
+          tone="idle"
+        />
       </button>
     );
   }

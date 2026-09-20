@@ -1783,13 +1783,13 @@ function AgentConnectorsPanel({
       {deleteError ? <div className="form-error">{deleteError}</div> : null}
 
       {workspaceApps ? (
-        <AgentConnectorGroup
-          count={apps.length}
-          hint={t("agentConnectorsAppsHint")}
-          title={t("resourcesConnectorApps")}
-        >
+        <div className="agent-connector-group">
+          {/* No heading: the apps are the same set on every agent, and naming
+              the category only invites the question of whether you can change
+              it here. The line below answers that, which is why it stays. */}
+          <p className="agent-connector-group-hint">{t("agentConnectorsAppsHint")}</p>
           <div className="agent-skills-summary-list">{apps}</div>
-        </AgentConnectorGroup>
+        </div>
       ) : null}
 
       <AgentConnectorGroup

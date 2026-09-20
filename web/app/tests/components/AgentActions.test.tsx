@@ -61,8 +61,6 @@ const labels: Record<string, string> = {
   agentConnectorsSignIn: "Sign in to OpenCSG",
   resourcesMCPLabel: "MCP",
   resourcesKnowledgeBasesLabel: "Knowledge bases",
-  resourcesConnectorApps: "Apps",
-  resourcesConnectorAppsDescription: "Connected once for the workspace.",
   connectorGitHub: "GitHub",
   connectorGitLab: "GitLab",
   connectorConnected: "Connected",
