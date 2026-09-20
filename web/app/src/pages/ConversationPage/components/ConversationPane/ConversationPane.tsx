@@ -489,6 +489,23 @@ function ConversationPaneContent({
     />
   ) : null;
   const sidePanel = agentDetailPanel ?? documentPreviewPanel ?? activityPanel ?? threadPanel;
+  /**
+   * The three panels rendered beside the conversation — a file, a thread, the
+   * activity log — are overlays, so a click beside them means "close this".
+   * They are mounted here, one at a time, and this is the one place that knows
+   * which of them is showing and how to dismiss it.
+   *
+   * The agent detail panel is deliberately not in this list: it is a dialog
+   * with a backdrop of its own, because it is about an agent rather than about
+   * what you are reading.
+   */
+  const overlayDismiss = documentPreview
+    ? () => setDocumentPreview(null)
+    : activityPanelOpen
+      ? () => setActivityPanelOpen(false)
+      : threadPanel
+        ? onCloseThread
+        : null;
   // A one-to-one conversation has no member list to manage: that button opens
   // the "start a group with these people" flow, which is not the offer you want
   // sitting in the header of a chat with a single agent.
@@ -651,6 +668,9 @@ function ConversationPaneContent({
           onWorkingAction={handleOpenActivityPanel}
         />
       )}
+      {overlayDismiss ? (
+        <div className="chat-overlay-backdrop" aria-hidden="true" onClick={overlayDismiss} />
+      ) : null}
       {sidePanel}
       {inviteMembersModalProps ? <InviteMembersModal {...inviteMembersModalProps} /> : null}
       <Conversation.RoomDangerConfirmDialog

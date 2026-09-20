@@ -792,7 +792,9 @@
 .invite-members-content {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 0;
+  /* Insets match the drawer's header and footer, so the rows, the title and
+     the buttons all line up on the same two edges. */
+  padding: 0 20px 16px;
   overflow: auto;
 }
 

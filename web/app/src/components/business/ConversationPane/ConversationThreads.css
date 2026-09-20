@@ -14,6 +14,16 @@
   inset: 0 0 0 auto;
 }
 
+/* Catches the clicks that mean "close whatever is open beside the message
+   list". It paints nothing — the conversation behind stays readable, which is
+   the difference between these panels and a modal — but it does mean a click
+   here dismisses rather than reaching the message underneath. */
+.chat-overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+
 /* Covers the conversation rather than docking beside it. Docking narrowed the
    messages every time it opened, so looking something up reflowed the thing
    you were reading — and the panel is a view *of* that conversation, not a
@@ -186,7 +196,7 @@
   border-left: 1px solid var(--line);
   background: var(--surface);
   box-shadow: -12px 0 28px oklch(0.08 0.01 248 / 0.18);
-  z-index: 3;
+  z-index: 6;
 }
 
 .csg-dialog-overlay.agent-detail-drawer-backdrop {

@@ -10,7 +10,7 @@
   border-left: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface) 97%, var(--panel-strong) 3%);
   box-shadow: -12px 0 28px color-mix(in srgb, var(--gray-900) 16%, transparent);
-  z-index: 3;
+  z-index: 6;
   container: conversation-activity / inline-size;
 }
 
