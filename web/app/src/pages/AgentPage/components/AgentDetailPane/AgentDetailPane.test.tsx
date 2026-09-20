@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentDraft, AgentLike } from "@/models/agents";
 import type { TranslateFn } from "@/models/conversations";
 import { emptyGitHubConnectorStatus, emptyGitLabConnectorStatus } from "@/models/connectors";
+import { writeAgentConnectors } from "@/models/agentConnectors";
 import { AgentDetailPane } from "./AgentDetailPane";
 import type { AgentDetailPaneHandle, AgentDetailPaneProps } from "./AgentDetailPane";
 
@@ -372,6 +373,8 @@ describe("AgentDetailPane connector tab", () => {
 
   it("groups what an agent can call by how it gets there", async () => {
     const user = userEvent.setup();
+    // An app reaches an agent by being enabled on it, so this one has GitHub.
+    writeAgentConnectors("agent-1", ["github"]);
     render(
       <Harness
         workspaceSupported
@@ -383,8 +386,8 @@ describe("AgentDetailPane connector tab", () => {
 
     await user.click(screen.getByRole("button", { name: "agentConnectorsTab" }));
 
-    // The connector tab holds the apps (workspace-wide, so no heading) and the
-    // servers CSGClaw runs or calls.
+    // The connector tab holds the apps this agent was given and the servers
+    // CSGClaw runs or calls.
     expect(screen.getByText("connectorGitHub")).toBeInTheDocument();
     expect(screen.getByText("resourcesMCPLabel")).toBeInTheDocument();
     expect(screen.getByText("web-fetch")).toBeInTheDocument();
@@ -394,6 +397,55 @@ describe("AgentDetailPane connector tab", () => {
     await user.click(screen.getByRole("button", { name: /^resourcesKnowledgeBasesLabel/ }));
     expect(screen.getByText("kb_investment")).toBeInTheDocument();
     expect(screen.queryByText("web-fetch")).not.toBeInTheDocument();
+    expect(screen.queryByText("connectorGitHub")).not.toBeInTheDocument();
+  });
+
+  it("leaves an app off the agent until it is enabled, and off the dialog until it is connected", async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness workspaceSupported mcpServers={[]} workspaceApps={workspaceApps} mcpCandidates={[]} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "agentConnectorsTab" }));
+    // Nobody has enabled GitHub on this agent, so its row is not drawn, and the
+    // workspace has not signed in to it, so it is not offered either.
+    expect(screen.queryByText("connectorGitHub")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "agentMCPAdd" }));
+    expect(screen.queryByText("connectorGitHub")).not.toBeInTheDocument();
+    expect(screen.getByText("agentMCPAddEmpty")).toBeInTheDocument();
+  });
+
+  it("enables a connected app on the agent and takes it back off again", async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness
+        workspaceSupported
+        mcpServers={[]}
+        mcpCandidates={[]}
+        workspaceApps={{
+          github: { ...emptyGitHubConnectorStatus(), connected: true },
+          gitlab: emptyGitLabConnectorStatus(),
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "agentConnectorsTab" }));
+    await user.click(screen.getByRole("button", { name: "agentMCPAdd" }));
+
+    // Only the connected one is on offer.
+    expect(screen.getByText("agentConnectorsAppCandidates")).toBeInTheDocument();
+    expect(screen.getByText("connectorGitHub")).toBeInTheDocument();
+    expect(screen.queryByText("connectorGitLab")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "agentMCPAdd" }));
+
+    expect(screen.getByText("connectorGitHub")).toBeInTheDocument();
+    expect(localStorage.getItem("csgclaw.ui.agentConnectors")).toContain("github");
+
+    // Removing it is the way back, and it only touches this agent.
+    await user.click(screen.getByRole("button", { name: "agentRemoveConnector" }));
     expect(screen.queryByText("connectorGitHub")).not.toBeInTheDocument();
   });
 

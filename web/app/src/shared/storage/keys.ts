@@ -9,6 +9,13 @@ export const DOCUMENT_PREVIEW_PANEL_WIDTH_STORAGE_KEY = "csgclaw.im.documentPrev
 
 /** One remembered width per drawer, suffixed with the drawer's key. */
 export const SIDE_DRAWER_WIDTH_STORAGE_PREFIX = "csgclaw.ui.sideDrawerWidth" as const;
+
+/**
+ * Which connectors each agent is meant to have enabled. Local to this
+ * browser until the agent record can hold the list — see
+ * `models/agentConnectors.ts`.
+ */
+export const AGENT_CONNECTORS_STORAGE_KEY = "csgclaw.ui.agentConnectors" as const;
 export const THREAD_PANEL_WIDTH_STORAGE_KEY = "csgclaw.ui.threadPanelWidth" as const;
 export const WORKSPACE_GROUPS_COLLAPSED_STORAGE_KEY = "csgclaw.im.workspaceGroupsCollapsed" as const;
 export const WORKSPACE_SECTION_ORDER_STORAGE_KEY = "csgclaw.im.workspaceSectionOrder" as const;

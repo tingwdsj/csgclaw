@@ -83,6 +83,7 @@ import {
 } from "@/models/modelProviders";
 import type { IMConversation, TranslateFn } from "@/models/conversations";
 import type { LocaleCode } from "@/models/conversations";
+import { readAgentConnectors, writeAgentConnectors } from "@/models/agentConnectors";
 import { mcpManagedKnowledgeBaseSource, mcpRequiresOpenCSGAccount } from "@/models/mcp";
 import type { MCPServer } from "@/models/mcp";
 import type { WorkspaceAppConnections } from "@/models/connectors";
@@ -339,14 +340,36 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [activeProfileTab, setActiveProfileTab] = useState<AgentProfileTabID>(() => readAgentProfileActiveTab());
+  // Front-end only for now: the engine still grants connector credentials to the
+  // Manager alone, so this records an intention. See `models/agentConnectors.ts`.
+  const [enabledConnectorIDs, setEnabledConnectorIDs] = useState<string[]>([]);
+
+  useEffect(() => {
+    setEnabledConnectorIDs(readAgentConnectors(item?.id ?? ""));
+  }, [item?.id]);
+
+  function changeEnabledConnectors(ids: readonly string[]): void {
+    setEnabledConnectorIDs(writeAgentConnectors(item?.id ?? "", ids));
+  }
+  function removeEnabledConnector(id: string): void {
+    changeEnabledConnectors(enabledConnectorIDs.filter((connectorID) => connectorID !== id));
+  }
   const [addSkillsDialogOpen, setAddSkillsDialogOpen] = useState(false);
   const [selectedSkillNames, setSelectedSkillNames] = useState<string[]>([]);
   const [deleteSkillDialogOpen, setDeleteSkillDialogOpen] = useState(false);
   const [skillPendingDelete, setSkillPendingDelete] = useState<SlashSkillOption | null>(null);
   const plainCandidates = mcpCandidates.filter((server) => !mcpRequiresOpenCSGAccount(server.config));
+  // Only connected apps are on offer: enabling one the workspace has not signed
+  // in to would be a switch that cannot do anything.
+  const appCandidates = workspaceApps
+    ? agentAppDescriptors(workspaceApps, t).filter(
+        (app) => app.connected && !enabledConnectorIDs.includes(app.id),
+      )
+    : [];
   const knowledgeCandidates = mcpCandidates.filter((server) => mcpRequiresOpenCSGAccount(server.config));
   const [addMCPDialogOpen, setAddMCPDialogOpen] = useState(false);
   const [selectedMCPServerNames, setSelectedMCPServerNames] = useState<string[]>([]);
+  const [selectedAppIDs, setSelectedAppIDs] = useState<string[]>([]);
   const [deleteMCPDialogOpen, setDeleteMCPDialogOpen] = useState(false);
   const [mcpPendingDelete, setMCPPendingDelete] = useState<MCPServer | null>(null);
   const [publishTarget, setPublishTarget] = useState<AgentTemplatePublishTarget | null>(null);
@@ -577,6 +600,7 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
   useEffect(() => {
     if (!addMCPDialogOpen) {
       setSelectedMCPServerNames([]);
+      setSelectedAppIDs([]);
     }
   }, [addMCPDialogOpen]);
 
@@ -629,6 +653,52 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
     }
   }
 
+  /**
+   * The apps this workspace has signed in to and this agent does not have yet.
+   *
+   * They sit in the same dialog as the servers because the reader's question is
+   * one question — what else can this agent reach — and the answer is drawn from
+   * both lists.
+   */
+  function renderAppCandidates() {
+    if (!appCandidates.length) {
+      return null;
+    }
+    return (
+      <div className="agent-connector-group">
+        <div className="agent-connector-group-heading">
+          <div className="agent-connector-group-title">
+            {t("agentConnectorsAppCandidates")}
+            <span className="agent-connector-group-count">{appCandidates.length}</span>
+          </div>
+        </div>
+        <div className="agent-skill-candidates-list" role="list">
+          {appCandidates.map((app) => {
+            const checked = selectedAppIDs.includes(app.id);
+            return (
+              <label key={app.id} className={`agent-skill-candidate ${checked ? "selected" : ""}`.trim()}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(event) => {
+                    const nextChecked = event.currentTarget.checked;
+                    setSelectedAppIDs((current) =>
+                      nextChecked ? [...current, app.id] : current.filter((id) => id !== app.id),
+                    );
+                  }}
+                />
+                <span className="agent-skill-candidate-copy">
+                  <span className="agent-skill-name">{app.title}</span>
+                  <span className="agent-skill-description">{app.description}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   function renderCandidateGroup(labelKey: string, candidates: readonly MCPServer[]) {
     if (!candidates.length) {
       return null;
@@ -669,7 +739,14 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
   }
 
   async function handleAddMCPConfirm(): Promise<void> {
+    if (!selectedMCPServerNames.length && !selectedAppIDs.length) {
+      return;
+    }
+    if (selectedAppIDs.length) {
+      changeEnabledConnectors([...enabledConnectorIDs, ...selectedAppIDs]);
+    }
     if (!selectedMCPServerNames.length) {
+      setAddMCPDialogOpen(false);
       return;
     }
     const installed = await onInstallMCPServers?.(selectedMCPServerNames);
@@ -1071,6 +1148,7 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
             {showMCPServers && visibleActiveProfileTab === "mcp" ? (
               <AgentConnectorsPanel
                 addBusy={mcpAddBusy}
+                enabledConnectorIDs={enabledConnectorIDs}
                 addError={mcpAddError}
                 deleteBusy={mcpDeleteBusy}
                 deleteError={mcpDeleteError}
@@ -1087,6 +1165,7 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
                   setMCPPendingDelete(server);
                   setDeleteMCPDialogOpen(true);
                 }}
+                onRemoveConnector={removeEnabledConnector}
                 onRequireOpenCSGAuth={onRequireOpenCSGAuth}
                 onUpdateMCP={onUpdateMCPServer}
               />
@@ -1094,9 +1173,7 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
             {showMCPServers && visibleActiveProfileTab === "knowledge" ? (
               <AgentKnowledgePanel
                 addBusy={mcpAddBusy}
-                addError={mcpAddError}
                 deleteBusy={mcpDeleteBusy}
-                deleteError={mcpDeleteError}
                 openCSGAuthenticated={openCSGAuthenticated}
                 servers={mcpServers}
                 sourceBusyNames={mcpSourceBusyNames}
@@ -1358,12 +1435,17 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
                   </Button>
                 </div>
               )
-            ) : mcpCandidatesLoading && !mcpCandidates.length ? (
-              <div className="agent-skills-empty">{t("resourcesMCPLoading")}</div>
-            ) : !plainCandidates.length ? (
-              <div className="agent-skills-empty">{t("agentMCPAddEmpty")}</div>
             ) : (
-              renderCandidateGroup("resourcesMCPLabel", plainCandidates)
+              <>
+                {renderAppCandidates()}
+                {mcpCandidatesLoading && !plainCandidates.length ? (
+                  <div className="agent-skills-empty">{t("resourcesMCPLoading")}</div>
+                ) : plainCandidates.length ? (
+                  renderCandidateGroup("resourcesMCPLabel", plainCandidates)
+                ) : appCandidates.length ? null : (
+                  <div className="agent-skills-empty">{t("agentMCPAddEmpty")}</div>
+                )}
+              </>
             )}
           </div>
           <div className="agent-skills-dialog-actions">
@@ -1376,7 +1458,7 @@ export const AgentDetailPane = forwardRef<AgentDetailPaneHandle, AgentDetailPane
               loading={mcpAddBusy}
               loadingLabel={t("agentMCPAdd")}
               disabled={
-                !selectedMCPServerNames.length ||
+                (!selectedMCPServerNames.length && !selectedAppIDs.length) ||
                 mcpAddBusy ||
                 Boolean(mcpCandidatesError) ||
                 (mcpCandidatesLoading && !mcpCandidates.length)
@@ -1651,10 +1733,14 @@ type AgentConnectorsPanelProps = {
   addError: string;
   deleteBusy: boolean;
   deleteError: string;
-  openCSGAuthenticated: boolean;
+  /** Which apps this agent has enabled. Authorisation is not wired yet — see
+   *  `models/agentConnectors.ts`. */
+  enabledConnectorIDs: readonly string[];
   onOpenAddMCP: () => void;
+  onRemoveConnector: (id: string) => void;
   onRequestDeleteMCP: (server: MCPServer) => void;
   onRequireOpenCSGAuth: () => boolean;
+  openCSGAuthenticated: boolean;
   onUpdateMCP?: (server: MCPServer) => Promise<boolean> | boolean;
   servers: readonly MCPServer[];
   sourceBusyNames: ReadonlySet<string>;
@@ -1705,7 +1791,9 @@ function AgentConnectorsPanel({
   addError,
   deleteBusy,
   deleteError,
+  enabledConnectorIDs,
   onOpenAddMCP,
+  onRemoveConnector,
   onRequestDeleteMCP,
   onUpdateMCP,
   servers,
@@ -1720,7 +1808,9 @@ function AgentConnectorsPanel({
   // kind of thing as a server this agent runs, and it is the one group whose
   // availability changes with who is signed in.
   const plainServers = servers.filter((server) => !mcpRequiresOpenCSGAccount(server.config));
-  const apps = workspaceApps ? agentAppRows(workspaceApps, t) : [];
+  const apps = workspaceApps
+    ? agentAppDescriptors(workspaceApps, t).filter((app) => enabledConnectorIDs.includes(app.id))
+    : [];
 
   return (
     <section
@@ -1757,11 +1847,22 @@ function AgentConnectorsPanel({
 
       {workspaceApps ? (
         <div className="agent-connector-group">
-          {/* No heading: the apps are the same set on every agent, and naming
-              the category only invites the question of whether you can change
-              it here. The line below answers that, which is why it stays. */}
-          <p className="agent-connector-group-hint">{t("agentConnectorsAppsHint")}</p>
-          <div className="agent-skills-summary-list">{apps}</div>
+          {/* No heading: the apps are a short fixed set, and naming the category
+              only invites the question of what belongs in it. */}
+          <div className="agent-skills-summary-list">
+            {apps.map((app) => (
+              <AgentAppRow
+                key={app.id}
+                description={app.description}
+                icon={app.icon}
+                removeDisabled={addBusy || deleteBusy}
+                state={app.connected ? "connected" : "idle"}
+                t={t}
+                title={app.title}
+                onRemove={() => onRemoveConnector(app.id)}
+              />
+            ))}
+          </div>
         </div>
       ) : null}
 
@@ -1912,7 +2013,22 @@ function AgentKnowledgePanel({
   sourceSyncBusyName,
   updateAvailableNames,
   t,
-}: AgentConnectorsPanelProps) {
+}: Pick<
+  AgentConnectorsPanelProps,
+  | "addBusy"
+  | "deleteBusy"
+  | "openCSGAuthenticated"
+  | "onOpenAddMCP"
+  | "onRequestDeleteMCP"
+  | "onRequireOpenCSGAuth"
+  | "onUpdateMCP"
+  | "servers"
+  | "sourceBusyNames"
+  | "sourceUnavailableNames"
+  | "sourceSyncBusyName"
+  | "updateAvailableNames"
+  | "t"
+>) {
   const knowledgeServers = servers.filter((server) => mcpRequiresOpenCSGAccount(server.config));
   const rowProps = {
     addBusy,
@@ -1992,12 +2108,16 @@ function AgentKnowledgePanel({
 function AgentAppRow({
   description,
   icon,
+  onRemove,
+  removeDisabled,
   state,
   t,
   title,
 }: {
   description: string;
   icon: ReactNode;
+  onRemove?: () => void;
+  removeDisabled?: boolean;
   state: "connected" | "idle";
   t: TranslateFn;
   title: string;
@@ -2016,29 +2136,56 @@ function AgentAppRow({
           <span className="agent-connector-state-dot" aria-hidden="true" />
           {t(state === "connected" ? "connectorConnected" : "connectorNotConnected")}
         </span>
+        {onRemove ? (
+          <Tooltip content={t("agentRemoveConnector")}>
+            <span className="agent-skills-summary-delete">
+              <Button
+                className="agent-skill-icon-button"
+                variant="outlineDanger"
+                size="sm"
+                aria-label={t("agentRemoveConnector")}
+                disabled={removeDisabled}
+                onClick={onRemove}
+              >
+                <Trash2 aria-hidden="true" size={16} strokeWidth={1.9} />
+              </Button>
+            </span>
+          </Tooltip>
+        ) : null}
       </div>
     </article>
   );
 }
 
-function agentAppRows(apps: WorkspaceAppConnections, t: TranslateFn): ReactNode[] {
+type AgentAppDescriptor = {
+  connected: boolean;
+  description: string;
+  icon: ReactNode;
+  id: string;
+  title: string;
+};
+
+/**
+ * The apps CSGClaw ships, as data rather than as rows: the connector tab shows
+ * the ones this agent has, and the dialog offers the ones it could have, so
+ * both need the same list before anything is drawn.
+ */
+function agentAppDescriptors(apps: WorkspaceAppConnections, t: TranslateFn): AgentAppDescriptor[] {
   return [
-    <AgentAppRow
-      key="github"
-      description={t("connectorGitHubDescription")}
-      icon={IconImage("github")}
-      state={apps.github.connected ? "connected" : "idle"}
-      t={t}
-      title={t("connectorGitHub")}
-    />,
-    <AgentAppRow
-      key="gitlab"
-      description={t("connectorGitLabDescription")}
-      icon={<ConnectorGitLabIcon size={16} />}
-      state={apps.gitlab.connected ? "connected" : "idle"}
-      t={t}
-      title={t("connectorGitLab")}
-    />,
+    {
+      id: "github",
+      title: t("connectorGitHub"),
+      description: t("connectorGitHubDescription"),
+      icon: IconImage("github"),
+      connected: apps.github.connected,
+    },
+    {
+      id: "gitlab",
+      title: t("connectorGitLab"),
+      description: t("connectorGitLabDescription"),
+      icon: <ConnectorGitLabIcon size={16} />,
+      connected: apps.gitlab.connected,
+    },
   ];
 }
 

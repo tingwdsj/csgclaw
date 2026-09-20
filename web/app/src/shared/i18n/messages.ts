@@ -605,9 +605,9 @@ export const messages = {
     agentProfileSkillsTab: "技能",
     agentProfileMCPTab: "MCP",
     agentConnectorsTab: "连接器",
-    agentConnectorsDescription: "这个智能体可以调用的连接器。MCP 与知识库按智能体启用。",
+    agentConnectorsDescription: "这个智能体可以调用的连接器。应用、MCP 与知识库都按智能体启用。",
     agentConnectorsCount: "已启用 {count} 项",
-    agentConnectorsAppsHint: "整个工作台共用的连接，连上后所有智能体都能调用；在这里只读，管理请到「资源 → 连接器」。",
+    agentConnectorsAppCandidates: "已连接的应用",
     agentConnectorsMCPHint: "在本智能体上启用的 MCP Server。",
     agentConnectorsMCPEmpty: "还没有为本智能体启用 MCP Server。",
     agentConnectorsKnowledgeHint: "按 OpenCSG 账号鉴权，登录后按权限判断能否使用。",
@@ -619,7 +619,7 @@ export const messages = {
     agentMCPAdd: "添加连接器",
     agentMCPCount: "{count} 项",
     agentMCPEmptyHint: "可从工作台已有的连接器里添加当前智能体需要使用的。",
-    agentMCPAddSubtitle: "从工作台已有的连接器里选，选中后会写到当前智能体并立即生效。",
+    agentMCPAddSubtitle: "从工作台已有的连接器里选，选中后记到当前智能体的连接器清单上。",
     agentMCPAddEmpty: "当前没有可添加的 MCP server。",
     agentMCPEmpty: "当前没有安装 MCP servers。",
     agentKnowledgeMCPBadge: "知识库 MCP",
@@ -628,6 +628,7 @@ export const messages = {
     agentMCPUpdateConfig: "更新配置",
     agentMCPSourceSyncFailed: "同步知识库 MCP 配置失败，请稍后重试。",
     agentDeleteMCP: "删除",
+    agentRemoveConnector: "从当前智能体移除",
     agentDeleteMCPConfirmMessage: "确认删除工具服务“{name}”？此操作会从当前智能体移除该工具服务。",
     agentSkillAdd: "添加技能",
     agentSkillAddSubtitle: "候选来自全局技能，选择后会复制到当前智能体的运行环境技能目录。",
@@ -2392,10 +2393,9 @@ export const messages = {
     agentProfileMCPTab: "MCP",
     agentConnectorsTab: "Connectors",
     agentConnectorsDescription:
-      "What this agent can call. MCP servers and knowledge bases are enabled per agent.",
+      "What this agent can call. Apps, MCP servers and knowledge bases are all enabled per agent.",
     agentConnectorsCount: "{count} enabled",
-    agentConnectorsAppsHint:
-      "Connected once for the whole workspace; every agent can call it. Read-only here — manage these in Resources → Connectors.",
+    agentConnectorsAppCandidates: "Connected apps",
     agentConnectorsMCPHint: "MCP servers enabled on this agent.",
     agentConnectorsMCPEmpty: "No MCP servers enabled on this agent yet.",
     agentConnectorsKnowledgeHint:
@@ -2409,7 +2409,7 @@ export const messages = {
     agentMCPCount: "{count} servers",
     agentMCPEmptyHint: "Add what this agent needs from the connectors the workspace already has.",
     agentMCPAddSubtitle:
-      "Pick from the connectors this workspace already has. They are written to this agent and take effect immediately.",
+      "Pick from the connectors this workspace already has. The choice is recorded on this agent.",
     agentMCPAddEmpty: "No MCP servers are available to add.",
     agentMCPEmpty: "No MCP servers installed yet.",
     agentKnowledgeMCPBadge: "Knowledge base MCP",
@@ -2420,6 +2420,7 @@ export const messages = {
     agentMCPUpdateConfig: "Update configuration",
     agentMCPSourceSyncFailed: "Failed to sync the knowledge base MCP configuration. Please try again.",
     agentDeleteMCP: "Delete",
+    agentRemoveConnector: "Remove from this agent",
     agentDeleteMCPConfirmMessage:
       'Delete MCP server "{name}" from this agent? This removes it from the current agent mcpServers.',
     agentSkillAdd: "Add skill",
