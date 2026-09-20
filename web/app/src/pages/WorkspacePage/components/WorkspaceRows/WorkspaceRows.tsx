@@ -627,7 +627,15 @@ export function WorkspaceAgentConversationsRow({
           type="button"
           className={styles.agentConversationIdentity}
           aria-label={t("conversationTalkToAgent", { name: displayName })}
-          onClick={() => onOpenAgentHome?.(channelUserID)}
+          aria-expanded={expanded}
+          onClick={() => {
+            // Both, not either: the sessions are what you came to the sidebar
+            // for, and the panel alongside is the agent you want to talk to.
+            // The chevron beside this stays for folding the list without
+            // moving the conversation out from under you.
+            onOpenAgentHome?.(channelUserID);
+            onToggle();
+          }}
         >
           <span className={classNames(styles.icon, styles.avatarIcon)} aria-hidden="true">
             <AgentAvatarContent
