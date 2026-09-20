@@ -1939,13 +1939,13 @@ function AgentKnowledgePanel({
           <span className="agent-skills-summary-count">
             {t("agentConnectorsCount", { count: knowledgeServers.length })}
           </span>
-          <Tooltip content={t("agentMCPAdd")}>
+          <Tooltip content={t("resourcesKnowledgeBaseDiscoverTitle")}>
             <span>
               <Button
                 className="agent-skill-add-button"
                 variant="secondaryGray"
                 size="sm"
-                aria-label={t("agentMCPAdd")}
+                aria-label={t("resourcesKnowledgeBaseDiscoverTitle")}
                 disabled={addBusy || !openCSGAuthenticated}
                 onClick={onOpenAddMCP}
               >

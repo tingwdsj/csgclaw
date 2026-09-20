@@ -10,7 +10,6 @@ import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lin
 import { tags } from "@lezer/highlight";
 import {
   AlertCircle,
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   CloudDownload,
@@ -77,7 +76,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRoot,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
   TextInput,
 } from "@/components/ui";
@@ -505,14 +503,8 @@ function ConnectorAddMenu({ choices, label }: { choices: readonly ConnectorAddCh
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className={moduleClassNames("hub-connector-add-menu")}>
-        {choices.map((choice, index) => (
+        {choices.map((choice) => (
           <Fragment key={choice.key}>
-            {/* A knowledge base is a remote MCP server, but adding one is not
-                a third way of writing a server down — it is picking one that
-                already exists — so it is set apart from the two above. */}
-            {choices.length > 1 && index === choices.length - 1 ? (
-              <DropdownMenuSeparator className={moduleClassNames("hub-connector-add-separator")} />
-            ) : null}
             <DropdownMenuItem className={moduleClassNames("hub-connector-add-item")} onSelect={choice.onSelect}>
               <span className={moduleClassNames("hub-connector-add-item-icon")} aria-hidden="true">
                 {choice.icon}
@@ -1678,7 +1670,7 @@ export function HubDetailPane({
             />
             <Button variant="primary" size="md" onClick={openKnowledgeBaseDiscovery}>
               <span aria-hidden="true">+</span>
-              {t("resourcesKnowledgeBaseAddMCP")}
+              {t("resourcesConnectorAdd")}
             </Button>
           </div>
         </header>
@@ -1746,13 +1738,6 @@ export function HubDetailPane({
         hint: t("resourcesConnectorAddRemoteHint"),
         icon: <CloudDownload size={16} strokeWidth={1.8} />,
         onSelect: () => onOpenMCPCreateDialog?.("", "remote"),
-      },
-      {
-        key: "knowledge",
-        label: t("resourcesConnectorAddKnowledgeBase"),
-        hint: t("resourcesConnectorAddKnowledgeBaseHint"),
-        icon: <BookOpen size={16} strokeWidth={1.8} />,
-        onSelect: openKnowledgeBaseDiscovery,
       },
     ];
     const matchingApps = appConnectors

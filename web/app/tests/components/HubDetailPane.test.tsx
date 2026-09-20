@@ -108,9 +108,7 @@ function t(key: string, params: Record<string, string | number> = {}) {
     resourcesKnowledgeBaseRemoveMCPConfirm: 'Remove "{name}" from MCP?',
     resourcesKnowledgeBaseViewMCP: "View in MCP",
     resourcesConnectorAdd: "Add",
-    resourcesConnectorAddKnowledgeBase: "Add knowledge base",
-    resourcesConnectorAddKnowledgeBaseHint: "A remote knowledge base from AgenticHub",
-    resourcesConnectorAddManual: "Configure MCP manually",
+      resourcesConnectorAddManual: "Configure MCP manually",
     resourcesConnectorAddManualHint: "Paste mcpServers JSON",
     resourcesConnectorAddRemote: "Install MCP from the Hub",
     resourcesConnectorAddRemoteHint: "Install from OpenCSG Hub",
@@ -759,7 +757,7 @@ describe("HubDetailPane", () => {
 
     // Knowledge bases have their own view now, so its own add button is the
     // way in — and while signed out it opens the shared login instead.
-    await user.click(screen.getByRole("button", { name: "Add to MCP" }));
+    await user.click(screen.getByRole("button", { name: "Add" }));
 
     expect(onKnowledgeBaseLogin).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

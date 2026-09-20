@@ -7,8 +7,6 @@ import type { TranslateFn } from "@/models/conversations";
 const labels: Record<string, string> = {
   resourcesAreaTabsLabel: "Resource type",
   resourcesConnectorAdd: "Add",
-  resourcesConnectorAddKnowledgeBase: "Add knowledge base",
-  resourcesConnectorAddKnowledgeBaseHint: "From AgenticHub",
   resourcesConnectorAddManual: "Configure MCP manually",
   resourcesConnectorAddManualHint: "Paste mcpServers JSON",
   resourcesConnectorAddRemote: "Install MCP from the Hub",
@@ -193,14 +191,16 @@ describe("HubDetailPane connector page", () => {
     expect(screen.getByRole("heading", { name: /^MCP/ })).toBeInTheDocument();
   });
 
-  it("gives the page one add button covering every list on it", async () => {
+  it("gives the connector page one add button covering both ways to add a server", async () => {
     renderPane("mcp");
 
     await userEvent.click(screen.getByRole("button", { name: "Add" }));
 
     expect(screen.getByRole("menuitem", { name: /Configure MCP manually/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Install MCP from the Hub/ })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Add knowledge base/ })).toBeInTheDocument();
+    // Knowledge bases are a view of their own with their own way in, so they
+    // are not a third item on a menu about servers.
+    expect(screen.queryByRole("menuitem", { name: /knowledge base/i })).not.toBeInTheDocument();
   });
 
   it("narrows the connector page through its one search", async () => {
